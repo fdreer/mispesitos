@@ -7,6 +7,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -28,29 +29,32 @@ export function ColumnsMenu({
   const visibleCount = columns.filter((c) => c.visible).length
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 text-muted-foreground">
-          <Columns3 />
-          Columnas
-        </Button>
+      <DropdownMenuTrigger
+        render={
+          <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 text-muted-foreground" />
+        }
+      >
+        <Columns3 />
+        Columnas
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuLabel className="text-xs text-muted-foreground">
-          Columnas visibles
-        </DropdownMenuLabel>
-        {columns.map((c) => (
-          <DropdownMenuCheckboxItem
-            key={c.id}
-            checked={c.visible}
-            disabled={c.visible && visibleCount <= 1}
-            onCheckedChange={() => onToggle(c.id)}
-            onSelect={(e) => e.preventDefault()}
-          >
-            {c.label}
-          </DropdownMenuCheckboxItem>
-        ))}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="text-xs text-muted-foreground">
+            Columnas visibles
+          </DropdownMenuLabel>
+          {columns.map((c) => (
+            <DropdownMenuCheckboxItem
+              key={c.id}
+              checked={c.visible}
+              disabled={c.visible && visibleCount <= 1}
+              onCheckedChange={() => onToggle(c.id)}
+            >
+              {c.label}
+            </DropdownMenuCheckboxItem>
+          ))}
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={onReset}>
+        <DropdownMenuItem onClick={onReset}>
           <RotateCcw />
           Restablecer columnas
         </DropdownMenuItem>

@@ -325,7 +325,7 @@ export function MobileFiltersSheet({
                   </Label>
                   <Select
                     value={draft.cardId}
-                    onValueChange={(v) => setDraft((d) => ({ ...d, cardId: v }))}
+                    onValueChange={(v) => v && setDraft((d) => ({ ...d, cardId: v }))}
                   >
                     <SelectTrigger id="filtro-mobile-tarjeta" className="h-10 w-full">
                       <SelectValue>
@@ -357,7 +357,7 @@ export function MobileFiltersSheet({
                       <Select
                         value={draft.currency}
                         onValueChange={(v) =>
-                          setDraft((d) => ({ ...d, currency: v as QueryCurrency | "all" }))
+                          v && setDraft((d) => ({ ...d, currency: v as QueryCurrency | "all" }))
                         }
                       >
                         <SelectTrigger id="filtro-mobile-moneda" className="h-10 w-full">
@@ -384,6 +384,7 @@ export function MobileFiltersSheet({
                       <Select
                         value={draft.sort}
                         onValueChange={(v) =>
+                          v &&
                           setDraft((d) => ({
                             ...d,
                             sort: v as MovementSort,

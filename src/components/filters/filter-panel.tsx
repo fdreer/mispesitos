@@ -65,21 +65,23 @@ export function FilterPanel({
         if (!o) setDrafts([])
       }}
     >
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant={active.length > 0 ? "secondary" : "ghost"}
-          size="sm"
-          className={cn("h-8 gap-1.5", active.length === 0 && "text-muted-foreground")}
-        >
-          <ListFilter />
-          Filtrar
-          {active.length > 0 && (
-            <span className="rounded-full bg-primary/15 px-1.5 text-[11px] font-semibold text-primary tabular-nums">
-              {active.length}
-            </span>
-          )}
-        </Button>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant={active.length > 0 ? "secondary" : "ghost"}
+            size="sm"
+            className={cn("h-8 gap-1.5", active.length === 0 && "text-muted-foreground")}
+          />
+        }
+      >
+        <ListFilter />
+        Filtrar
+        {active.length > 0 && (
+          <span className="rounded-full bg-primary/15 px-1.5 text-[11px] font-semibold text-primary tabular-nums">
+            {active.length}
+          </span>
+        )}
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -122,21 +124,23 @@ export function FilterPanel({
         )}
         <div className="flex items-center justify-between border-t pt-2">
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={unused.length === 0}
-                className="h-8 gap-1.5 text-muted-foreground"
-              >
-                <Plus />
-                Agregar filtro
-              </Button>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={unused.length === 0}
+                  className="h-8 gap-1.5 text-muted-foreground"
+                />
+              }
+            >
+              <Plus />
+              Agregar filtro
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               {unused.map((f) => (
-                <DropdownMenuItem key={f} onSelect={() => setDrafts((d) => [...d, f])}>
+                <DropdownMenuItem key={f} onClick={() => setDrafts((d) => [...d, f])}>
                   {RULE_LABELS[f]}
                 </DropdownMenuItem>
               ))}

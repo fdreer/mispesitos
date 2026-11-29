@@ -122,9 +122,11 @@ export function UserAccessButton({
 }) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
 
   function apply(enabled: boolean) {
     setError(null)
+    setConfirmOpen(false)
     startTransition(async () => {
       const result = await setUserAccess(userId, enabled)
       if (!result.ok) setError(result.message)
@@ -139,11 +141,13 @@ export function UserAccessButton({
           {pending ? "Un segundo…" : "Devolver acceso"}
         </Button>
       ) : (
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" disabled={pending} className="text-coral-red hover:text-coral-red">
-              {pending ? "Un segundo…" : "Quitar acceso"}
-            </Button>
+        <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+          <AlertDialogTrigger
+            render={
+              <Button type="button" variant="ghost" size="sm" disabled={pending} className="text-coral-red hover:text-coral-red" />
+            }
+          >
+            {pending ? "Un segundo…" : "Quitar acceso"}
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>

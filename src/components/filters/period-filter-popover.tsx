@@ -117,20 +117,22 @@ export function PeriodFilterPopover({
           <ChevronLeft />
         </Button>
         <Popover open={open} onOpenChange={handleOpenChange}>
-          <PopoverTrigger asChild>
-            <Button
-              id="filtro-periodo"
-              type="button"
-              variant="outline"
-              aria-label={`Período: ${periodLabel}`}
-              className={cn(
-                "w-44 justify-start font-normal",
-                !from && !to && "text-muted-foreground",
-              )}
-            >
-              <CalendarIcon />
-              <span className="truncate">{periodLabel}</span>
-            </Button>
+          <PopoverTrigger
+            render={
+              <Button
+                id="filtro-periodo"
+                type="button"
+                variant="outline"
+                aria-label={`Período: ${periodLabel}`}
+                className={cn(
+                  "w-44 justify-start font-normal",
+                  !from && !to && "text-muted-foreground",
+                )}
+              />
+            }
+          >
+            <CalendarIcon />
+            <span className="truncate">{periodLabel}</span>
           </PopoverTrigger>
           <PopoverContent
             className={cn("w-auto p-0 transition-opacity", pending && "opacity-60")}

@@ -105,6 +105,7 @@ export function SettingsForm({ defaults, redirectTo, submitLabel }: Props) {
           <Select
             name="preferredRate"
             defaultValue={defaults.preferredRate}
+            items={{ blue: "Blue", oficial: "Oficial", mep: "MEP" }}
             onValueChange={markDirty}
           >
             <SelectTrigger id="preferredRate" className="w-full">

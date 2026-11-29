@@ -234,18 +234,20 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
           </Link>
 
           <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-            <SheetTrigger asChild>
-              <button
-                type="button"
-                aria-expanded={moreOpen}
-                className={cn(
-                  "flex flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition-colors",
-                  moreActive || moreOpen ? "text-paper" : "text-fog hover:text-mist",
-                )}
-              >
-                <MoreHorizontal className="size-5 shrink-0" />
-                <span>Más</span>
-              </button>
+            <SheetTrigger
+              render={
+                <button
+                  type="button"
+                  aria-expanded={moreOpen}
+                  className={cn(
+                    "flex flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition-colors",
+                    moreActive || moreOpen ? "text-paper" : "text-fog hover:text-mist",
+                  )}
+                />
+              }
+            >
+              <MoreHorizontal className="size-5 shrink-0" />
+              <span>Más</span>
             </SheetTrigger>
             <SheetContent
               side="bottom"

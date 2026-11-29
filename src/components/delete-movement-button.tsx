@@ -34,6 +34,7 @@ export function DeleteMovementDialog({
   const [, startTransition] = useTransition()
 
   function handleConfirm() {
+    onOpenChange(false)
     onPendingChange?.(true)
     startTransition(async () => {
       const result = await deleteMovement(id)

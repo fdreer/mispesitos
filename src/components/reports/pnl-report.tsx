@@ -12,7 +12,7 @@ import {
 import { InfoHint } from "@/components/info-hint"
 import { PnlChart } from "@/components/reports/report-charts"
 import { Segmented } from "@/components/segmented"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Table,
@@ -443,9 +443,9 @@ function PnlCategoryTableCard({
                 : "Todavía no tenés cuotas pagadas en este período."}
             </p>
             {hasActiveFilters && (
-              <Button asChild variant="outline" size="sm">
-                <Link href="/informes">Limpiar filtros</Link>
-              </Button>
+              <Link href="/informes" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                Limpiar filtros
+              </Link>
             )}
           </div>
         ) : (

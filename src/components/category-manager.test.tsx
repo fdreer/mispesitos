@@ -48,7 +48,7 @@ function montar(categories: Category[], movementCounts: Record<string, number> =
 }
 
 async function elegirDelMenu(nombre: string, accion: string | RegExp) {
-  fireEvent.keyDown(screen.getByRole("button", { name: `Acciones de ${nombre}` }), { key: "Enter" })
+  fireEvent.click(screen.getByRole("button", { name: `Acciones de ${nombre}` }))
   // El clic sí adentro de un `act` async: puede disparar una Server Action.
   await act(async () => {
     fireEvent.click(screen.getByRole("menuitem", { name: accion }))
@@ -227,14 +227,14 @@ describe("CategoryManager", () => {
     it("sólo un padre ofrece agregar subcategoría: no hay tercer nivel", () => {
       montar([ALQUILER, HOGAR])
 
-      fireEvent.keyDown(screen.getByRole("button", { name: "Acciones de Alquiler" }), { key: "Enter" })
+      fireEvent.click(screen.getByRole("button", { name: "Acciones de Alquiler" }))
       expect(screen.queryByRole("menuitem", { name: "Agregar subcategoría" })).toBeNull()
     })
 
     it("archivar un padre avisa que se lleva a sus subcategorías", () => {
       montar([ALQUILER, HOGAR])
 
-      fireEvent.keyDown(screen.getByRole("button", { name: "Acciones de Hogar" }), { key: "Enter" })
+      fireEvent.click(screen.getByRole("button", { name: "Acciones de Hogar" }))
       expect(screen.getByRole("menuitem", { name: "Archivar con sus subcategorías" })).toBeTruthy()
     })
 

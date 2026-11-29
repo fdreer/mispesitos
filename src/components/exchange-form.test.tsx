@@ -44,7 +44,7 @@ describe("ExchangeForm", () => {
   it("pasar a venta trae el TC de venta", () => {
     montar()
 
-    fireEvent.click(screen.getByRole("radio", { name: "Vender dólares" }))
+    fireEvent.click(screen.getByRole("button", { name: "Vender dólares" }))
 
     expect(campo("direction")?.value).toBe("sell")
     expect(screen.getByLabelText("Tipo de cambio").getAttribute("value")).toBe("1450")
@@ -53,7 +53,7 @@ describe("ExchangeForm", () => {
   it("clickear el sentido ya activo no lo deja en ninguno", () => {
     montar()
 
-    fireEvent.click(screen.getByRole("radio", { name: "Comprar dólares" }))
+    fireEvent.click(screen.getByRole("button", { name: "Comprar dólares" }))
 
     expect(campo("direction")?.value).toBe("buy")
   })

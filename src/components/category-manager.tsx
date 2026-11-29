@@ -113,34 +113,36 @@ export function CategoryManager({
         </span>
         <span className="flex flex-col items-end gap-1">
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                disabled={archiving}
-                aria-label={`Acciones de ${category.name}`}
-              >
-                <MoreHorizontal />
-              </Button>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={archiving}
+                  aria-label={`Acciones de ${category.name}`}
+                />
+              }
+            >
+              <MoreHorizontal />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {depth === 0 && (
-                <DropdownMenuItem onSelect={() => setDialog({ type: "create-child", parent: category })}>
+                <DropdownMenuItem onClick={() => setDialog({ type: "create-child", parent: category })}>
                   <Plus />
                   Agregar subcategoría
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem onSelect={() => setDialog({ type: "edit", category })}>
+              <DropdownMenuItem onClick={() => setDialog({ type: "edit", category })}>
                 <Pencil />
                 Editar
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setDialog({ type: "move", category })}>
+              <DropdownMenuItem onClick={() => setDialog({ type: "move", category })}>
                 <FolderInput />
                 Mover a…
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => handleArchivedToggle(category.id, false)}>
+              <DropdownMenuItem onClick={() => handleArchivedToggle(category.id, false)}>
                 <Archive />
                 {childCount > 0 ? "Archivar con sus subcategorías" : "Archivar"}
               </DropdownMenuItem>

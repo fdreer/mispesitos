@@ -51,15 +51,17 @@ export function FilterChips({
             className="inline-flex h-7 items-center rounded-full bg-white/[0.06] text-xs text-foreground transition-colors hover:bg-white/[0.09]"
           >
             <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={`Editar filtro ${label}`}
-                  className="inline-flex h-full cursor-pointer items-center gap-1 rounded-l-full pr-1 pl-2.5 focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  <span className="text-muted-foreground">{RULE_LABELS[field]}:</span>
-                  <span className="max-w-48 truncate">{value}</span>
-                </button>
+              <PopoverTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={`Editar filtro ${label}`}
+                    className="inline-flex h-full cursor-pointer items-center gap-1 rounded-l-full pr-1 pl-2.5 focus-visible:outline-2 focus-visible:outline-ring"
+                  />
+                }
+              >
+                <span className="text-muted-foreground">{RULE_LABELS[field]}:</span>
+                <span className="max-w-48 truncate">{value}</span>
               </PopoverTrigger>
               <PopoverContent align="start" className="w-auto p-2">
                 <RuleValueEditor

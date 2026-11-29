@@ -175,7 +175,7 @@ describe("MovementList", () => {
     )
 
     const tabla = within(container.querySelector("table")!)
-    fireEvent.keyDown(tabla.getByRole("button", { name: "Acciones de Proyecto" }), { key: "Enter" })
+    fireEvent.click(tabla.getByRole("button", { name: "Acciones de Proyecto" }))
 
     const borrar = screen.getByRole("menuitem", { name: "Borrar" })
     expect(borrar.getAttribute("data-variant")).toBe("destructive")
@@ -199,7 +199,7 @@ describe("MovementList", () => {
     )
 
     const tabla = within(container.querySelector("table")!)
-    fireEvent.keyDown(tabla.getByRole("button", { name: "Acciones de Proyecto" }), { key: "Enter" })
+    fireEvent.click(tabla.getByRole("button", { name: "Acciones de Proyecto" }))
     fireEvent.click(screen.getByRole("menuitem", { name: "Borrar" }))
 
     expect(screen.getByRole("alertdialog").textContent).toContain("¿Borrar “Proyecto”?")

@@ -253,23 +253,27 @@ describe("MovementFilters", () => {
 
     fireEvent.click(getCategoriaTrigger())
     const dialog2 = screen.getByRole("dialog", { name: "Categoría" })
-    expect(within(dialog2).getByRole("checkbox", { name: "Hogar" }).getAttribute("data-state")).toBe(
-      "checked",
-    )
     expect(
-      within(dialog2).getByRole("checkbox", { name: "Hogar › Alquiler" }).getAttribute("data-state"),
-    ).toBe("checked")
+      within(dialog2).getByRole("checkbox", { name: "Hogar" }).hasAttribute("data-checked"),
+    ).toBe(true)
+    expect(
+      within(dialog2).getByRole("checkbox", { name: "Hogar › Alquiler" }).hasAttribute("data-checked"),
+    ).toBe(true)
   })
 
   it("filtra por medio de pago, moneda, importe y orden", () => {
     montar()
 
     fireEvent.click(screen.getByLabelText("Medio de pago"))
-    fireEvent.click(screen.getByText("Visa Galicia"))
+    const visa = screen.getByText("Visa Galicia")
+    fireEvent.pointerDown(visa)
+    fireEvent.click(visa)
     expect(push).toHaveBeenCalledWith("/egresos?cardId=card-1")
 
     fireEvent.click(screen.getByLabelText("Moneda"))
-    fireEvent.click(screen.getByText("USD"))
+    const usd = screen.getByText("USD")
+    fireEvent.pointerDown(usd)
+    fireEvent.click(usd)
     expect(push).toHaveBeenLastCalledWith("/egresos?cardId=card-1&currency=USD")
 
     fireEvent.click(screen.getByRole("button", { name: /^Importe:/ }))
@@ -281,7 +285,9 @@ describe("MovementFilters", () => {
     )
 
     fireEvent.click(screen.getByLabelText("Orden"))
-    fireEvent.click(screen.getByRole("option", { name: "Importe" }))
+    const importe = screen.getByRole("option", { name: "Importe" })
+    fireEvent.pointerDown(importe)
+    fireEvent.click(importe)
     expect(push).toHaveBeenLastCalledWith(
       "/egresos?cardId=card-1&currency=USD&min=1000&max=5000&sort=amount",
     )
@@ -314,7 +320,9 @@ describe("MovementFilters", () => {
 
     fireEvent.change(screen.getByLabelText("Buscar"), { target: { value: "kiosco" } })
     fireEvent.click(screen.getByLabelText("Moneda"))
-    fireEvent.click(screen.getByText("USD"))
+    const usd = screen.getByText("USD")
+    fireEvent.pointerDown(usd)
+    fireEvent.click(usd)
 
     expect(push).toHaveBeenCalledTimes(1)
     expect(push).toHaveBeenCalledWith("/egresos?currency=USD&status=paid")
@@ -430,7 +438,7 @@ describe("MovementFilters · layout toolbar (estilo ClickUp)", () => {
     const panel = screen.getByRole("dialog", { name: "Filtros" })
     expect(panel.textContent).toContain("Sin filtros")
 
-    fireEvent.keyDown(within(panel).getByRole("button", { name: "Agregar filtro" }), { key: "Enter" })
+    fireEvent.click(within(panel).getByRole("button", { name: "Agregar filtro" }))
     fireEvent.click(screen.getByRole("menuitem", { name: "Moneda" }))
 
     fireEvent.click(within(panel).getByRole("button", { name: "Moneda: Todas" }))

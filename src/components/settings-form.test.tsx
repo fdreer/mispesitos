@@ -84,7 +84,9 @@ describe("SettingsForm", () => {
 
     fireEvent.click(screen.getByLabelText("¿Qué dólar usás de referencia?"))
     await act(async () => {
-      fireEvent.click(screen.getByRole("option", { name: "MEP" }))
+      const opcion = screen.getByRole("option", { name: "MEP" })
+      fireEvent.pointerDown(opcion)
+      fireEvent.click(opcion)
     })
 
     expect(screen.queryByRole("status")).toBeNull()

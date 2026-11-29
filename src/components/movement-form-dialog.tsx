@@ -128,11 +128,9 @@ export function MovementFormDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {!controlled && (
-        <DialogTrigger asChild>
-          <Button type="button">
-            <Plus />
-            {triggerLabel}
-          </Button>
+        <DialogTrigger render={<Button type="button" />}>
+          <Plus />
+          {triggerLabel}
         </DialogTrigger>
       )}
       <MovementSheetContent>

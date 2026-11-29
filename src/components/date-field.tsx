@@ -39,22 +39,24 @@ export function DateField({
     <>
       {hiddenName && <input type="hidden" name={hiddenName} value={value} />}
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            id={id}
-            type="button"
-            variant="outline"
-            aria-label={ariaLabel}
-            className={
-              className ??
-              (size === "sm"
-                ? "h-9 w-full justify-start gap-1.5 px-2.5 text-sm font-normal tabular-nums"
-                : "h-10 w-full justify-start gap-2 font-normal tabular-nums")
-            }
-          >
-            <CalendarIcon className={size === "sm" ? "size-3.5 text-muted-foreground" : "text-muted-foreground"} />
-            {formatIsoForDisplay(value)}
-          </Button>
+        <PopoverTrigger
+          render={
+            <Button
+              id={id}
+              type="button"
+              variant="outline"
+              aria-label={ariaLabel}
+              className={
+                className ??
+                (size === "sm"
+                  ? "h-9 w-full justify-start gap-1.5 px-2.5 text-sm font-normal tabular-nums"
+                  : "h-10 w-full justify-start gap-2 font-normal tabular-nums")
+              }
+            />
+          }
+        >
+          <CalendarIcon className={size === "sm" ? "size-3.5 text-muted-foreground" : "text-muted-foreground"} />
+          {formatIsoForDisplay(value)}
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
           <Calendar

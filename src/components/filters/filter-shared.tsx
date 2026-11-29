@@ -112,7 +112,8 @@ export function CategoryChecklist({
           <div key={node.id} className="space-y-0.5">
             <label className="hover:bg-accent/50 flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-sm">
               <Checkbox
-                checked={nodeState}
+                checked={nodeState === true}
+                indeterminate={nodeState === "indeterminate"}
                 onCheckedChange={() => onToggle(node.id)}
                 aria-label={node.name}
               />

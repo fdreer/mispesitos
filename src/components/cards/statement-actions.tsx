@@ -379,10 +379,12 @@ function PayStatementForm({
 export function UnpayStatementButton({ statement }: { statement: StatementForActions }) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const [open, setOpen] = useState(false)
 
   function unpay() {
     if (!statement.id) return
     setError(null)
+    setOpen(false)
     startTransition(async () => {
       const result = await unpayStatement(statement.id!)
       if (!result.ok) {
@@ -395,12 +397,12 @@ export function UnpayStatementButton({ statement }: { statement: StatementForAct
 
   return (
     <span className="flex flex-col items-start gap-1">
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <Button type="button" variant="secondary" disabled={pending}>
-            <Check />
-            Pagado el {formatIsoForDisplay(statement.paidDate ?? "")}
-          </Button>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogTrigger
+          render={<Button type="button" variant="secondary" disabled={pending} />}
+        >
+          <Check />
+          Pagado el {formatIsoForDisplay(statement.paidDate ?? "")}
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>

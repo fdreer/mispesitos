@@ -33,24 +33,26 @@ export function MovementRowActions({
 }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          disabled={deleting}
-          aria-label={`Acciones de ${movement.description}`}
-        >
-          <MoreHorizontal />
-        </Button>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={deleting}
+            aria-label={`Acciones de ${movement.description}`}
+          />
+        }
+      >
+        <MoreHorizontal />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => onEdit(movement, kind)}>
+        <DropdownMenuItem onClick={() => onEdit(movement, kind)}>
           <Pencil />
           Editar
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => onDelete(movement)}>
+        <DropdownMenuItem variant="destructive" onClick={() => onDelete(movement)}>
           <Trash2 />
           Borrar
         </DropdownMenuItem>

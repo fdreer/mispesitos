@@ -322,25 +322,27 @@ export function MovementFilters({
                     if (!open) setCategorySearch("")
                   }}
                 >
-                  <PopoverTrigger asChild>
-                    <Button
-                      id="filtro-categoria"
-                      type="button"
-                      variant="outline"
-                      aria-label={`Categoría: ${catSummary}`}
-                      className="w-full justify-between font-normal"
-                    >
-                      <span className="truncate">
-                        {query.categoryIds.length === 0 ? (
-                          TODAS
-                        ) : query.categoryIds.length === 1 && labels.get(query.categoryIds[0]) ? (
-                          <CategoryBadge {...labels.get(query.categoryIds[0])!} />
-                        ) : (
-                          catSummary
-                        )}
-                      </span>
-                      <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-                    </Button>
+                  <PopoverTrigger
+                    render={
+                      <Button
+                        id="filtro-categoria"
+                        type="button"
+                        variant="outline"
+                        aria-label={`Categoría: ${catSummary}`}
+                        className="w-full justify-between font-normal"
+                      />
+                    }
+                  >
+                    <span className="truncate">
+                      {query.categoryIds.length === 0 ? (
+                        TODAS
+                      ) : query.categoryIds.length === 1 && labels.get(query.categoryIds[0]) ? (
+                        <CategoryBadge {...labels.get(query.categoryIds[0])!} />
+                      ) : (
+                        catSummary
+                      )}
+                    </span>
+                    <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
                   </PopoverTrigger>
                   <PopoverContent
                     className={cn("w-72 p-2.5", pending && "opacity-60")}
@@ -389,7 +391,7 @@ export function MovementFilters({
                   Medio de pago
                 </Label>
                 <div>
-                  <Select value={query.cardId} onValueChange={(v) => go({ cardId: v })}>
+                  <Select value={query.cardId} onValueChange={(v) => v && go({ cardId: v })}>
                     <SelectTrigger id="filtro-tarjeta" className="w-full">
                       <SelectValue>
                         {query.cardId === "all" ? (
@@ -426,7 +428,7 @@ export function MovementFilters({
                 <div>
                   <Select
                     value={query.currency}
-                    onValueChange={(v) => go({ currency: v as QueryCurrency | "all" })}
+                    onValueChange={(v) => v && go({ currency: v as QueryCurrency | "all" })}
                   >
                     <SelectTrigger id="filtro-moneda" className="w-full">
                       <SelectValue>
@@ -492,7 +494,7 @@ export function MovementFilters({
               Orden
             </Label>
             <div>
-              <Select value={query.sort} onValueChange={(v) => go({ sort: v as MovementSort })}>
+              <Select value={query.sort} onValueChange={(v) => v && go({ sort: v as MovementSort })}>
                 <SelectTrigger id="filtro-orden" className="w-full">
                   <SelectValue>{SORT_LABELS[query.sort]}</SelectValue>
                 </SelectTrigger>

@@ -53,19 +53,21 @@ export function AmountFilterPopover({
         Importe
       </Label>
       <Popover open={open} onOpenChange={handleOpenChange}>
-        <PopoverTrigger asChild>
-          <Button
-            id="filtro-importe"
-            type="button"
-            variant="outline"
-            aria-label={`Importe: ${amountLabel}`}
-            className={cn(
-              "w-full justify-start truncate font-normal",
-              minCents === null && maxCents === null && "text-muted-foreground",
-            )}
-          >
-            <span className="truncate">{amountLabel}</span>
-          </Button>
+        <PopoverTrigger
+          render={
+            <Button
+              id="filtro-importe"
+              type="button"
+              variant="outline"
+              aria-label={`Importe: ${amountLabel}`}
+              className={cn(
+                "w-full justify-start truncate font-normal",
+                minCents === null && maxCents === null && "text-muted-foreground",
+              )}
+            />
+          }
+        >
+          <span className="truncate">{amountLabel}</span>
         </PopoverTrigger>
         <PopoverContent
           className="w-64 p-3"

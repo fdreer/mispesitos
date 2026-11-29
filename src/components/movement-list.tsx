@@ -15,7 +15,7 @@ import {
 } from "@/components/movement-row-actions"
 import { MovementStatusBadge } from "@/components/movement-cells"
 import { MovementTable } from "@/components/movement-table"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Table,
   TableBody,
@@ -291,9 +291,9 @@ export function MovementList({
       <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-white/[0.08] px-4 py-12 text-center">
         <p className="text-muted-foreground text-sm">{emptyMessage}</p>
         {hasActiveFilters && basePath ? (
-          <Button asChild variant="outline">
-            <Link href={basePath}>Limpiar filtros</Link>
-          </Button>
+          <Link href={basePath} className={buttonVariants({ variant: "outline" })}>
+            Limpiar filtros
+          </Link>
         ) : (
           kind && (
             <MovementFormDialog

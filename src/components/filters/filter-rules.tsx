@@ -257,25 +257,27 @@ export function RuleValueControl(props: EditorProps) {
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-label={`${RULE_LABELS[field]}: ${ruleValueText(field, query, categories, cards)}`}
-          className={cn("h-8 w-full justify-between font-normal", !active && "text-muted-foreground")}
-        >
-          <span className="truncate">
-            {single ? (
-              <CategoryBadge {...single} />
-            ) : active ? (
-              ruleValueText(field, query, categories, cards)
-            ) : (
-              "Elegí…"
-            )}
-          </span>
-          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
-        </Button>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={`${RULE_LABELS[field]}: ${ruleValueText(field, query, categories, cards)}`}
+            className={cn("h-8 w-full justify-between font-normal", !active && "text-muted-foreground")}
+          />
+        }
+      >
+        <span className="truncate">
+          {single ? (
+            <CategoryBadge {...single} />
+          ) : active ? (
+            ruleValueText(field, query, categories, cards)
+          ) : (
+            "Elegí…"
+          )}
+        </span>
+        <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-2">
         <RuleValueEditor

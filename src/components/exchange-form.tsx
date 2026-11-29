@@ -34,17 +34,16 @@ export function ExchangeForm({ buyRate, sellRate, today }: Props) {
       <input type="hidden" name="direction" value={direction} />
 
       <ToggleGroup
-        type="single"
         spacing={0}
         variant="outline"
-        value={direction}
-        onValueChange={(v) => v && setDirection(v as "buy" | "sell")}
+        value={[direction]}
+        onValueChange={(v) => v[0] && setDirection(v[0] as "buy" | "sell")}
         aria-label="Sentido de la operación"
       >
-        <ToggleGroupItem value="buy" className="data-[state=on]:text-paper">
+        <ToggleGroupItem value="buy" className="data-pressed:text-paper">
           Comprar dólares
         </ToggleGroupItem>
-        <ToggleGroupItem value="sell" className="data-[state=on]:text-paper">
+        <ToggleGroupItem value="sell" className="data-pressed:text-paper">
           Vender dólares
         </ToggleGroupItem>
       </ToggleGroup>

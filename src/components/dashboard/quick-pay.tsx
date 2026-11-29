@@ -9,7 +9,7 @@ import { PayStatementButton } from "@/components/cards/statement-actions"
 import { shortDate } from "@/components/cards/statement-status"
 import { markInstallmentPaid } from "@/components/installment-toasts"
 import { Segmented } from "@/components/segmented"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { formatPeriod } from "@/lib/cards"
@@ -252,17 +252,19 @@ function InstallmentRow({ item, today }: { item: UpcomingItem; today: IsoDate })
       </span>
 
       <Popover open={dateOpen} onOpenChange={setDateOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            disabled={pending || done}
-            className="text-muted-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 sm:data-[state=open]:opacity-100"
-            aria-label={`Elegir fecha de ${isIncome ? "cobro" : "pago"}: ${item.description}, cuota ${item.number}`}
-          >
-            <CalendarIcon />
-          </Button>
+        <PopoverTrigger
+          render={
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              disabled={pending || done}
+              className="text-muted-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 sm:data-popup-open:opacity-100"
+              aria-label={`Elegir fecha de ${isIncome ? "cobro" : "pago"}: ${item.description}, cuota ${item.number}`}
+            />
+          }
+        >
+          <CalendarIcon />
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="end">
           <p className="text-muted-foreground px-3 pt-3 text-xs">
@@ -347,9 +349,12 @@ function StatementRow({
           usdBalanceCents={context.usdBalanceCents}
         />
       ) : (
-        <Button asChild size="sm" variant="ghost" className="text-muted-foreground">
-          <Link href={href}>Ver</Link>
-        </Button>
+        <Link
+          href={href}
+          className={cn(buttonVariants({ size: "sm", variant: "ghost" }), "text-muted-foreground")}
+        >
+          Ver
+        </Link>
       )}
     </li>
   )

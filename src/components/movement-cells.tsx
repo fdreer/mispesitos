@@ -33,7 +33,7 @@ import type { Category, MovementWithInstallments } from "@/server/queries"
 const VARIAS_CUOTAS_HINT = "Editá desde el detalle para recalcular cuotas"
 
 const EDITABLE_TRIGGER =
-  "-mx-1.5 inline-flex max-w-full min-w-0 cursor-pointer items-center rounded-md px-1.5 py-0.5 transition-colors hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-white/[0.06] disabled:cursor-default disabled:opacity-60"
+  "-mx-1.5 inline-flex max-w-full min-w-0 cursor-pointer items-center rounded-md px-1.5 py-0.5 transition-colors hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-ring data-popup-open:bg-white/[0.06] disabled:cursor-default disabled:opacity-60"
 
 export function MovementStatusBadge({
   status,
@@ -232,15 +232,17 @@ function CategoryCell({
           if (!o) setQuery("")
         }}
       >
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            disabled={pending}
-            aria-label={`Cambiar categoría de ${movement.description}`}
-            className={EDITABLE_TRIGGER}
-          >
-            {label ? <CategoryBadge {...label} /> : <span className="text-muted-foreground">—</span>}
-          </button>
+        <PopoverTrigger
+          render={
+            <button
+              type="button"
+              disabled={pending}
+              aria-label={`Cambiar categoría de ${movement.description}`}
+              className={EDITABLE_TRIGGER}
+            />
+          }
+        >
+          {label ? <CategoryBadge {...label} /> : <span className="text-muted-foreground">—</span>}
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 p-2">
           {open && (
@@ -287,15 +289,17 @@ function DateCell({ movement }: { movement: MovementWithInstallments }) {
   return (
     <StopRowToggle>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            disabled={pending}
-            aria-label={`Cambiar fecha de ${movement.description}`}
-            className={cn(EDITABLE_TRIGGER, "tabular-nums")}
-          >
-            {formatIsoForDisplay(date)}
-          </button>
+        <PopoverTrigger
+          render={
+            <button
+              type="button"
+              disabled={pending}
+              aria-label={`Cambiar fecha de ${movement.description}`}
+              className={cn(EDITABLE_TRIGGER, "tabular-nums")}
+            />
+          }
+        >
+          {formatIsoForDisplay(date)}
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto p-0">
           <Calendar
@@ -593,15 +597,17 @@ function StatusCell({
           if (!o) setView("menu")
         }}
       >
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            disabled={pending}
-            aria-label={`Estado de ${movement.description}`}
-            className={cn(EDITABLE_TRIGGER, "-mx-1 px-1")}
-          >
-            <MovementStatusBadge {...summary} />
-          </button>
+        <PopoverTrigger
+          render={
+            <button
+              type="button"
+              disabled={pending}
+              aria-label={`Estado de ${movement.description}`}
+              className={cn(EDITABLE_TRIGGER, "-mx-1 px-1")}
+            />
+          }
+        >
+          <MovementStatusBadge {...summary} />
         </PopoverTrigger>
         <PopoverContent
           align="start"

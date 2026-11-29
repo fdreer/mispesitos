@@ -44,6 +44,7 @@ export function InstallmentPaidButton({
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [dateOpen, setDateOpen] = useState(false)
+  const [unmarkOpen, setUnmarkOpen] = useState(false)
 
   const word = paidWord(kind)
   const toastText = `${description} · cuota ${number}`
@@ -58,6 +59,7 @@ export function InstallmentPaidButton({
 
   function unmark() {
     setError(null)
+    setUnmarkOpen(false)
     startTransition(async () => {
       const result = await unmarkInstallmentPaid({ id, kind, description: toastText })
       if (!result.ok) setError(result.message)
@@ -67,19 +69,21 @@ export function InstallmentPaidButton({
   return (
     <span className={`flex flex-col gap-1 ${align === "end" ? "items-end" : "items-start"}`}>
       {paid ? (
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={pending}
-              className="border border-pulse-green/20 bg-pulse-green/10 text-pulse-green hover:bg-pulse-green/15"
-            >
-              <Check />
-              {word}
-              {paidDate && ` · ${formatShortDate(paidDate, today)}`}
-            </Button>
+        <AlertDialog open={unmarkOpen} onOpenChange={setUnmarkOpen}>
+          <AlertDialogTrigger
+            render={
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={pending}
+                className="border border-pulse-green/20 bg-pulse-green/10 text-pulse-green hover:bg-pulse-green/15"
+              />
+            }
+          >
+            <Check />
+            {word}
+            {paidDate && ` · ${formatShortDate(paidDate, today)}`}
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -109,16 +113,18 @@ export function InstallmentPaidButton({
             {kind === "income" ? "Marcar cobrada" : "Marcar pagada"}
           </Button>
           <Popover open={dateOpen} onOpenChange={setDateOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                disabled={pending}
-                aria-label={`Elegir fecha de ${kind === "income" ? "cobro" : "pago"} de la cuota ${number}`}
-              >
-                <CalendarIcon />
-              </Button>
+            <PopoverTrigger
+              render={
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  disabled={pending}
+                  aria-label={`Elegir fecha de ${kind === "income" ? "cobro" : "pago"} de la cuota ${number}`}
+                />
+              }
+            >
+              <CalendarIcon />
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="end">
               <p className="text-muted-foreground px-3 pt-3 text-xs">
