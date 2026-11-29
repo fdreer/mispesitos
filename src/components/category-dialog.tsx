@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useActionSuccess } from "@/hooks/use-action-success"
+import { isCoarsePointer } from "@/hooks/use-visual-viewport"
 import { resolveCategoryHue } from "@/lib/category-color"
 import { CATEGORY_ICONS, type CategoryIconKey } from "@/lib/category-icons"
 import { isLeafCategory, moveTargets } from "@/lib/category-tree"
@@ -125,7 +126,7 @@ function CategoryDialogForm({
               maxLength={60}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              autoFocus
+              autoFocus={!isCoarsePointer()}
               className="h-10"
             />
           </div>

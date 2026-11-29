@@ -5,12 +5,25 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { isNarrowViewport, useVisualViewport } from "@/hooks/use-visual-viewport"
 import { XIcon } from "lucide-react"
 
+const DialogDismissContext = React.createContext<(() => void) | undefined>(undefined)
+
+function useDialogDismiss() {
+  return React.useContext(DialogDismissContext)
+}
+
 function Dialog({
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+  const dismiss = React.useCallback(() => onOpenChange?.(false), [onOpenChange])
+  return (
+    <DialogDismissContext value={onOpenChange ? dismiss : undefined}>
+      <DialogPrimitive.Root data-slot="dialog" onOpenChange={onOpenChange} {...props} />
+    </DialogDismissContext>
+  )
 }
 
 function DialogTrigger({
@@ -51,15 +64,26 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  style,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  const vv = useVisualViewport()
+  const centeredKeyboardStyle =
+    !style && vv !== null && isNarrowViewport()
+      ? {
+          top: vv.offsetTop + vv.height / 2,
+          maxHeight: Math.max(200, vv.height - 24),
+        }
+      : undefined
+
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        style={style ?? centeredKeyboardStyle}
         className={cn(
           "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-white/[0.08] bg-popover p-5 text-sm text-popover-foreground shadow-2xl shadow-black/60 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
@@ -71,7 +95,7 @@ function DialogContent({
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
               variant="ghost"
-              className="absolute top-2 right-2"
+              className="absolute top-2 right-2 z-10 size-9 sm:size-7"
               size="icon-sm"
             >
               <XIcon
@@ -165,4 +189,5 @@ export {
   DialogPortal,
   DialogTitle,
   DialogTrigger,
+  useDialogDismiss,
 }

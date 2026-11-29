@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useActionSuccess } from "@/hooks/use-action-success"
+import { isCoarsePointer } from "@/hooks/use-visual-viewport"
 import { centsToAmountInput, formatAmountInput } from "@/lib/money"
 import { createCard, updateCard } from "@/server/actions/cards"
 import type { ActionResult } from "@/server/actions/result"
@@ -90,7 +91,7 @@ function CardForm({ card, onClose }: { card?: EditableCard; onClose: () => void 
           maxLength={60}
           defaultValue={card?.name ?? ""}
           placeholder="Visa Galicia"
-          autoFocus
+          autoFocus={!isCoarsePointer()}
           aria-invalid={errors.name !== undefined}
           className="h-10"
         />

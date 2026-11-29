@@ -725,7 +725,7 @@ export function MovementForm({
 
       {/* Fijo abajo en el modal: header y botones quedan siempre accesibles
           aunque el plan de cuotas tenga muchas filas. */}
-      <div className="flex shrink-0 flex-col gap-1.5 border-t border-white/[0.06] px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:flex-row-reverse sm:items-center sm:px-6 sm:py-4">
+      <div className="flex shrink-0 flex-col gap-1.5 border-t border-white/[0.06] px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] group-data-[keyboard-open]/sheet:pb-3 sm:flex-row-reverse sm:items-center sm:px-6 sm:py-4">
         <Button
           type="submit"
           className="h-10 rounded-lg px-5 font-semibold sm:min-w-32"

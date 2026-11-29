@@ -1,7 +1,13 @@
 import type { NextConfig } from "next";
 
+const devOrigins = (process.env.ALLOWED_DEV_ORIGINS ?? "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
 const nextConfig: NextConfig = {
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
+  ...(devOrigins.length > 0 ? { allowedDevOrigins: devOrigins } : {}),
   experimental: {
     optimizePackageImports: ["radix-ui"],
   },

@@ -2,10 +2,12 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import { Check, ChevronDown, Search } from "lucide-react"
+import { Check, ChevronDown, Search, X } from "lucide-react"
 
 import { CategoryBadge } from "@/components/category-badge"
 import { Input } from "@/components/ui/input"
+import { useSheetSwipeDismiss } from "@/hooks/use-sheet-swipe-dismiss"
+import { isCoarsePointer, isNarrowViewport, useVisualViewport } from "@/hooks/use-visual-viewport"
 import { categoryIcon } from "@/lib/category-icons"
 import {
   categoryLabels,
@@ -51,7 +53,7 @@ function visibleBox(el: HTMLElement): { top: number; bottom: number } {
       return { top: r.top, bottom: r.bottom }
     }
   }
-  return { top: 0, bottom: window.innerHeight }
+  return { top: 0, bottom: window.visualViewport?.height ?? window.innerHeight }
 }
 
 /**
@@ -140,9 +142,12 @@ export function CategoryPicker({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [active, setActive] = useState(0)
+  const [mobileSheet, setMobileSheet] = useState(false)
+  const [shouldAutoFocus, setShouldAutoFocus] = useState(false)
   const listId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
   // Dónde abre el panel y cuánto alto le queda a la lista: se mide al abrir.
   const [placement, setPlacement] = useState<Placement>({ up: false, listMax: LIST_MAX })
   // Dentro de un diálogo, el panel se cuelga de su contenedor y no del cuerpo
@@ -150,6 +155,16 @@ export function CategoryPicker({
   // recortado por él. Sigue siendo un descendiente del diálogo en el DOM, así
   // que el bloqueo de scroll de Radix deja usar la rueda sobre la lista.
   const [host, setHost] = useState<HTMLElement | null>(null)
+  const vv = useVisualViewport(open && mobileSheet)
+
+  useSheetSwipeDismiss({
+    ref: panelRef,
+    enabled: open && mobileSheet,
+    onDismiss: () => {
+      setOpen(false)
+      triggerRef.current?.focus()
+    },
+  })
 
   const labels = useMemo(() => categoryLabels(categories), [categories])
   // `keepId`: editando, la categoría del movimiento puede estar archivada y
@@ -163,6 +178,11 @@ export function CategoryPicker({
 
   function openPanel() {
     setHost(triggerRef.current?.closest<HTMLElement>('[data-slot="dialog-content"]') ?? null)
+    const narrow = isNarrowViewport()
+    setMobileSheet(narrow)
+    // En pantallas táctiles o angostas no abrimos el teclado automáticamente al
+    // tocar el selector: la persona primero quiere ver y elegir la categoría.
+    setShouldAutoFocus(!narrow && !isCoarsePointer())
     setQuery("")
     // Arranca parado en la elegida, para que Enter sin moverse no la cambie.
     const all = flattenSelectorGroups(selectorGroups(categories, { keepId: value }))
@@ -193,12 +213,24 @@ export function CategoryPicker({
       const option = options[active]
       if (option) choose(option.id)
     } else if (event.key === "Escape") {
-      // Adentro del Dialog no llega a correr: Radix escucha Escape en fase de
-      // captura sobre el documento y cierra el diálogo primero. Queda para
-      // cuando el selector se usa fuera de un diálogo.
       close()
     }
   }
+
+  useEffect(() => {
+    if (!open) return
+    function handleDocumentKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key !== "Escape") return
+      // Intercepta Escape antes que Radix Dialog para cerrar sólo el selector
+      // de categorías sin descartar el formulario entero.
+      event.preventDefault()
+      event.stopPropagation()
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
+    window.addEventListener("keydown", handleDocumentKeyDown, true)
+    return () => window.removeEventListener("keydown", handleDocumentKeyDown, true)
+  }, [open])
 
   const optionId = (categoryId: string) => `${listId}-${categoryId}`
   const activeOption = options[active]
@@ -223,13 +255,15 @@ export function CategoryPicker({
    * llegar), y si ni achicado entra el área scrollea lo justo.
    */
   useLayoutEffect(() => {
-    if (!open) return
+    if (!open || mobileSheet) return
     function measure() {
       const el = triggerRef.current
       if (!el) return
       const trigger = el.getBoundingClientRect()
+      const vh = window.visualViewport?.height ?? window.innerHeight
+      const vw = window.visualViewport?.width ?? window.innerWidth
       const box = host
-        ? { top: VIEWPORT_MARGIN, bottom: window.innerHeight - VIEWPORT_MARGIN }
+        ? { top: VIEWPORT_MARGIN, bottom: vh - VIEWPORT_MARGIN }
         : visibleBox(el)
       const below = box.bottom - trigger.bottom - PANEL_GAP
       const above = trigger.top - box.top - PANEL_GAP
@@ -242,12 +276,17 @@ export function CategoryPicker({
         return
       }
       const frame = host.getBoundingClientRect()
+      const maxWidth = Math.max(0, vw - VIEWPORT_MARGIN * 2)
+      const width = Math.min(Math.max(trigger.width, PANEL_MIN_WIDTH), maxWidth)
+      const minLeft = VIEWPORT_MARGIN - frame.left
+      const maxLeft = vw - VIEWPORT_MARGIN - width - frame.left
+      const left = Math.max(minLeft, Math.min(trigger.left - frame.left, maxLeft))
       setPlacement({
         up,
         listMax,
         style: {
-          left: trigger.left - frame.left,
-          width: Math.max(trigger.width, PANEL_MIN_WIDTH),
+          left,
+          width,
           ...(up
             ? { bottom: frame.bottom - trigger.top + PANEL_GAP }
             : { top: trigger.bottom - frame.top + PANEL_GAP }),
@@ -259,15 +298,20 @@ export function CategoryPicker({
     // Captura: el scroll del cuerpo del modal no burbujea hasta `window`.
     window.addEventListener("scroll", measure, true)
     window.addEventListener("resize", measure)
+    const visualVp = window.visualViewport
+    visualVp?.addEventListener("resize", measure)
+    visualVp?.addEventListener("scroll", measure)
     return () => {
       window.removeEventListener("scroll", measure, true)
       window.removeEventListener("resize", measure)
+      visualVp?.removeEventListener("resize", measure)
+      visualVp?.removeEventListener("scroll", measure)
     }
-  }, [open, host])
+  }, [open, host, mobileSheet])
 
   useEffect(() => {
-    if (open && !host) panelRef.current?.scrollIntoView?.({ block: "nearest" })
-  }, [open, host, placement])
+    if (open && !host && !mobileSheet) panelRef.current?.scrollIntoView?.({ block: "nearest" })
+  }, [open, host, mobileSheet, placement])
 
   function renderOption(category: PickerCategory, indented: boolean) {
     const index = options.indexOf(category)
@@ -280,17 +324,25 @@ export function CategoryPicker({
         role="option"
         aria-selected={isSelected}
         className={cn(
-          "flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 text-sm",
-          indented && "pl-5",
-          index === active && "bg-white/[0.06]",
+          "flex cursor-pointer items-center gap-2 rounded-md text-sm",
+          mobileSheet ? "min-h-11 px-2.5" : "min-h-9 px-2",
+          indented && (mobileSheet ? "pl-6" : "pl-5"),
+          (mobileSheet ? isSelected : index === active) && "bg-white/[0.06]",
+          mobileSheet && isSelected && "text-paper",
         )}
-        // mousedown y no click: con click, el blur del buscador llega antes y
-        // el panel se cierra sin elegir nada.
-        onMouseDown={(e) => {
-          e.preventDefault()
-          choose(category.id)
-        }}
-        onMouseMove={() => setActive(index)}
+        // En escritorio usamos mousedown: con click, el blur del buscador llega
+        // antes y cierra el panel. En la hoja móvil no cerramos por blur, así
+        // que click evita disparos accidentales al hacer scroll táctil.
+        onMouseDown={
+          mobileSheet
+            ? undefined
+            : (e) => {
+                e.preventDefault()
+                choose(category.id)
+              }
+        }
+        onClick={mobileSheet ? () => choose(category.id) : undefined}
+        onMouseMove={mobileSheet ? undefined : () => setActive(index)}
       >
         {Icon ? (
           <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -303,7 +355,41 @@ export function CategoryPicker({
     )
   }
 
+  function renderGroups() {
+    return (
+      <>
+        {groups.map((group) =>
+          group.type === "leaf" ? (
+            renderOption(group.category, false)
+          ) : (
+            <li key={group.parent.id} role="presentation">
+              <ul role="group" aria-labelledby={`${listId}-g-${group.parent.id}`}>
+                <li
+                  id={`${listId}-g-${group.parent.id}`}
+                  role="presentation"
+                  className={cn(
+                    "text-xs font-medium text-muted-foreground",
+                    mobileSheet ? "px-2.5 pt-3 pb-1" : "px-2 pt-2 pb-1",
+                  )}
+                >
+                  {group.parent.name}
+                </li>
+                {group.options.map((c) => renderOption(c, true))}
+              </ul>
+            </li>
+          ),
+        )}
+        {options.length === 0 && (
+          <li role="presentation" className="px-2.5 py-3 text-sm text-muted-foreground">
+            Ninguna categoría coincide.
+          </li>
+        )}
+      </>
+    )
+  }
+
   const portal = (node: ReactNode) => (host ? createPortal(node, host) : node)
+  const mobileSheetHeight = vv ? Math.max(220, vv.height - 12) : undefined
 
   return (
     <div className="relative">
@@ -340,80 +426,164 @@ export function CategoryPicker({
         <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </button>
 
-      {open && portal(
-        <div
-          ref={panelRef}
-          data-placement={placement.up ? "top" : "bottom"}
-          style={placement.style}
-          className={cn(
-            "absolute z-50 rounded-xl border border-white/[0.08] bg-obsidian p-1.5 shadow-2xl shadow-black/60 animate-in fade-in-0 zoom-in-95 duration-100",
-            !placement.style &&
-              (placement.up ? "bottom-full left-0 mb-1.5 w-full min-w-72" : "top-full left-0 mt-1.5 w-full min-w-72"),
-          )}
-        >
-          <div className="relative">
-            <Search
-              aria-hidden
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              autoFocus
-              role="combobox"
-              aria-label="Buscar categoría"
-              aria-expanded
-              aria-controls={listId}
-              aria-autocomplete="list"
-              aria-activedescendant={activeOption ? optionId(activeOption.id) : undefined}
-              placeholder="Buscar…"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value)
-                setActive(0)
-              }}
-              onKeyDown={onKeyDown}
-              // Salir del panel lo cierra, salvo que el foco vaya al propio
-              // botón: ahí es su clic el que lo cierra, y si lo cerrara también
-              // el blur, el clic lo volvería a abrir.
-              onBlur={(e) => {
-                if (e.relatedTarget !== triggerRef.current) setOpen(false)
-              }}
-              className="h-9 border-transparent bg-white/[0.04] pl-8 focus-visible:border-white/15"
-            />
-          </div>
-
-          <ul
-            id={listId}
-            role="listbox"
-            aria-label="Categorías"
-            style={{ maxHeight: placement.listMax }}
-            className="mt-1.5 space-y-0.5 overflow-y-auto overscroll-contain"
-          >
-            {groups.map((group) =>
-              group.type === "leaf" ? (
-                renderOption(group.category, false)
-              ) : (
-                <li key={group.parent.id} role="presentation">
-                  <ul role="group" aria-labelledby={`${listId}-g-${group.parent.id}`}>
-                    <li
-                      id={`${listId}-g-${group.parent.id}`}
-                      role="presentation"
-                      className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground"
+      {open &&
+        portal(
+          mobileSheet ? (
+            <>
+              <div
+                aria-hidden
+                onClick={close}
+                className={cn(
+                  "inset-x-0 bottom-0 z-40 bg-black/55 animate-in fade-in-0 duration-100",
+                  host ? "absolute -top-[100dvh]" : "fixed top-0",
+                )}
+              />
+              <div
+                ref={panelRef}
+                data-sheet-root=""
+                data-mobile-sheet="true"
+                style={
+                  mobileSheetHeight
+                    ? {
+                        height: mobileSheetHeight,
+                        maxHeight: mobileSheetHeight,
+                        ...(host ? {} : { bottom: vv?.keyboardInset ?? 0 }),
+                      }
+                    : undefined
+                }
+                className={cn(
+                  "inset-x-0 bottom-0 z-50 flex flex-col rounded-t-2xl border-t border-white/[0.08] bg-obsidian shadow-2xl shadow-black/60 animate-in fade-in-0 slide-in-from-bottom-4 duration-150",
+                  host ? "absolute" : "fixed",
+                  !mobileSheetHeight && "h-[min(78dvh,560px)] max-h-[92dvh]",
+                )}
+              >
+                <div data-sheet-handle="" className="shrink-0 border-b border-white/[0.06] px-4 pt-3 pb-2.5">
+                  <div aria-hidden className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-white/15" />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[15px] font-medium text-paper">{label}</span>
+                    <button
+                      type="button"
+                      aria-label="Cerrar"
+                      onClick={close}
+                      className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-paper"
                     >
-                      {group.parent.name}
-                    </li>
-                    {group.options.map((c) => renderOption(c, true))}
-                  </ul>
-                </li>
-              ),
-            )}
-            {options.length === 0 && (
-              <li role="presentation" className="px-2 py-3 text-sm text-muted-foreground">
-                Ninguna categoría coincide.
-              </li>
-            )}
-          </ul>
-        </div>
-      )}
+                      <X className="size-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="shrink-0 px-3 pt-2.5 pb-1.5">
+                  <div className="relative">
+                    <Search
+                      aria-hidden
+                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                    />
+                    <Input
+                      ref={searchInputRef}
+                      role="combobox"
+                      aria-label="Buscar categoría"
+                      aria-expanded
+                      aria-controls={listId}
+                      aria-autocomplete="list"
+                      aria-activedescendant={activeOption ? optionId(activeOption.id) : undefined}
+                      placeholder="Buscar…"
+                      value={query}
+                      onChange={(e) => {
+                        setQuery(e.target.value)
+                        setActive(0)
+                      }}
+                      onKeyDown={onKeyDown}
+                      className={cn(
+                        "h-10 border-transparent bg-white/[0.04] pl-9 focus-visible:border-white/15",
+                        query && "pr-9",
+                      )}
+                    />
+                    {query && (
+                      <button
+                        type="button"
+                        aria-label="Limpiar búsqueda"
+                        onClick={() => {
+                          setQuery("")
+                          setActive(0)
+                          searchInputRef.current?.focus()
+                        }}
+                        className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-white/[0.06] hover:text-paper"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <ul
+                  id={listId}
+                  role="listbox"
+                  aria-label="Categorías"
+                  className={cn(
+                    "min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-2 pt-1",
+                    vv ? "pb-2" : "pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+                  )}
+                >
+                  {renderGroups()}
+                </ul>
+              </div>
+            </>
+          ) : (
+            <div
+              ref={panelRef}
+              data-placement={placement.up ? "top" : "bottom"}
+              style={placement.style}
+              className={cn(
+                "absolute z-50 rounded-xl border border-white/[0.08] bg-obsidian p-1.5 shadow-2xl shadow-black/60 animate-in fade-in-0 zoom-in-95 duration-100",
+                !placement.style &&
+                  (placement.up
+                    ? "bottom-full left-0 mb-1.5 w-full min-w-72"
+                    : "top-full left-0 mt-1.5 w-full min-w-72"),
+              )}
+            >
+              <div className="relative">
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  ref={searchInputRef}
+                  autoFocus={shouldAutoFocus}
+                  role="combobox"
+                  aria-label="Buscar categoría"
+                  aria-expanded
+                  aria-controls={listId}
+                  aria-autocomplete="list"
+                  aria-activedescendant={activeOption ? optionId(activeOption.id) : undefined}
+                  placeholder="Buscar…"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value)
+                    setActive(0)
+                  }}
+                  onKeyDown={onKeyDown}
+                  // Salir del panel lo cierra, salvo que el foco vaya al propio
+                  // botón: ahí es su clic el que lo cierra, y si lo cerrara también
+                  // el blur, el clic lo volvería a abrir.
+                  onBlur={(e) => {
+                    if (e.relatedTarget !== triggerRef.current) setOpen(false)
+                  }}
+                  className="h-9 border-transparent bg-white/[0.04] pl-8 focus-visible:border-white/15"
+                />
+              </div>
+
+              <ul
+                id={listId}
+                role="listbox"
+                aria-label="Categorías"
+                style={{ maxHeight: placement.listMax }}
+                className="mt-1.5 space-y-0.5 overflow-y-auto overscroll-contain"
+              >
+                {renderGroups()}
+              </ul>
+            </div>
+          ),
+        )}
     </div>
   )
 }

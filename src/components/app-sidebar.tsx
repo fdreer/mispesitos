@@ -251,15 +251,17 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
               side="bottom"
               className="gap-0 rounded-t-2xl border-t border-graphite bg-carbon p-0 pb-[calc(1rem+env(safe-area-inset-bottom))]"
             >
-              <div aria-hidden className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-smoke" />
-              <SheetHeader className="border-b border-graphite px-4 py-3">
-                <SheetTitle className="flex items-center gap-2 text-sm">
-                  <MobileBrand />
-                </SheetTitle>
-                <SheetDescription className="sr-only">
-                  Otras secciones y opciones de cuenta
-                </SheetDescription>
-              </SheetHeader>
+              <div data-sheet-handle="" className="shrink-0">
+                <div aria-hidden className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-smoke" />
+                <SheetHeader className="border-b border-graphite px-4 py-3">
+                  <SheetTitle className="flex items-center gap-2 text-sm">
+                    <MobileBrand />
+                  </SheetTitle>
+                  <SheetDescription className="sr-only">
+                    Otras secciones y opciones de cuenta
+                  </SheetDescription>
+                </SheetHeader>
+              </div>
               <div className="flex flex-col gap-0.5 p-2">
                 {MORE_LINKS.map((link) => {
                   const active = isRouteActive(pathname, link.href)

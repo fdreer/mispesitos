@@ -20,8 +20,14 @@ import {
   recordInvitationUser,
 } from "@/server/access"
 
+const trustedOrigins = (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean)
+
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema }),
+  ...(trustedOrigins.length > 0 ? { trustedOrigins } : {}),
   emailAndPassword: {
     enabled: true,
   },

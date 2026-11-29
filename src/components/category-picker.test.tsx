@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 
 import {
   CategoryPicker,
@@ -10,6 +10,7 @@ import {
   readLastCategory,
   rememberCategory,
 } from "@/components/category-picker"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 
 const cat = (id: string, name: string, parentId: string | null = null, archived = false) => ({
   id,
@@ -109,6 +110,144 @@ describe("CategoryPicker", () => {
     fireEvent.click(screen.getByRole("button", { name: /Alquiler/ }))
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "zzz" } })
     expect(screen.getByText("Ninguna categoría coincide.")).toBeTruthy()
+  })
+
+  describe("en móvil", () => {
+    const originalMatchMedia = window.matchMedia
+    const originalVisualViewport = window.visualViewport
+    const originalInnerHeight = window.innerHeight
+
+    function mockMobileEnvironment({
+      vvHeight = 844,
+      innerHeight = 844,
+    }: {
+      vvHeight?: number
+      innerHeight?: number
+    } = {}) {
+      const listeners = new Map<string, Set<EventListener>>()
+      const vv = {
+        height: vvHeight,
+        width: 390,
+        offsetTop: 0,
+        offsetLeft: 0,
+        scale: 1,
+        addEventListener: (type: string, fn: EventListener) => {
+          if (!listeners.has(type)) listeners.set(type, new Set())
+          listeners.get(type)!.add(fn)
+        },
+        removeEventListener: (type: string, fn: EventListener) => {
+          listeners.get(type)?.delete(fn)
+        },
+        dispatch: (type: string) => {
+          listeners.get(type)?.forEach((fn) => fn(new Event(type)))
+        },
+      }
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: innerHeight })
+      Object.defineProperty(window, "visualViewport", { configurable: true, value: vv })
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        value: (query: string) => ({
+          matches: query === "(max-width: 639px)" || query === "(pointer: coarse)",
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }),
+      })
+      return vv
+    }
+
+    afterEach(() => {
+      Object.defineProperty(window, "matchMedia", { configurable: true, value: originalMatchMedia })
+      Object.defineProperty(window, "visualViewport", {
+        configurable: true,
+        value: originalVisualViewport,
+      })
+      Object.defineProperty(window, "innerHeight", {
+        configurable: true,
+        value: originalInnerHeight,
+      })
+    })
+
+    it("abre como hoja sin enfocar el buscador automáticamente y elige con click sin cerrarse por blur", () => {
+      mockMobileEnvironment()
+      render(<Montado />)
+      fireEvent.click(screen.getByRole("button", { name: /Alquiler/ }))
+
+      const buscador = screen.getByRole("combobox", { name: "Buscar categoría" })
+      expect(document.activeElement).not.toBe(buscador)
+      expect(document.querySelector('[data-mobile-sheet="true"]')).toBeTruthy()
+
+      fireEvent.focus(buscador)
+      fireEvent.blur(buscador)
+      expect(screen.getByRole("listbox")).toBeTruthy()
+
+      fireEvent.click(screen.getByRole("option", { name: "Expensas" }))
+      expect(screen.queryByRole("listbox")).toBeNull()
+      expect(valorEnviado()).toBe("e")
+    })
+
+    it("ajusta su alto cuando se abre el teclado virtual en visualViewport", () => {
+      const vv = mockMobileEnvironment({ vvHeight: 844, innerHeight: 844 })
+      render(<Montado />)
+      fireEvent.click(screen.getByRole("button", { name: /Alquiler/ }))
+
+      const sheet = document.querySelector<HTMLElement>('[data-mobile-sheet="true"]')!
+      expect(sheet.style.maxHeight).toBe("")
+
+      act(() => {
+        vv.height = 480
+        vv.dispatch("resize")
+      })
+
+      expect(sheet.style.maxHeight).toBe("468px")
+    })
+
+    it("Escape cierra sólo el selector de categorías y mantiene abierto el diálogo padre", () => {
+      mockMobileEnvironment()
+      const onOpenChange = vi.fn()
+      render(
+        <Dialog open onOpenChange={onOpenChange}>
+          <DialogContent>
+            <DialogTitle>Nuevo egreso</DialogTitle>
+            <Montado />
+          </DialogContent>
+        </Dialog>,
+      )
+
+      fireEvent.click(screen.getByRole("button", { name: /Alquiler/ }))
+      expect(screen.getByRole("listbox")).toBeTruthy()
+
+      fireEvent.keyDown(document, { key: "Escape" })
+      expect(screen.queryByRole("listbox")).toBeNull()
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
+
+    it("deslizar hacia abajo cierra sólo el selector móvil sin cerrar el diálogo padre", () => {
+      mockMobileEnvironment()
+      const onOpenChange = vi.fn()
+      render(
+        <Dialog open onOpenChange={onOpenChange}>
+          <DialogContent>
+            <DialogTitle>Nuevo egreso</DialogTitle>
+            <Montado />
+          </DialogContent>
+        </Dialog>,
+      )
+
+      fireEvent.click(screen.getByRole("button", { name: /Alquiler/ }))
+      const sheet = document.querySelector<HTMLElement>('[data-mobile-sheet="true"]')!
+
+      const t1 = { clientX: 100, clientY: 100 }
+      const t2 = { clientX: 100, clientY: 115 }
+      const t3 = { clientX: 100, clientY: 240 }
+      fireEvent.touchStart(sheet, { touches: [t1], changedTouches: [t1] })
+      fireEvent.touchMove(sheet, { touches: [t2], changedTouches: [t2] })
+      fireEvent.touchMove(sheet, { touches: [t3], changedTouches: [t3] })
+      fireEvent.touchEnd(sheet, { changedTouches: [t3] })
+
+      expect(screen.queryByRole("listbox")).toBeNull()
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
   })
 })
 

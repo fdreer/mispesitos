@@ -180,11 +180,17 @@ export function MobileFiltersSheet({
           Filtros ({activeFilterCount(query)})
         </Button>
         {open && (
-          <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-xl">
-            <SheetHeader>
-              <SheetTitle>Filtros</SheetTitle>
-            </SheetHeader>
-            <div className="space-y-5 px-4 pb-4">
+          <SheetContent
+            side="bottom"
+            className="group/sheet flex max-h-[88dvh] flex-col gap-0 rounded-t-2xl border-t border-white/[0.08] p-0"
+          >
+            <div data-sheet-handle="" className="shrink-0 px-4 pt-3 pb-2">
+              <div aria-hidden className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-white/15" />
+              <SheetHeader className="p-0">
+                <SheetTitle>Filtros</SheetTitle>
+              </SheetHeader>
+            </div>
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 pt-2 pb-4">
               {showStatus && (
                 <div className="space-y-1.5">
                   <Label className={LABEL_CLASS}>Estado</Label>
@@ -431,7 +437,7 @@ export function MobileFiltersSheet({
                 </div>
               )}
             </div>
-            <SheetFooter className="flex-row justify-end border-t">
+            <SheetFooter className="mt-0 shrink-0 flex-row justify-end border-t border-white/[0.06] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] group-data-[keyboard-open]/sheet:pb-3">
               {(hayFiltrosActivos(query) || hayFiltrosActivos(draft)) && (
                 <Button
                   type="button"

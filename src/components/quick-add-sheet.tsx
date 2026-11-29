@@ -4,12 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
 
 import { MovementForm } from "@/components/movement-form"
-import { MOVEMENT_SHEET_CLASS } from "@/components/movement-form-dialog"
+import { MovementSheetContent } from "@/components/movement-form-dialog"
 import { Segmented } from "@/components/segmented"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
-  DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
@@ -67,8 +66,8 @@ export function QuickAddSheet() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className={MOVEMENT_SHEET_CLASS}>
-        <div className="shrink-0 px-5 pt-3 sm:px-6 sm:pt-5">
+      <MovementSheetContent>
+        <div data-sheet-handle="" className="shrink-0 px-5 pt-3 sm:px-6 sm:pt-5">
           <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/15 sm:hidden" />
           <DialogHeader className="gap-3">
             <DialogTitle className="text-[15px] font-medium text-paper">{kind === "income" ? "Nuevo ingreso" : "Nuevo egreso"}</DialogTitle>
@@ -104,7 +103,7 @@ export function QuickAddSheet() {
         ) : (
           <QuickAddSkeleton />
         )}
-      </DialogContent>
+      </MovementSheetContent>
     </Dialog>
   )
 }

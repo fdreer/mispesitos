@@ -12,16 +12,16 @@ import { requireSettings } from "@/server/session"
 
 function FilaDeCambio({ exchange }: { exchange: Movement }) {
   return (
-    <li className="flex items-center justify-between gap-3 py-2.5">
-      <div className="flex items-center gap-2">
+    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5">
+      <div className="flex min-w-0 items-center gap-2">
         <Badge variant={exchange.direction === "buy" ? "success" : "warning"}>
           {exchange.direction === "buy" ? "Compra" : "Venta"}
         </Badge>
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="truncate text-muted-foreground text-sm tabular-nums">
           {formatIsoForDisplay(exchange.date)} · a {Number(exchange.rate).toFixed(2)}
         </span>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         <span className="tabular-nums">{formatMoney(exchange.amountCents, "USD")}</span>
         <DeleteMovementButton id={exchange.id} description={exchange.description} />
       </div>
