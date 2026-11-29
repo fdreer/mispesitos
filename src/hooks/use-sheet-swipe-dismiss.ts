@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useRef, type RefObject } from "react"
+import { useEffect, useRef, useState } from "react"
 
-const AXIS_LOCK_PX = 8
+const AXIS_LOCK_PX = 5
 const UPWARD_CANCEL_PX = -6
 const FAST_FLICK_MIN_PX = 36
 const FAST_FLICK_VELOCITY = 0.45
@@ -28,23 +28,27 @@ function isInteractiveInput(target: Element): boolean {
  * respetando el scroll interno de listas y formularios (sólo arrastra si el
  * gesto arranca en `scrollTop === 0` o desde el encabezado/manija).
  *
+ * Devuelve un callback ref (`setElement`) para reaccionar aunque el nodo viva
+ * adentro de un Portal de Radix que se monta de forma diferida al abrirse.
+ *
  * Aislamiento entre hojas apiladas: cada hoja marca `data-sheet-root=""`, y el
  * hook ignora gestos originados dentro de otra hoja hija más interna.
  */
 export function useSheetSwipeDismiss({
-  ref,
   enabled,
   onDismiss,
 }: {
-  ref: RefObject<HTMLElement | null>
   enabled: boolean | (() => boolean)
   onDismiss: () => void
-}) {
+}): (node: HTMLElement | null) => void {
+  const [element, setElement] = useState<HTMLElement | null>(null)
   const onDismissRef = useRef(onDismiss)
   const enabledRef = useRef(enabled)
+
   useEffect(() => {
     onDismissRef.current = onDismiss
   }, [onDismiss])
+
   useEffect(() => {
     enabledRef.current = enabled
   }, [enabled])
@@ -52,9 +56,8 @@ export function useSheetSwipeDismiss({
   const disabled = enabled === false
 
   useEffect(() => {
-    const el = ref.current
-    if (disabled || !el) return
-    const sheetEl = el
+    if (disabled || !element) return
+    const sheetEl = element
     const isCurrentlyEnabled = () =>
       typeof enabledRef.current === "function" ? enabledRef.current() : enabledRef.current
 
@@ -235,5 +238,7 @@ export function useSheetSwipeDismiss({
       window.removeEventListener("pointerup", onWindowPointerUp)
       window.removeEventListener("pointercancel", onWindowPointerUp)
     }
-  }, [ref, disabled])
+  }, [element, disabled])
+
+  return setElement
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react"
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { Check, ChevronDown, Search, X } from "lucide-react"
 
@@ -157,14 +157,21 @@ export function CategoryPicker({
   const [host, setHost] = useState<HTMLElement | null>(null)
   const vv = useVisualViewport(open && mobileSheet)
 
-  useSheetSwipeDismiss({
-    ref: panelRef,
+  const swipeRef = useSheetSwipeDismiss({
     enabled: open && mobileSheet,
     onDismiss: () => {
       setOpen(false)
       triggerRef.current?.focus()
     },
   })
+
+  const setMobilePanelRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      panelRef.current = node
+      swipeRef(node)
+    },
+    [swipeRef],
+  )
 
   const labels = useMemo(() => categoryLabels(categories), [categories])
   // `keepId`: editando, la categoría del movimiento puede estar archivada y
@@ -439,7 +446,7 @@ export function CategoryPicker({
                 )}
               />
               <div
-                ref={panelRef}
+                ref={setMobilePanelRef}
                 data-sheet-root=""
                 data-mobile-sheet="true"
                 style={
@@ -457,7 +464,7 @@ export function CategoryPicker({
                   !mobileSheetHeight && "h-[min(78dvh,560px)] max-h-[92dvh]",
                 )}
               >
-                <div data-sheet-handle="" className="shrink-0 border-b border-white/[0.06] px-4 pt-3 pb-2.5">
+                <div data-sheet-handle="" className="shrink-0 touch-none select-none border-b border-white/[0.06] px-4 pt-3 pb-2.5">
                   <div aria-hidden className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-white/15" />
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[15px] font-medium text-paper">{label}</span>

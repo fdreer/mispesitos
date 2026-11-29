@@ -67,7 +67,7 @@ export function QuickAddSheet() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <MovementSheetContent>
-        <div data-sheet-handle="" className="shrink-0 px-5 pt-3 sm:px-6 sm:pt-5">
+        <div data-sheet-handle="" className="shrink-0 touch-none select-none px-5 pt-3 sm:px-6 sm:pt-5">
           <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/15 sm:hidden" />
           <DialogHeader className="gap-3">
             <DialogTitle className="text-[15px] font-medium text-paper">{kind === "income" ? "Nuevo ingreso" : "Nuevo egreso"}</DialogTitle>

@@ -184,7 +184,7 @@ export function MobileFiltersSheet({
             side="bottom"
             className="group/sheet flex max-h-[88dvh] flex-col gap-0 rounded-t-2xl border-t border-white/[0.08] p-0"
           >
-            <div data-sheet-handle="" className="shrink-0 px-4 pt-3 pb-2">
+            <div data-sheet-handle="" className="shrink-0 touch-none select-none px-4 pt-3 pb-2">
               <div aria-hidden className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-white/15" />
               <SheetHeader className="p-0">
                 <SheetTitle>Filtros</SheetTitle>

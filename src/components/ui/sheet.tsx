@@ -80,8 +80,7 @@ function SheetContent({
         }
       : undefined
 
-  useSheetSwipeDismiss({
-    ref: localRef,
+  const swipeRef = useSheetSwipeDismiss({
     enabled: side === "bottom",
     onDismiss: () => {
       if (contextDismiss) {
@@ -95,10 +94,11 @@ function SheetContent({
   const setRef = React.useCallback(
     (node: HTMLDivElement | null) => {
       localRef.current = node
+      swipeRef(node)
       if (typeof ref === "function") ref(node)
       else if (ref) ref.current = node
     },
-    [ref],
+    [ref, swipeRef],
   )
 
   return (

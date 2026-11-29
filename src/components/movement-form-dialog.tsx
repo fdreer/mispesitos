@@ -46,8 +46,7 @@ export function MovementSheetContent({
   const vv = useVisualViewport()
   const mobileKeyboard = vv !== null && isNarrowViewport()
 
-  useSheetSwipeDismiss({
-    ref: localRef,
+  const swipeRef = useSheetSwipeDismiss({
     enabled: isNarrowViewport,
     onDismiss: () => {
       if (dismiss) {
@@ -61,10 +60,11 @@ export function MovementSheetContent({
   const setRef = useCallback(
     (node: HTMLDivElement | null) => {
       localRef.current = node
+      swipeRef(node)
       if (typeof ref === "function") ref(node)
       else if (ref) ref.current = node
     },
-    [ref],
+    [ref, swipeRef],
   )
 
   return (
@@ -136,7 +136,7 @@ export function MovementFormDialog({
         </DialogTrigger>
       )}
       <MovementSheetContent>
-        <div data-sheet-handle="" className="shrink-0 px-5 pt-3 sm:px-6 sm:pt-5">
+        <div data-sheet-handle="" className="shrink-0 touch-none select-none px-5 pt-3 sm:px-6 sm:pt-5">
           <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/15 sm:hidden" />
           <DialogHeader>
             <DialogTitle className="text-[15px] font-medium text-paper">

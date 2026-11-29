@@ -127,4 +127,43 @@ describe("QuickAddSheet", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }))
     await waitFor(() => expect(screen.getByLabelText(/Descripción/i)).toBeTruthy())
   })
+
+  it("en móvil se cierra al deslizar hacia abajo incluso tras abrirse desde un portal diferido", async () => {
+    const originalMatchMedia = window.matchMedia
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: (query: string) => ({
+        matches: query === "(max-width: 639px)",
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+    })
+
+    try {
+      loadQuickAddData.mockResolvedValue(data)
+      render(<QuickAddSheet />)
+
+      act(() => {
+        openQuickAddSheet()
+      })
+      await waitFor(() => expect(screen.getByLabelText(/Descripción/i)).toBeTruthy())
+
+      const dialog = screen.getByRole("dialog")
+      const t1 = { clientX: 100, clientY: 100 }
+      const t2 = { clientX: 100, clientY: 112 }
+      const t3 = { clientX: 100, clientY: 230 }
+      fireEvent.touchStart(dialog, { touches: [t1], changedTouches: [t1] })
+      fireEvent.touchMove(dialog, { touches: [t2], changedTouches: [t2] })
+      fireEvent.touchMove(dialog, { touches: [t3], changedTouches: [t3] })
+      fireEvent.touchEnd(dialog, { changedTouches: [t3] })
+
+      expect(screen.queryByRole("dialog")).toBeNull()
+    } finally {
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        value: originalMatchMedia,
+      })
+    }
+  })
 })

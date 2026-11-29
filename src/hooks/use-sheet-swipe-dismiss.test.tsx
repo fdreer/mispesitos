@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { useRef } from "react"
 import { cleanup, fireEvent, render } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -15,11 +14,10 @@ function SheetHarness({
   scrollTop?: number
   nested?: boolean
 }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useSheetSwipeDismiss({ ref, enabled: true, onDismiss })
+  const swipeRef = useSheetSwipeDismiss({ enabled: true, onDismiss })
 
   return (
-    <div ref={ref} data-sheet-root="" data-testid="sheet">
+    <div ref={swipeRef} data-sheet-root="" data-testid="sheet">
       <div data-sheet-handle="" data-testid="handle">
         Cabecera
       </div>
