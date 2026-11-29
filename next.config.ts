@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   ...(devOrigins.length > 0 ? { allowedDevOrigins: devOrigins } : {}),
   experimental: {
-    optimizePackageImports: ["radix-ui"],
+    optimizePackageImports: ["@base-ui/react"],
   },
   typescript: {
     ignoreBuildErrors: process.env.SKIP_TYPECHECK === "1",
