@@ -180,7 +180,7 @@ function Overview({ views, today }: { views: CardView[]; today: IsoDate }) {
   const openCount = views.reduce((acc, v) => acc + v.open.totals.count, 0)
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:max-w-4xl">
+    <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 sm:grid-cols-3 lg:max-w-4xl">
       <Card size="sm" className="gap-2 py-3">
         <BalanceHeader
           title="A pagar"
@@ -290,9 +290,14 @@ async function TarjetasBody() {
 
   return (
     <>
-      {views.length > 0 && (
+      {views.length > 0 ? (
         <>
-          <Overview views={views} today={today} />
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="order-first flex justify-end lg:order-last lg:shrink-0">
+              <CardDialog />
+            </div>
+            <Overview views={views} today={today} />
+          </div>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {views.map((view) => (
               <CardTile
@@ -304,6 +309,10 @@ async function TarjetasBody() {
             ))}
           </div>
         </>
+      ) : (
+        <div className="flex justify-end">
+          <CardDialog />
+        </div>
       )}
 
       {archived.length > 0 && (
@@ -334,10 +343,15 @@ async function TarjetasBody() {
 function TarjetasSkeleton() {
   return (
     <div className="space-y-6" aria-hidden>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:max-w-4xl">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-[100px] animate-pulse rounded-xl bg-white/[0.03]" />
-        ))}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="order-first flex justify-end lg:order-last lg:shrink-0">
+          <div className="h-9 w-36 animate-pulse rounded-lg bg-white/[0.03]" />
+        </div>
+        <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 sm:grid-cols-3 lg:max-w-4xl">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-[100px] animate-pulse rounded-xl bg-white/[0.03]" />
+          ))}
+        </div>
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {[0, 1].map((i) => (
@@ -348,13 +362,9 @@ function TarjetasSkeleton() {
   )
 }
 
-/** Sin `async`: el botón de alta sale en el primer flush. */
 export default function TarjetasPage() {
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
-        <CardDialog />
-      </div>
       <Suspense fallback={<TarjetasSkeleton />}>
         <TarjetasBody />
       </Suspense>
