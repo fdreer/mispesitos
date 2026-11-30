@@ -32,7 +32,9 @@ export const movementItemSchema = z.object({
     .trim()
     .min(1)
     .max(200)
-    .describe("Descripción corta, como la escribiría la persona: \"Coto\", \"Sueldo\", \"Netflix\"."),
+    .describe(
+      "Resumen corto de EN QUÉ consistió (2 a 5 palabras, con mayúscula inicial, sin importe, fecha ni medio de pago): \"Almuerzo con amigos\", \"Supermercado Coto\", \"Sueldo noviembre\". Si la persona nombra el comercio, usalo.",
+    ),
   amount: z
     .union([z.number(), z.string()])
     .describe(
@@ -52,7 +54,7 @@ export const movementItemSchema = z.object({
     .string()
     .optional()
     .describe(
-      "Sólo egresos: tarjeta de crédito (nombre o id). Omitir para efectivo, débito o transferencia. Con tarjeta, los vencimientos los define el resumen en que cae cada cuota.",
+      "Sólo egresos: tarjeta de crédito (nombre o id), SÓLO si la persona la mencionó. Omitido = efectivo/débito/transferencia. Con tarjeta, los vencimientos los define el resumen en que cae cada cuota.",
     ),
   installments: z
     .number()
@@ -106,6 +108,8 @@ export type ItemResult = {
   /** De dónde salió la categoría cuando no vino exacta. */
   category_note?: string
   card?: string
+  /** Cómo se pagó: "efectivo/débito" o "tarjeta <nombre>". Para que el agente lo diga al confirmar. */
+  payment?: string
   paid?: boolean
   installments?: InstallmentOut[]
   errors?: string[]
@@ -310,6 +314,7 @@ async function prepare(
     }
 
     const isCard = item.card !== undefined
+    result.payment = isCard ? `tarjeta ${result.card ?? item.card}` : "efectivo/débito"
     const defaultPaid = !isCard && item.installments === 1 && date <= today
     const paid = item.paid ?? defaultPaid
     if (paid && isCard) errors.push("Una compra con tarjeta se paga con el resumen: no puede ir paid=true.")

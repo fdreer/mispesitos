@@ -6,7 +6,9 @@ import { db, sqlClient, withUser } from "@/db/client"
 import { apiToken, cardStatement, category, creditCard, installment, movement, user } from "@/db/schema"
 import { insertApiToken, resolveApiToken, revokeApiTokenById } from "@/server/api-tokens"
 import { addMovements, addMovementsInput, type AddMovementsInput } from "@/server/mcp/add-movements"
+import { chooseCategory, chooseCategoryInput, createCategoryForMcp } from "@/server/mcp/categories"
 import { getMcpContext } from "@/server/mcp/context"
+import { undoMovements } from "@/server/mcp/undo"
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 
@@ -133,7 +135,12 @@ describe("add_movements", () => {
     )
     expect(r).toMatchObject({ saved: true, count: 3 })
     expect(r.results.map((x) => x.status)).toEqual(["saved", "saved", "saved"])
-    expect(r.results[0]).toMatchObject({ category: "Comida > Supermercado", amount: "15000.50", paid: true })
+    expect(r.results[0]).toMatchObject({
+      category: "Comida > Supermercado",
+      amount: "15000.50",
+      paid: true,
+      payment: "efectivo/débito",
+    })
 
     const [coto, farmacia, sueldo] = await movimientos()
     expect(coto).toMatchObject({ amountCents: 1_500_050, categoryId: CAT.super, currency: "ARS" })
@@ -168,6 +175,7 @@ describe("add_movements", () => {
     expect(r.saved).toBe(true)
     expect(r.results[0]).toMatchObject({
       card: "Visa",
+      payment: "tarjeta Visa",
       paid: false,
       installments: [
         { n: 1, amount: "300000.00", due: "2027-01-05", paid: false, statement: "2026-12" },
@@ -253,5 +261,91 @@ describe("tokens de API", () => {
     const token = await insertApiToken(OTRO, "test")
     await db.update(user).set({ disabledAt: new Date() }).where(eq(user.id, OTRO))
     expect(await resolveApiToken(token)).toBeNull()
+  })
+})
+
+describe("choose_category", () => {
+  it("pone primero la del historial, expande padres y descarta lo que no existe", async () => {
+    await borrarMovimientos()
+    await addMovements(
+      U,
+      lote({ movements: [{ kind: "expense", description: "Coto", amount: 100, category: "super", date: "2026-11-01" }] }),
+      HOY,
+    )
+    const r = await chooseCategory(
+      U,
+      chooseCategoryInput.parse({
+        kind: "expense",
+        description: "coto",
+        amount: 25000,
+        candidates: ["Salud", "Comida", "No existe"],
+      }),
+    )
+    expect(r.options).toEqual([
+      { path: "Comida > Supermercado", reason: "La usaste la última vez para esta descripción" },
+      { path: "Salud" },
+      { path: "Comida > Restaurantes" },
+    ])
+    expect(r).toMatchObject({ amount: "25000.00", currency: "ARS", parents: ["Comida", "Salud"] })
+  })
+})
+
+describe("undo_movements", () => {
+  it("borra lo recién cargado y no lo que se cargó hace más de un día", async () => {
+    await borrarMovimientos()
+    const r = await addMovements(
+      U,
+      lote({
+        movements: [
+          { kind: "expense", description: "Uno", amount: 10, category: "salud" },
+          { kind: "expense", description: "Dos", amount: 20, category: "salud" },
+        ],
+      }),
+      HOY,
+    )
+    const [uno, dos] = r.results.map((x) => x.id!)
+    await withUser(U, (tx) =>
+      tx.update(movement).set({ createdAt: new Date(Date.now() - 48 * 3600_000) }).where(eq(movement.id, dos)),
+    )
+
+    const undo = await undoMovements(U, [uno, dos])
+    expect(undo.undone).toEqual([uno])
+    expect(undo.errors).toMatchObject([{ id: dos }])
+    expect((await movimientos()).map((m) => m.description)).toEqual(["Dos"])
+  })
+})
+
+describe("create_category", () => {
+  it("crea de primer nivel y como hija, y respeta los dos niveles", async () => {
+    await borrarMovimientos()
+    expect(await createCategoryForMcp(U, { kind: "expense", name: "Mascotas" })).toEqual({
+      ok: true,
+      path: "Mascotas",
+    })
+    expect(await createCategoryForMcp(U, { kind: "expense", name: "Verdulería", parent: "comida" })).toEqual({
+      ok: true,
+      path: "Comida > Verdulería",
+    })
+    const nieta = await createCategoryForMcp(U, { kind: "expense", name: "X", parent: "Supermercado" })
+    expect(nieta).toMatchObject({ ok: false })
+    if (!nieta.ok) expect(nieta.error).toMatch(/subcategoría/)
+
+    const repetida = await createCategoryForMcp(U, { kind: "expense", name: "Mascotas" })
+    expect(repetida).toMatchObject({ ok: false, error: "Ya tenés una categoría con ese nombre." })
+
+    const ctx = await getMcpContext(U, HOY, "expense")
+    expect(ctx.categories.expense).toContain("Comida > Verdulería")
+    expect(ctx.categories.expense).toContain("Mascotas")
+  })
+
+  it("al darle la primera hija a una hoja con movimientos, los muda a General", async () => {
+    await borrarMovimientos()
+    await addMovements(U, lote({ movements: [{ kind: "expense", description: "Turno", amount: 10, category: "Salud" }] }), HOY)
+    const r = await createCategoryForMcp(U, { kind: "expense", name: "Farmacia", parent: "Salud" })
+    expect(r).toMatchObject({ ok: true, path: "Salud > Farmacia" })
+
+    const ctx = await getMcpContext(U, HOY, "expense")
+    expect(ctx.categories.expense).toEqual(expect.arrayContaining(["Salud > Farmacia", "Salud > General"]))
+    expect(ctx.recent.expense).toContainEqual(["Turno", "Salud > General"])
   })
 })

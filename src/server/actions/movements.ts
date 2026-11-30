@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
-import { and, eq, exists, inArray, isNotNull, not, sql } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 
 import { withUser, type Tx } from "@/db/client"
@@ -27,6 +27,7 @@ import {
   categoryArchived,
   categoryNotLeaf,
   categoryState,
+  deleteMovementRow,
   insertMovement,
   RESUMEN_CAMBIO,
   SOLO_EGRESOS,
@@ -522,47 +523,7 @@ export async function deleteMovement(id: string): Promise<ActionResult> {
   }
 
   try {
-    const result = await withUser(user.id, async (tx) => {
-      const byId = and(eq(movement.id, parsed.data), eq(movement.userId, user.id))
-      /*
-       * Una cuota de tarjeta pagada implica un resumen pagado (trigger
-       * `installment_matches_statement`). Borrar la compra alteraría en
-       * silencio el total de un resumen cerrado y ya pagado. Sólo se bloquea
-       * eso: en efectivo/débito borrar un movimiento pagado está permitido.
-       *
-       * La regla va adentro del DELETE: en el caso común es una sola
-       * sentencia. Las cuotas caen solas por el ON DELETE CASCADE.
-       */
-      const paidOnCard = and(
-        isNotNull(movement.creditCardId),
-        exists(
-          tx
-            .select({ one: sql`1` })
-            .from(installment)
-            .where(
-              and(
-                eq(installment.movementId, movement.id),
-                eq(installment.userId, user.id),
-                eq(installment.paid, true),
-              ),
-            ),
-        ),
-      )!
-      const deleted = await tx
-        .delete(movement)
-        .where(and(byId, not(paidOnCard)))
-        .returning({ id: movement.id })
-      if (deleted.length > 0) return success()
-
-      // No borró nada: o no existe, o lo frenó la regla de arriba.
-      const [blocked] = await tx.select({ id: movement.id }).from(movement).where(byId).limit(1)
-      if (blocked) {
-        return failure(
-          "Tiene cuotas en un resumen de tarjeta ya pagado: desmarcalo antes de borrar la compra.",
-        )
-      }
-      return failure("Ese movimiento no existe.")
-    })
+    const result = await withUser(user.id, (tx) => deleteMovementRow(tx, user.id, parsed.data))
     if (!result.ok) return result
   } catch (error) {
     logDbError("deleteMovement", error)

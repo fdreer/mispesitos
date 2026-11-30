@@ -55,6 +55,10 @@ COPY --from=builder --chown=node:node /app/public ./public
 # node_modules de la build standalone.
 COPY --from=deps --chown=node:node /app/node_modules/drizzle-orm ./node_modules/drizzle-orm
 COPY --from=deps --chown=node:node /app/node_modules/postgres ./node_modules/postgres
+# Runtime del selector de categorías del MCP (src/server/mcp/widgets): se lee
+# del disco y se inlinea en el HTML del widget, así que el trazado de Next no
+# lo ve.
+COPY --from=deps --chown=node:node /app/node_modules/@modelcontextprotocol/ext-apps/dist/src/app-with-deps.js ./node_modules/@modelcontextprotocol/ext-apps/dist/src/app-with-deps.js
 COPY --chown=node:node drizzle ./drizzle
 COPY --chown=node:node scripts/db-setup.mjs ./scripts/db-setup.mjs
 COPY --chown=node:node scripts/init-secrets.mjs ./scripts/init-secrets.mjs

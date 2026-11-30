@@ -1,18 +1,23 @@
 "use server"
 
-import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { and, eq, isNull, or } from "drizzle-orm"
 import { z } from "zod"
 
-import { withUser, type Tx } from "@/db/client"
-import { category, movement } from "@/db/schema"
+import { withUser } from "@/db/client"
+import { category } from "@/db/schema"
 import { CATEGORY_COLOR_KEYS } from "@/lib/category-color"
 import { CATEGORY_ICON_KEYS } from "@/lib/category-icons"
-import { isCheckViolation, isUniqueViolation } from "@/lib/db-errors"
+import { isUniqueViolation } from "@/lib/db-errors"
 import { logDbError } from "@/lib/log-db-error"
 import { optionalField } from "@/lib/schemas"
 import { failure, success, type ActionResult } from "@/server/actions/result"
+import {
+  checkParent,
+  insertCategory,
+  knownDbError,
+  reassignParentMovements,
+} from "@/server/category-writes"
 import { requireUser } from "@/server/session"
 
 const categoryIdSchema = z.uuid("Esa categoría no existe.")
@@ -30,81 +35,6 @@ const createSchema = appearanceSchema.extend({
   parentId: optionalField(categoryIdSchema),
   movementsTo: movementsToSchema,
 })
-
-const MENSAJE_TERCER_NIVEL = "Una subcategoría no puede tener subcategorías."
-const MENSAJE_PADRE_CON_MOVIMIENTOS =
-  "La categoría todavía tiene movimientos. Recargá la página y probá de nuevo."
-
-function knownDbError(error: unknown): { message: string; label: string } | null {
-  if (isUniqueViolation(error, "category_active_unique")) {
-    return { message: "Ya tenés una categoría con ese nombre.", label: "nombre repetido" }
-  }
-  if (isCheckViolation(error, "category_two_levels")) {
-    return { message: MENSAJE_TERCER_NIVEL, label: "tercer nivel" }
-  }
-  if (isCheckViolation(error, "movement_category_is_leaf")) {
-    return { message: MENSAJE_PADRE_CON_MOVIMIENTOS, label: "padre con movimientos" }
-  }
-  return null
-}
-
-type ParentCheck = { ok: true; hadChildren: boolean } | { ok: false; message: string }
-
-async function checkParent(
-  tx: Tx,
-  userId: string,
-  parentId: string,
-  kind: string,
-): Promise<ParentCheck> {
-  const [parent] = await tx
-    .select({ kind: category.kind, parentId: category.parentId, archived: category.archived })
-    .from(category)
-    .where(and(eq(category.id, parentId), eq(category.userId, userId)))
-  if (!parent || parent.kind !== kind || parent.archived) {
-    return { ok: false, message: "No encontramos esa categoría padre." }
-  }
-  if (parent.parentId !== null) return { ok: false, message: MENSAJE_TERCER_NIVEL }
-
-  const [child] = await tx
-    .select({ id: category.id })
-    .from(category)
-    .where(and(eq(category.parentId, parentId), eq(category.userId, userId)))
-    .limit(1)
-  return { ok: true, hadChildren: child !== undefined }
-}
-
-async function reassignParentMovements(
-  tx: Tx,
-  userId: string,
-  parent: { id: string; kind: string },
-  childId: string,
-  childName: string,
-  movementsTo: "general" | "child",
-): Promise<void> {
-  const [any] = await tx
-    .select({ id: movement.id })
-    .from(movement)
-    .where(and(eq(movement.userId, userId), eq(movement.categoryId, parent.id)))
-    .limit(1)
-  if (!any) return
-
-  let targetId = childId
-  if (movementsTo === "general" && childName !== "General") {
-    targetId = randomUUID()
-    await tx.insert(category).values({
-      id: targetId,
-      userId,
-      name: "General",
-      kind: parent.kind,
-      parentId: parent.id,
-    })
-  }
-
-  await tx
-    .update(movement)
-    .set({ categoryId: targetId, updatedAt: new Date() })
-    .where(and(eq(movement.userId, userId), eq(movement.categoryId, parent.id)))
-}
 
 export async function createCategory(
   _prev: ActionResult | null,
@@ -126,30 +56,9 @@ export async function createCategory(
   const { name, kind, color, icon, parentId, movementsTo } = parsed.data
 
   try {
-    const result = await withUser(user.id, async (tx) => {
-      let parentHadChildren = true
-      if (parentId) {
-        const check = await checkParent(tx, user.id, parentId, kind)
-        if (!check.ok) return failure(check.message)
-        parentHadChildren = check.hadChildren
-      }
-
-      const id = randomUUID()
-      await tx.insert(category).values({
-        id,
-        userId: user.id,
-        name,
-        kind,
-        parentId: parentId ?? null,
-        color: color ?? null,
-        icon: icon ?? null,
-      })
-
-      if (parentId && !parentHadChildren) {
-        await reassignParentMovements(tx, user.id, { id: parentId, kind }, id, name, movementsTo)
-      }
-      return success()
-    })
+    const result = await withUser(user.id, (tx) =>
+      insertCategory(tx, user.id, { name, kind, color, icon, parentId, movementsTo }),
+    )
     if (!result.ok) return result
   } catch (error) {
     const known = knownDbError(error)

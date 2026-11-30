@@ -1,12 +1,12 @@
 import "server-only"
 
 import { randomUUID } from "node:crypto"
-import { and, eq, sql } from "drizzle-orm"
+import { and, eq, exists, gte, isNotNull, not, sql } from "drizzle-orm"
 
 import type { Tx } from "@/db/client"
 import { category, installment, movement } from "@/db/schema"
 import type { IsoDate } from "@/lib/dates"
-import { failure, type ActionResult } from "@/server/actions/result"
+import { failure, success, type ActionResult } from "@/server/actions/result"
 import { planCardInstallments } from "@/server/card-plan"
 
 /*
@@ -178,4 +178,60 @@ export async function insertMovement(
 function asFailure(result: ActionResult): Extract<ActionResult, { ok: false }> {
   if (result.ok) throw new Error("Se esperaba un resultado fallido")
   return result
+}
+
+export const RESUMEN_PAGADO_BORRAR =
+  "Tiene cuotas en un resumen de tarjeta ya pagado: desmarcalo antes de borrar la compra."
+
+/**
+ * Borra un movimiento (sus cuotas caen por ON DELETE CASCADE), adentro de una
+ * transacción `withUser` ya abierta. La usan `deleteMovement` y el "deshacer"
+ * del servidor MCP, que además pasa `createdAfter` para no poder borrar más
+ * que lo que se cargó hace poco.
+ */
+export async function deleteMovementRow(
+  tx: Tx,
+  userId: string,
+  id: string,
+  options: { createdAfter?: Date } = {},
+): Promise<ActionResult> {
+  const byId = and(
+    eq(movement.id, id),
+    eq(movement.userId, userId),
+    options.createdAfter ? gte(movement.createdAt, options.createdAfter) : undefined,
+  )
+  /*
+   * Una cuota de tarjeta pagada implica un resumen pagado (trigger
+   * `installment_matches_statement`). Borrar la compra alteraría en
+   * silencio el total de un resumen cerrado y ya pagado. Sólo se bloquea
+   * eso: en efectivo/débito borrar un movimiento pagado está permitido.
+   *
+   * La regla va adentro del DELETE: en el caso común es una sola
+   * sentencia. Las cuotas caen solas por el ON DELETE CASCADE.
+   */
+  const paidOnCard = and(
+    isNotNull(movement.creditCardId),
+    exists(
+      tx
+        .select({ one: sql`1` })
+        .from(installment)
+        .where(
+          and(
+            eq(installment.movementId, movement.id),
+            eq(installment.userId, userId),
+            eq(installment.paid, true),
+          ),
+        ),
+    ),
+  )!
+  const deleted = await tx
+    .delete(movement)
+    .where(and(byId, not(paidOnCard)))
+    .returning({ id: movement.id })
+  if (deleted.length > 0) return success()
+
+  // No borró nada: o no existe, o lo frenó la regla de arriba.
+  const [blocked] = await tx.select({ id: movement.id }).from(movement).where(byId).limit(1)
+  if (blocked) return failure(RESUMEN_PAGADO_BORRAR)
+  return failure("Ese movimiento no existe.")
 }
