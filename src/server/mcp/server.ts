@@ -1,21 +1,14 @@
 import "server-only"
 
-import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server"
 import { McpServer, type CallToolResult } from "@modelcontextprotocol/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
 import { todayInAr } from "@/lib/dates"
 import { addMovements, addMovementsInput, MAX_BATCH } from "@/server/mcp/add-movements"
-import {
-  chooseCategory,
-  chooseCategoryInput,
-  createCategoryForMcp,
-  createCategoryInput,
-} from "@/server/mcp/categories"
+import { createCategoryForMcp, createCategoryInput } from "@/server/mcp/categories"
 import { getMcpContext } from "@/server/mcp/context"
 import { UNDO_WINDOW_HOURS, undoMovements, undoMovementsInput } from "@/server/mcp/undo"
-import { CATEGORY_PICKER_URI, categoryPickerHtml } from "@/server/mcp/widgets/category-picker"
 
 const INSTRUCTIONS = `Mis Pesitos: finanzas personales en pesos (ARS) y dólares (USD), Argentina. Este servidor carga ingresos y egresos.
 
@@ -26,9 +19,9 @@ Cómo interpretar un pedido ("cargá un gasto de comida por 25 mil"):
 - Medio de pago: si no menciona tarjeta, es efectivo/débito (omití card). No preguntes por el medio de pago.
 - Cuotas: 1, salvo que diga cuántas. Si dice "en cuotas" sin número, preguntá cuántas.
 - Descripción: resumí EN QUÉ consistió en 2 a 5 palabras ("Almuerzo con amigos", "Supermercado Coto"). Si sólo nombró una categoría y nada más ("un gasto de comida"), usá un resumen genérico de lo que dijo ("Comida").
-- Categoría: si la descripción tiene historial (recent de get_context) o hay UNA categoría que encaja claramente, usala sin preguntar. Si es ambigua (nombró un padre como "Comida", o encajan varias), llamá a choose_category con tus mejores candidatas: la persona elige en un selector y su respuesta llega como mensaje. No adivines entre varias.
+- Categoría: elegila VOS, sin preguntar. Si la descripción está en recent (get_context), usá esa. Si no, elegí la hoja que mejor encaje por significado ("farmacia" → Salud, "almuerzo" → Comida > Restaurantes). Si la persona nombró un padre ("Comida"), elegí la subcategoría más probable según lo que dijo. Si nada encaja, usá la más genérica que exista (por ejemplo "Otros"). No crees categorías salvo que la persona lo pida.
 
-Confirmación: guardá directo con add_movements (no uses dry_run) salvo que algo sea ambiguo o raro (categoría dudosa, importe inusual, cuotas sin número); en ese caso preguntá antes. Después de guardar, confirmá en UNA línea por movimiento: descripción, importe, categoría, fecha si no es hoy, medio de pago (campo payment) y cuotas si hay. Si la persona dice que algo está mal, deshacelo con undo_movements (ids que devolvió add_movements) y volvé a cargarlo bien.
+Confirmación: guardá directo con add_movements (no uses dry_run). Sólo preguntá antes si falta algo que no se puede deducir (cuotas sin número) o el importe es claramente raro. Después de guardar, confirmá en UNA línea por movimiento: descripción, importe, categoría, fecha si no es hoy, medio de pago (campo payment) y cuotas si hay. Si la persona corrige algo (por ejemplo la categoría), deshacelo con undo_movements (ids que devolvió add_movements) y volvé a cargarlo bien.
 
 Reglas:
 - Importes en unidades de la moneda (25000), nunca en centavos. Con cuotas, el importe es el TOTAL.
@@ -75,23 +68,6 @@ export function buildMcpServer(userId: string): McpServer {
     },
   )
 
-  registerAppTool(
-    server,
-    "choose_category",
-    {
-      title: "Elegir categoría",
-      description:
-        "Muestra en el chat un selector interactivo para que la persona elija la categoría de un movimiento (o cree una nueva). " +
-        "Usalo cuando la categoría es ambigua. Pasá tus mejores candidatas de get_context, la más probable primero. " +
-        "La elección llega como un mensaje de la persona; recién ahí guardá con add_movements. " +
-        "Si tu cliente no muestra el selector, preguntá con las opciones que devuelve.",
-      inputSchema: chooseCategoryInput,
-      annotations: { readOnlyHint: true, openWorldHint: false },
-      _meta: { ui: { resourceUri: CATEGORY_PICKER_URI } },
-    },
-    async (input) => json(await chooseCategory(userId, input)),
-  )
-
   server.registerTool(
     "create_category",
     {
@@ -124,10 +100,6 @@ export function buildMcpServer(userId: string): McpServer {
       return json(result, result.errors.length > 0 && result.undone.length === 0)
     },
   )
-
-  registerAppResource(server, "Selector de categoría", CATEGORY_PICKER_URI, {}, async () => ({
-    contents: [{ uri: CATEGORY_PICKER_URI, mimeType: RESOURCE_MIME_TYPE, text: categoryPickerHtml() }],
-  }))
 
   return server
 }

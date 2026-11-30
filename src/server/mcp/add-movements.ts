@@ -48,7 +48,7 @@ export const movementItemSchema = z.object({
     .string()
     .optional()
     .describe(
-      "Categoría: ruta \"Padre > Hija\", nombre de la hoja o id (ver get_context). Si se omite, se usa la de la última vez que se cargó la misma descripción; si no hay historial, es un error.",
+      "Categoría elegida por vos (no le preguntes a la persona): ruta \"Padre > Hija\" de get_context. Si se omite, se usa la de la última vez que se cargó la misma descripción; si no hay historial, es un error.",
     ),
   card: z
     .string()

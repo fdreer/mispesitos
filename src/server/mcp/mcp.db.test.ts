@@ -6,7 +6,7 @@ import { db, sqlClient, withUser } from "@/db/client"
 import { apiToken, cardStatement, category, creditCard, installment, movement, user } from "@/db/schema"
 import { insertApiToken, resolveApiToken, revokeApiTokenById } from "@/server/api-tokens"
 import { addMovements, addMovementsInput, type AddMovementsInput } from "@/server/mcp/add-movements"
-import { chooseCategory, chooseCategoryInput, createCategoryForMcp } from "@/server/mcp/categories"
+import { createCategoryForMcp } from "@/server/mcp/categories"
 import { getMcpContext } from "@/server/mcp/context"
 import { undoMovements } from "@/server/mcp/undo"
 
@@ -261,32 +261,6 @@ describe("tokens de API", () => {
     const token = await insertApiToken(OTRO, "test")
     await db.update(user).set({ disabledAt: new Date() }).where(eq(user.id, OTRO))
     expect(await resolveApiToken(token)).toBeNull()
-  })
-})
-
-describe("choose_category", () => {
-  it("pone primero la del historial, expande padres y descarta lo que no existe", async () => {
-    await borrarMovimientos()
-    await addMovements(
-      U,
-      lote({ movements: [{ kind: "expense", description: "Coto", amount: 100, category: "super", date: "2026-11-01" }] }),
-      HOY,
-    )
-    const r = await chooseCategory(
-      U,
-      chooseCategoryInput.parse({
-        kind: "expense",
-        description: "coto",
-        amount: 25000,
-        candidates: ["Salud", "Comida", "No existe"],
-      }),
-    )
-    expect(r.options).toEqual([
-      { path: "Comida > Supermercado", reason: "La usaste la última vez para esta descripción" },
-      { path: "Salud" },
-      { path: "Comida > Restaurantes" },
-    ])
-    expect(r).toMatchObject({ amount: "25000.00", currency: "ARS", parents: ["Comida", "Salud"] })
   })
 })
 
