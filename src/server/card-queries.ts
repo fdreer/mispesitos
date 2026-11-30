@@ -257,7 +257,7 @@ export const listCardOptions = cache(async function listCardOptions(
 
 export type DescriptionSuggestion = { description: string; categoryId: string | null }
 
-async function queryDescriptionSuggestions(
+export async function queryDescriptionSuggestions(
   tx: Tx,
   userId: string,
   kind: "income" | "expense",
