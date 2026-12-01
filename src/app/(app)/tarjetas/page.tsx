@@ -1,10 +1,10 @@
-import { Suspense } from "react"
+import { Suspense, type ReactNode } from "react"
 import Link from "next/link"
 import { ChevronRight, CreditCard as CreditCardIcon } from "lucide-react"
 
 import { CardArchiveButton } from "@/components/cards/card-archive-button"
 import { CardDialog } from "@/components/cards/card-dialog"
-import { CardSwatch, CreditUsage, MoneyStack, StatLabel } from "@/components/cards/card-ui"
+import { CardSwatch, CreditUsage, MoneyStack } from "@/components/cards/card-ui"
 import {
   shortDate,
   StatementBadge,
@@ -69,6 +69,37 @@ function UsdNote({
   )
 }
 
+/**
+ * Un renglón del tile: qué es a la izquierda (con su contexto debajo) y el
+ * monto a la derecha, para leer de arriba abajo sin saltar entre columnas.
+ */
+function TileRow({
+  label,
+  detail,
+  note,
+  children,
+}: {
+  label: ReactNode
+  detail: ReactNode
+  note?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="space-y-2 px-4 py-3">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 space-y-1">
+          <p className="text-sm text-foreground">{label}</p>
+          <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            {detail}
+          </div>
+        </div>
+        <div className="shrink-0 text-right">{children}</div>
+      </div>
+      {note}
+    </div>
+  )
+}
+
 function CardTile({
   view,
   officialSellRate,
@@ -79,13 +110,14 @@ function CardTile({
   today: IsoDate
 }) {
   const { card, color, open, current, available } = view
+  const hasCurrent = current !== null && current.totals.count > 0
 
   return (
     <Card
       size="sm"
       className="relative gap-0 py-0 transition-colors hover:bg-white/[0.015] has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring"
     >
-      <div className="flex items-center justify-between gap-3 px-4 pt-4">
+      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <CardSwatch color={color} />
           <div className="min-w-0">
@@ -103,58 +135,62 @@ function CardTile({
         <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
       </div>
 
-      <div className="grid grid-cols-2 gap-4 px-4 py-4">
-        <div className="min-w-0 space-y-1.5">
-          <StatLabel>{current ? `A pagar · ${formatPeriod(current.period)}` : "A pagar"}</StatLabel>
-          {current && current.totals.count > 0 ? (
-            <>
-              <MoneyStack
-                arsCents={current.totals.arsCents}
-                usdCents={current.totals.usdCents}
-                muted={current.paidDate !== null}
-              />
-              <StatementBadge statement={current} today={today} />
-            </>
+      <div className="divide-y divide-white/[0.05] border-t border-white/[0.05]">
+        <TileRow
+          label="A pagar"
+          detail={
+            current === null ? (
+              "Aún no cerró ningún resumen"
+            ) : hasCurrent ? (
+              <>
+                <span>Resumen {formatPeriod(current.period)}</span>
+                <StatementBadge statement={current} today={today} />
+              </>
+            ) : (
+              `Resumen ${formatPeriod(current.period)} · sin compras`
+            )
+          }
+          note={hasCurrent && <UsdNote summary={current} officialSellRate={officialSellRate} />}
+        >
+          {hasCurrent ? (
+            <MoneyStack
+              arsCents={current.totals.arsCents}
+              usdCents={current.totals.usdCents}
+              muted={current.paidDate !== null}
+            />
           ) : (
-            <>
-              <p className="text-muted-foreground text-lg">—</p>
-              <p className="text-muted-foreground text-xs">
-                {current ? "Sin compras" : "Aún no cerró ninguno"}
-              </p>
-            </>
+            <p className="text-muted-foreground text-lg">—</p>
           )}
-        </div>
+        </TileRow>
 
-        <div className="min-w-0 space-y-1.5">
-          <StatLabel>En curso · {formatPeriod(open.period)}</StatLabel>
+        <TileRow
+          label="En curso"
+          detail={
+            <span>
+              Resumen {formatPeriod(open.period)} ·{" "}
+              {open.totals.count > 0 ? `${pluralize(open.totals.count, "compra", "compras")} · ` : ""}
+              cierra {shortDate(open.closingDate)}
+            </span>
+          }
+        >
           <MoneyStack
             arsCents={open.totals.arsCents}
             usdCents={open.totals.usdCents}
             muted={open.totals.count === 0}
           />
-          <p className="text-muted-foreground text-xs">
-            {open.totals.count > 0 ? `${pluralize(open.totals.count, "compra", "compras")} · ` : ""}
-            cierra {shortDate(open.closingDate)}
-          </p>
-        </div>
+        </TileRow>
+
+        {available !== null && card.creditLimitCents !== null && (
+          <div className="px-4 py-3">
+            <CreditUsage
+              limitCents={card.creditLimitCents}
+              availableCents={available.arsCents}
+              unconvertedUsdCents={available.unconvertedUsdCents}
+              color={color}
+            />
+          </div>
+        )}
       </div>
-
-      {current && current.totals.count > 0 && (
-        <div className="-mt-2 px-4 pb-4 empty:hidden">
-          <UsdNote summary={current} officialSellRate={officialSellRate} />
-        </div>
-      )}
-
-      {available !== null && card.creditLimitCents !== null && (
-        <div className="border-t border-white/[0.05] px-4 py-3">
-          <CreditUsage
-            limitCents={card.creditLimitCents}
-            availableCents={available.arsCents}
-            unconvertedUsdCents={available.unconvertedUsdCents}
-            color={color}
-          />
-        </div>
-      )}
     </Card>
   )
 }
@@ -355,7 +391,7 @@ function TarjetasSkeleton() {
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {[0, 1].map((i) => (
-          <div key={i} className="h-[230px] animate-pulse rounded-xl bg-white/[0.03]" />
+          <div key={i} className="h-[260px] animate-pulse rounded-xl bg-white/[0.03]" />
         ))}
       </div>
     </div>

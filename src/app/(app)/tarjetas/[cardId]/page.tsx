@@ -122,32 +122,22 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
     (statement.paidDate === null && statement.totals.usdCents > 0 && officialSellRate !== null)
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-4">
-        <PageTitle title={card.name} />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <CardSwatch color={color} className="h-4 w-6" />
-            <p className="text-muted-foreground text-sm">
-              Cierra el {card.closingDay} y vence el {card.dueDay} de cada mes
-            </p>
-            {card.archived && <Badge variant="secondary">Archivada</Badge>}
-          </div>
-          <div className="flex items-center gap-1">
-            <CardDialog card={card} />
-            <CardArchiveButton id={card.id} name={card.name} archived={card.archived} />
-          </div>
+    <div className="space-y-5">
+      <PageTitle title={card.name} />
+
+      {/* La tarjeta: su ciclo y las acciones sobre ella. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <CardSwatch color={color} className="h-4 w-6" />
+          <p className="text-muted-foreground text-sm">
+            Cierra el {card.closingDay} y vence el {card.dueDay} de cada mes
+          </p>
+          {card.archived && <Badge variant="secondary">Archivada</Badge>}
         </div>
-        {available !== null && card.creditLimitCents !== null && (
-          <div className="max-w-md">
-            <CreditUsage
-              limitCents={card.creditLimitCents}
-              availableCents={available.arsCents}
-              unconvertedUsdCents={available.unconvertedUsdCents}
-              color={color}
-            />
-          </div>
-        )}
+        <div className="flex items-center gap-1">
+          <CardDialog card={card} />
+          <CardArchiveButton id={card.id} name={card.name} archived={card.archived} />
+        </div>
       </div>
 
       <nav aria-label="Resúmenes" className="flex items-center gap-1">
@@ -195,113 +185,113 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
         </Link>
       </nav>
 
-      <Card className="gap-0 py-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-base font-medium text-paper">
-              Resumen de {formatPeriod(statement.period)}
-            </h2>
-            <StatementBadge statement={statement} today={today} />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <StatementDatesButton statement={forActions} />
-            {statement.paidDate ? (
-              <UnpayStatementButton statement={forActions} />
-            ) : (
-              <PayStatementButton
-                statement={forActions}
-                today={today}
-                officialSellRate={officialSellRate}
-                suggestedBuyRate={suggestedRate?.buyRate ?? null}
-                usdBalanceCents={usdBalanceCents}
-              />
-            )}
-          </div>
-        </div>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+        {/* Izquierda: el resumen elegido, leído de arriba abajo. */}
+        <div className="space-y-4">
+          <Card size="sm" className="gap-0 py-0">
+            <div className="flex items-center justify-between gap-2 px-4 pt-4">
+              <h2 className="text-sm font-medium text-paper">
+                Resumen de {formatPeriod(statement.period)}
+              </h2>
+              <StatementBadge statement={statement} today={today} />
+            </div>
 
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 px-5 py-5 sm:grid-cols-[1.4fr_1fr_1fr]">
-          <div className="col-span-2 space-y-1 sm:col-span-1">
-            <dt>
+            <div className="space-y-1 px-4 pt-3 pb-4">
               <StatLabel>{isOpen ? "Acumulado hasta hoy" : "Total del resumen"}</StatLabel>
-            </dt>
-            <dd>
               <MoneyStack
                 arsCents={statement.totals.arsCents}
                 usdCents={statement.totals.usdCents}
                 size="xl"
               />
-            </dd>
-          </div>
-          <div className="space-y-1">
-            <dt>
-              <StatLabel>Cierre</StatLabel>
-            </dt>
-            <dd className="text-sm text-paper tabular-nums">
-              {formatIsoForDisplay(statement.closingDate)}
-            </dd>
-            <dd className="text-muted-foreground text-xs">
-              {isOpen ? "cierra" : "cerró"} {relativeDay(statement.closingDate, today)}
-            </dd>
-          </div>
-          <div className="space-y-1">
-            <dt>
-              <StatLabel>Vencimiento</StatLabel>
-            </dt>
-            <dd className="text-sm text-paper tabular-nums">
-              {formatIsoForDisplay(statement.dueDate)}
-            </dd>
-            <dd
-              className={cn(
-                "text-xs",
-                state === "overdue" ? "text-coral-red" : "text-muted-foreground",
-              )}
-            >
-              {statement.dueDate >= today ? "vence" : "venció"}{" "}
-              {relativeDay(statement.dueDate, today)}
-            </dd>
-          </div>
-        </dl>
+            </div>
 
-        {showUsdNote && (
-          <div className="text-muted-foreground mx-5 mb-5 flex gap-2 rounded-lg bg-white/[0.03] px-3 py-2.5 text-xs tabular-nums">
-            <Info className="mt-px size-3.5 shrink-0" aria-hidden />
-            {usdPaidArsCents !== null ? (
-              <p>
-                Los {formatMoney(statement.totals.usdCents, "USD")} se pagaron con{" "}
-                <span className="text-foreground">{formatMoney(usdPaidArsCents, "ARS")}</span>
-                {effRate !== null &&
-                  ` (TC efectivo ${formatMoney(Math.round(effRate * 100), "ARS")})`}
-                .
-              </p>
-            ) : (
-              <p>
-                Si pagás los {formatMoney(statement.totals.usdCents, "USD")} en pesos serían{" "}
-                <span className="text-foreground">
-                  ≈ {formatMoney(convertToArs(statement.totals.usdCents, officialSellRate ?? 0), "ARS")}
-                </span>{" "}
-                al oficial vendedor de hoy.
-              </p>
+            <dl className="divide-y divide-white/[0.05] border-t border-white/[0.05] text-sm">
+              <DateRow
+                label="Cierre"
+                date={formatIsoForDisplay(statement.closingDate)}
+                relative={`${isOpen ? "cierra" : "cerró"} ${relativeDay(statement.closingDate, today)}`}
+              />
+              <DateRow
+                label="Vencimiento"
+                date={formatIsoForDisplay(statement.dueDate)}
+                relative={`${statement.dueDate >= today ? "vence" : "venció"} ${relativeDay(statement.dueDate, today)}`}
+                alert={state === "overdue"}
+              />
+            </dl>
+
+            {showUsdNote && (
+              <div className="text-muted-foreground mx-4 mb-4 flex gap-2 rounded-lg bg-white/[0.03] px-3 py-2.5 text-xs tabular-nums">
+                <Info className="mt-px size-3.5 shrink-0" aria-hidden />
+                {usdPaidArsCents !== null ? (
+                  <p>
+                    Los {formatMoney(statement.totals.usdCents, "USD")} se pagaron con{" "}
+                    <span className="text-foreground">{formatMoney(usdPaidArsCents, "ARS")}</span>
+                    {effRate !== null &&
+                      ` (TC efectivo ${formatMoney(Math.round(effRate * 100), "ARS")})`}
+                    .
+                  </p>
+                ) : (
+                  <p>
+                    Si pagás los {formatMoney(statement.totals.usdCents, "USD")} en pesos serían{" "}
+                    <span className="text-foreground">
+                      ≈{" "}
+                      {formatMoney(
+                        convertToArs(statement.totals.usdCents, officialSellRate ?? 0),
+                        "ARS",
+                      )}
+                    </span>{" "}
+                    al oficial vendedor de hoy.
+                  </p>
+                )}
+              </div>
             )}
-          </div>
-        )}
 
-        <div className="border-t border-white/[0.05]">
-          <div className="text-muted-foreground flex items-center justify-between px-5 pt-4 pb-2 text-xs">
+            <div className="flex flex-wrap gap-2 border-t border-white/[0.05] p-4 [&>button]:flex-1">
+              <StatementDatesButton statement={forActions} />
+              {statement.paidDate ? (
+                <UnpayStatementButton statement={forActions} />
+              ) : (
+                <PayStatementButton
+                  statement={forActions}
+                  today={today}
+                  officialSellRate={officialSellRate}
+                  suggestedBuyRate={suggestedRate?.buyRate ?? null}
+                  usdBalanceCents={usdBalanceCents}
+                />
+              )}
+            </div>
+          </Card>
+
+          {available !== null && card.creditLimitCents !== null && (
+            <Card size="sm" className="px-4">
+              <CreditUsage
+                limitCents={card.creditLimitCents}
+                availableCents={available.arsCents}
+                unconvertedUsdCents={available.unconvertedUsdCents}
+                color={color}
+              />
+            </Card>
+          )}
+        </div>
+
+        {/* Derecha: las compras que forman el resumen. */}
+        <Card size="sm" className="gap-0 py-0">
+          <div className="text-muted-foreground flex items-center justify-between border-b border-white/[0.05] px-4 py-3 text-xs">
             <span>Compras · {installments.length}</span>
             {installments.length > 0 && <span>Importe</span>}
           </div>
           {installments.length === 0 ? (
-            <p className="text-muted-foreground px-5 pt-2 pb-6 text-sm">
+            <p className="text-muted-foreground px-4 py-6 text-sm">
               {isOpen ? "Todavía no hay compras en este resumen." : "No hubo compras en este resumen."}
             </p>
           ) : (
-            <ul className="divide-y divide-white/[0.05] pb-1">
+            <ul className="divide-y divide-white/[0.05]">
               {installments.map((i) => {
                 const label = i.categoryId ? labels.get(i.categoryId) : undefined
                 return (
                   <li
                     key={i.id}
-                    className="flex items-center justify-between gap-4 px-5 py-3 transition-colors hover:bg-white/[0.015]"
+                    className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-white/[0.015]"
                   >
                     <div className="min-w-0 space-y-1">
                       <p className="flex min-w-0 items-center gap-2 text-sm">
@@ -325,8 +315,33 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
               })}
             </ul>
           )}
-        </div>
-      </Card>
+        </Card>
+      </div>
+    </div>
+  )
+}
+
+/** Una fecha del resumen como renglón: rótulo a la izquierda, fecha y "en N días" a la derecha. */
+function DateRow({
+  label,
+  date,
+  relative,
+  alert = false,
+}: {
+  label: string
+  date: string
+  relative: string
+  alert?: boolean
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 px-4 py-2.5">
+      <dt className="text-muted-foreground text-xs">{label}</dt>
+      <dd className="text-right tabular-nums">
+        <span className="text-paper">{date}</span>
+        <span className={cn("ml-2 text-xs", alert ? "text-coral-red" : "text-muted-foreground")}>
+          {relative}
+        </span>
+      </dd>
     </div>
   )
 }
