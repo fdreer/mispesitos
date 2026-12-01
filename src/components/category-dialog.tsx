@@ -1,7 +1,8 @@
 "use client"
 
-import { useActionState, useState } from "react"
+import { useActionState, useMemo, useState } from "react"
 import { toast } from "sonner"
+import { Search } from "lucide-react"
 
 import { ColorSwatchField } from "@/components/color-swatch-field"
 import { Button } from "@/components/ui/button"
@@ -17,15 +18,22 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useActionSuccess } from "@/hooks/use-action-success"
 import { isCoarsePointer } from "@/hooks/use-visual-viewport"
-import { resolveCategoryHue } from "@/lib/category-color"
-import { CATEGORY_ICONS, type CategoryIconKey } from "@/lib/category-icons"
-import { isLeafCategory, moveTargets } from "@/lib/category-tree"
+import { hueColor, hueTint, paletteHue, resolveCategoryHue } from "@/lib/category-color"
+import {
+  CATEGORY_ICON_GROUPS,
+  CATEGORY_ICONS,
+  CategoryIcon,
+  categoryIcon,
+  type CategoryIconKey,
+} from "@/lib/category-icons"
+import { isLeafCategory, moveTargets, normalizeSearch } from "@/lib/category-tree"
+import { cn } from "@/lib/utils"
 import { createCategory, moveCategory, updateCategory } from "@/server/actions/categories"
 import type { ActionResult } from "@/server/actions/result"
 import type { Category } from "@/server/queries"
 
 export type CategoryDialogMode =
-  | { type: "create-child"; parent: Category }
+  | { type: "create"; parent?: Category | null }
   | { type: "edit"; category: Category }
   | { type: "move"; category: Category }
 
@@ -37,17 +45,21 @@ type Props = {
   onClose: () => void
 }
 
-const TITLES = {
-  "create-child": "Nueva subcategoría",
-  edit: "Editar categoría",
-  move: "Mover categoría",
-} as const
+const SELECT_CLASS =
+  "h-10 w-full cursor-pointer rounded-lg border border-transparent bg-white/[0.04] px-3 text-sm outline-none transition-colors hover:bg-white/[0.06] focus-visible:border-white/15"
 
 export function CategoryDialog({ mode, onClose, ...rest }: Props) {
   return (
     <Dialog open={mode !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-        {mode && <CategoryDialogForm key={JSON.stringify(mode)} mode={mode} onClose={onClose} {...rest} />}
+        {mode && (
+          <CategoryDialogForm
+            key={JSON.stringify(mode)}
+            mode={mode}
+            onClose={onClose}
+            {...rest}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )
@@ -60,22 +72,35 @@ function CategoryDialogForm({
   mode,
   onClose,
 }: Omit<Props, "mode"> & { mode: CategoryDialogMode }) {
-  const actionFor = { "create-child": createCategory, edit: updateCategory, move: moveCategory }
+  const actionFor = { create: createCategory, edit: updateCategory, move: moveCategory }
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(
     actionFor[mode.type],
     null,
   )
 
-  const target = mode.type === "create-child" ? mode.parent : mode.category
-  const [name, setName] = useState(mode.type === "edit" ? mode.category.name : "")
+  const editing = mode.type === "edit" ? mode.category : null
+  const [name, setName] = useState(editing?.name ?? "")
+  const [color, setColor] = useState(editing?.color ?? "")
+  const [icon, setIcon] = useState(editing?.icon ?? "")
   const [parentId, setParentId] = useState(
-    mode.type === "move" ? (mode.category.parentId ?? "") : "",
+    mode.type === "move"
+      ? (mode.category.parentId ?? "")
+      : mode.type === "create"
+        ? (mode.parent?.id ?? "")
+        : "",
   )
+
+  const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+  const parent = parentId ? (byId.get(parentId) ?? null) : null
+  const isChild = mode.type === "edit" ? mode.category.parentId !== null : parent !== null
+  const editingParent = editing?.parentId ? (byId.get(editing.parentId) ?? null) : null
 
   useActionSuccess(state, () => {
     toast.success(
-      mode.type === "create-child"
-        ? "Subcategoría creada"
+      mode.type === "create"
+        ? parent
+          ? "Subcategoría creada"
+          : "Categoría creada"
         : mode.type === "edit"
           ? "Categoría guardada"
           : "Categoría movida",
@@ -83,26 +108,56 @@ function CategoryDialogForm({
     onClose()
   })
 
-  const receivingParent =
-    mode.type === "create-child"
-      ? mode.parent
-      : mode.type === "move" && parentId !== ""
-        ? categories.find((c) => c.id === parentId)
-        : undefined
+  // Sólo las de primer nivel activas pueden recibir hijas. Al crear se ofrecen
+  // todas; al mover, las que no rompen los dos niveles.
+  const parentOptions =
+    mode.type === "move"
+      ? moveTargets(categories, mode.category.id)
+      : categories.filter((c) => c.parentId === null && !c.archived)
+
+  const receivingParent = mode.type === "edit" ? undefined : (parent ?? undefined)
   const movementsToMove =
     receivingParent && isLeafCategory(categories, receivingParent.id)
       ? (movementCounts[receivingParent.id] ?? 0)
       : 0
 
-  const parentOf = (c: Category) =>
-    c.parentId === null ? null : (categories.find((p) => p.id === c.parentId) ?? null)
+  // El color que se va a ver: el elegido, o el automático (del padre o del nombre).
+  const automaticHue =
+    mode.type === "edit"
+      ? resolveCategoryHue({ name: name || mode.category.name, color: null }, editingParent)
+      : parent
+        ? resolveCategoryHue(parent, null)
+        : resolveCategoryHue({ name: name || "Nueva", color: null }, null)
+  const previewHue = paletteHue(color) ?? automaticHue
+  const hasIcon = categoryIcon(icon) !== null
+
+  const title =
+    mode.type === "create"
+      ? parent
+        ? "Nueva subcategoría"
+        : "Nueva categoría"
+      : mode.type === "edit"
+        ? "Editar categoría"
+        : "Mover categoría"
 
   return (
-    <form action={action} className="space-y-5">
+    <form
+      action={action}
+      className="space-y-5"
+      onChange={(e) => {
+        const target = e.target
+        if (!(target instanceof HTMLInputElement)) return
+        if (target.name === "color") setColor(target.value)
+        if (target.name === "icon") setIcon(target.value)
+      }}
+    >
       <DialogHeader>
-        <DialogTitle>{TITLES[mode.type]}</DialogTitle>
+        <DialogTitle>{title}</DialogTitle>
         <DialogDescription>
-          {mode.type === "create-child" && `Adentro de ${mode.parent.name}.`}
+          {mode.type === "create" &&
+            (kind === "income"
+              ? "Una categoría para tus ingresos."
+              : "Una categoría para tus egresos.")}
           {mode.type === "edit" && "El nombre, el color y el icono."}
           {mode.type === "move" &&
             `Dónde va ${mode.category.name}. Sus movimientos no cambian de categoría.`}
@@ -110,13 +165,42 @@ function CategoryDialogForm({
       </DialogHeader>
 
       <input type="hidden" name="kind" value={kind} />
-      {mode.type === "create-child" && (
-        <input type="hidden" name="parentId" value={mode.parent.id} />
-      )}
-      {mode.type !== "create-child" && <input type="hidden" name="id" value={target.id} />}
+      {mode.type !== "create" && <input type="hidden" name="id" value={mode.category.id} />}
+      {mode.type !== "edit" && <input type="hidden" name="parentId" value={parentId} />}
 
       {mode.type !== "move" && (
         <>
+          {/* Vista previa: cómo va a quedar en la lista, mientras se elige. */}
+          <div className="flex items-center gap-3 rounded-xl bg-white/[0.03] px-3.5 py-3">
+            <span
+              aria-hidden
+              className="flex size-10 shrink-0 items-center justify-center rounded-xl"
+              style={{ backgroundColor: hueTint(previewHue), color: hueColor(previewHue) }}
+            >
+              {hasIcon ? (
+                <CategoryIcon icon={icon} className="size-5" />
+              ) : (
+                <span className="text-sm font-semibold">
+                  {(name.trim()[0] ?? "?").toUpperCase()}
+                </span>
+              )}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-paper">
+                {name.trim() || "Nombre de la categoría"}
+              </p>
+              <p className="text-muted-foreground truncate text-xs">
+                {mode.type === "edit"
+                  ? editingParent
+                    ? `Dentro de ${editingParent.name}`
+                    : "Categoría principal"
+                  : parent
+                    ? `Dentro de ${parent.name}`
+                    : "Categoría principal"}
+              </p>
+            </div>
+          </div>
+
           <div className="space-y-2">
             <Label htmlFor="category-name">Nombre</Label>
             <Input
@@ -126,56 +210,52 @@ function CategoryDialogForm({
               maxLength={60}
               value={name}
               onChange={(e) => setName(e.target.value)}
+              placeholder={kind === "income" ? "Ej.: Sueldo" : "Ej.: Supermercado"}
               autoFocus={!isCoarsePointer()}
               className="h-10"
             />
           </div>
-          <ColorSwatchField
-            defaultValue={mode.type === "edit" ? mode.category.color : null}
-            // Lo que se ve con "Automático": lo heredado del padre, o el hash.
-            automaticHue={
-              mode.type === "create-child"
-                ? resolveCategoryHue(mode.parent, null)
-                : resolveCategoryHue(
-                    { name: mode.category.name, color: null },
-                    parentOf(mode.category),
-                  )
-            }
-            automaticLabel={
-              mode.type === "create-child" || mode.category.parentId !== null
-                ? "Automático (el del padre)"
-                : "Automático"
-            }
-          />
-          <IconField defaultValue={mode.type === "edit" ? mode.category.icon : null} />
         </>
       )}
 
-      {mode.type === "move" && (
+      {mode.type !== "edit" && (
         <div className="space-y-2">
-          <Label htmlFor="category-parent">Mover a</Label>
-          <input type="hidden" name="parentId" value={parentId} />
+          <Label htmlFor="category-parent">{mode.type === "move" ? "Mover a" : "Ubicación"}</Label>
           {/* Un <select> nativo: es una lista corta de padres, y en el
               teléfono abre el selector del sistema, que es el más cómodo. */}
           <select
             id="category-parent"
             value={parentId}
             onChange={(e) => setParentId(e.target.value)}
-            className="h-10 w-full cursor-pointer rounded-lg border border-transparent bg-white/[0.04] px-3 text-sm outline-none transition-colors hover:bg-white/[0.06] focus-visible:border-white/15"
+            className={SELECT_CLASS}
+            disabled={mode.type === "move" && !isLeafCategory(categories, mode.category.id)}
           >
-            <option value="">Primer nivel (sin categoría padre)</option>
-            {moveTargets(categories, mode.category.id).map((c) => (
+            <option value="">
+              {mode.type === "move" ? "Primer nivel (sin categoría padre)" : "Categoría principal"}
+            </option>
+            {parentOptions.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {mode.type === "move" ? c.name : `Subcategoría de ${c.name}`}
               </option>
             ))}
           </select>
-          {!isLeafCategory(categories, mode.category.id) && (
+          {mode.type === "move" && !isLeafCategory(categories, mode.category.id) && (
             <p className="text-muted-foreground text-xs">
               Tiene subcategorías, así que sólo puede estar en el primer nivel.
             </p>
           )}
         </div>
+      )}
+
+      {mode.type !== "move" && (
+        <>
+          <ColorSwatchField
+            defaultValue={editing?.color ?? null}
+            automaticHue={automaticHue}
+            automaticLabel={isChild ? "Automático (el del padre)" : "Automático"}
+          />
+          <IconField defaultValue={editing?.icon ?? null} />
+        </>
       )}
 
       {movementsToMove > 0 && receivingParent && (
@@ -194,9 +274,9 @@ function CategoryDialogForm({
           </label>
           <label className="flex min-h-9 items-center gap-2 text-sm">
             <input type="radio" name="movementsTo" value="child" />
-            {mode.type === "create-child"
+            {mode.type === "create"
               ? `A ${name.trim() ? `“${name.trim()}”` : "la que estás creando"}`
-              : `A “${target.name}”`}
+              : `A “${mode.category.name}”`}
           </label>
         </fieldset>
       )}
@@ -208,58 +288,118 @@ function CategoryDialogForm({
           Cancelar
         </Button>
         <Button type="submit" disabled={pending}>
-          {mode.type === "create-child" ? "Crear" : mode.type === "edit" ? "Guardar" : "Mover"}
+          {mode.type === "create" ? "Crear" : mode.type === "edit" ? "Guardar" : "Mover"}
         </Button>
       </DialogFooter>
     </form>
   )
 }
 
+const ICON_KEYS = Object.keys(CATEGORY_ICONS) as CategoryIconKey[]
+
 function IconField({ defaultValue }: { defaultValue: string | null }) {
-  const keys = Object.keys(CATEGORY_ICONS) as CategoryIconKey[]
-  const current = defaultValue && keys.includes(defaultValue as CategoryIconKey) ? defaultValue : ""
+  const current =
+    defaultValue && ICON_KEYS.includes(defaultValue as CategoryIconKey) ? defaultValue : ""
+  const [query, setQuery] = useState("")
+  const q = normalizeSearch(query)
+
+  const matches = (key: CategoryIconKey) => {
+    const def: { label: string; keywords?: string } = CATEGORY_ICONS[key]
+    return q === "" || normalizeSearch(`${def.label} ${def.keywords ?? ""} ${key}`).includes(q)
+  }
+  const groups = CATEGORY_ICON_GROUPS.map((g) => {
+    const keys = ICON_KEYS.filter((key) => CATEGORY_ICONS[key].group === g.key)
+    return { ...g, keys, visible: keys.some(matches) }
+  })
+  const anyVisible = groups.some((g) => g.visible)
+
   return (
     <fieldset className="space-y-2">
-      <legend className="text-xs text-muted-foreground">Icono</legend>
-      <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-9">
-        <label className="cursor-pointer" title="Sin icono">
-          <input
-            type="radio"
-            name="icon"
-            value=""
-            defaultChecked={current === ""}
-            aria-label="Sin icono"
-            className="peer sr-only"
-          />
-          <span
+      <div className="flex items-center justify-between gap-3">
+        <legend className="text-xs text-muted-foreground">Icono</legend>
+        <div className="relative w-44">
+          <Search
             aria-hidden
-            className="flex size-9 items-center justify-center rounded-lg border border-transparent bg-white/[0.04] text-xs text-muted-foreground transition-colors hover:bg-white/[0.07] peer-checked:border-white/30 peer-checked:bg-white/10 peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50"
-          >
-            —
-          </span>
-        </label>
-        {keys.map((key) => {
-          const { label, Icon } = CATEGORY_ICONS[key]
-          return (
-            <label key={key} className="cursor-pointer" title={label}>
-              <input
-                type="radio"
-                name="icon"
-                value={key}
-                defaultChecked={current === key}
-                aria-label={label}
-                className="peer sr-only"
-              />
-              <span
-                aria-hidden
-                className="flex size-9 items-center justify-center rounded-lg border border-transparent bg-white/[0.04] text-muted-foreground transition-colors hover:bg-white/[0.07] peer-checked:border-white/30 peer-checked:bg-white/10 peer-checked:text-paper peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50"
-              >
-                <Icon className="size-4" />
-              </span>
-            </label>
-          )
-        })}
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            // Enter acá no tiene que mandar el formulario.
+            onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+            placeholder="Buscar icono"
+            aria-label="Buscar icono"
+            className="h-8 pl-8 text-xs"
+          />
+        </div>
+      </div>
+
+      <div className="max-h-64 space-y-3 overflow-y-auto rounded-lg bg-white/[0.02] p-2">
+        {/* El filtro oculta con `hidden` en vez de desmontar: un radio fuera
+            del DOM no viaja en el FormData y se perdería el icono elegido. */}
+        <div className="flex flex-wrap gap-1.5">
+          <IconOption value="" label="Sin icono" defaultChecked={current === ""} />
+        </div>
+        {groups.map((g) => (
+          <div key={g.key} className={cn("space-y-1.5", !g.visible && "hidden")}>
+            <p className="text-muted-foreground px-0.5 text-[11px] font-medium tracking-wide uppercase">
+              {g.label}
+            </p>
+            <div className="grid grid-cols-7 gap-1.5 sm:grid-cols-9">
+              {g.keys.map((key) => (
+                <IconOption
+                  key={key}
+                  value={key}
+                  label={CATEGORY_ICONS[key].label}
+                  defaultChecked={current === key}
+                  hidden={!matches(key)}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+        {!anyVisible && (
+          <p className="text-muted-foreground px-1 py-4 text-center text-xs">
+            Ningún icono coincide con &ldquo;{query}&rdquo;.
+          </p>
+        )}
       </div>
     </fieldset>
+  )
+}
+
+function IconOption({
+  value,
+  label,
+  defaultChecked,
+  hidden = false,
+}: {
+  value: string
+  label: string
+  defaultChecked: boolean
+  hidden?: boolean
+}) {
+
+  return (
+    <label className={cn("relative cursor-pointer", hidden && "hidden")} title={label}>
+      <input
+        type="radio"
+        name="icon"
+        value={value}
+        defaultChecked={defaultChecked}
+        aria-label={label}
+        className="peer sr-only"
+      />
+      <span
+        aria-hidden
+        className={cn(
+          "flex size-9 items-center justify-center rounded-lg border border-transparent bg-white/[0.04] text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground",
+          "peer-checked:border-white/30 peer-checked:bg-white/10 peer-checked:text-paper peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50",
+        )}
+      >
+        {value ? <CategoryIcon icon={value} className="size-4" /> : <span className="text-xs">—</span>}
+      </span>
+    </label>
   )
 }

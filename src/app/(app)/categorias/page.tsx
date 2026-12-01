@@ -10,41 +10,22 @@ async function CategoriasBody() {
     listCategories(user.id, undefined, true),
     countMovementsByCategory(user.id),
   ])
-  const movementCounts = Object.fromEntries(counts)
 
-  return (
-    <>
-      <CategoryManager
-        kind="income"
-        categories={categories.filter((c) => c.kind === "income")}
-        movementCounts={movementCounts}
-      />
-      <CategoryManager
-        kind="expense"
-        categories={categories.filter((c) => c.kind === "expense")}
-        movementCounts={movementCounts}
-      />
-    </>
-  )
+  return <CategoryManager categories={categories} movementCounts={Object.fromEntries(counts)} />
 }
 
 function CategoriasSkeleton() {
   return (
-    <>
-      {[0, 1].map((i) => (
-        <div
-          key={i}
-          aria-hidden
-          className="h-[248px] animate-pulse rounded-xl bg-white/[0.03]"
-        />
-      ))}
-    </>
+    <div className="space-y-4" aria-hidden>
+      <div className="h-9 animate-pulse rounded-lg bg-white/[0.03]" />
+      <div className="h-[420px] animate-pulse rounded-xl bg-white/[0.03]" />
+    </div>
   )
 }
 
 export default function CategoriasPage() {
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className="max-w-3xl">
       <Suspense fallback={<CategoriasSkeleton />}>
         <CategoriasBody />
       </Suspense>
