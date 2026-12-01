@@ -207,7 +207,6 @@ const MOVEMENT_ORDER = [desc(movement.date), desc(movement.createdAt), desc(move
 function movementOrderBy(
   query: Pick<MovementQuery, "sort" | "dir">,
   earliestUnpaidDue: SQL.Aliased<string | null>,
-  parentCategory: typeof category,
 ): SQL[] {
   const tieBreak = MOVEMENT_ORDER
   const dir = query.dir === "asc" ? sql`asc` : sql`desc`
@@ -224,9 +223,9 @@ function movementOrderBy(
     case "description":
       return [sql`lower(${movement.description}) ${dir}`, ...tieBreak]
     case "category":
-      // "Padre › Hija" como se ve en la tabla; sin categoría va al final.
+      // Por el nombre de la categoría asignada, como se ve en la tabla; sin categoría va al final.
       return [
-        sql`lower(case when ${parentCategory.name} is null then ${category.name} else ${parentCategory.name} || ' › ' || ${category.name} end) ${dir} nulls last`,
+        sql`lower(${category.name}) ${dir} nulls last`,
         ...tieBreak,
       ]
     case "due":
@@ -438,8 +437,7 @@ export async function queryMovementsView(
       }
     }
 
-    const parentCategory = aliasedTable(category, "parent_category")
-    const orderBy = movementOrderBy(query, instStats.earliestUnpaidDue, parentCategory)
+    const orderBy = movementOrderBy(query, instStats.earliestUnpaidDue)
 
     let rowsQuery = tx
       .with(instStats)
@@ -447,19 +445,12 @@ export async function queryMovementsView(
       .from(movement)
       .leftJoin(instStats, eq(instStats.movementId, movement.id))
       .$dynamic()
-    // Las categorías sólo hacen falta para ordenar por "Padre › Hija".
+    // La categoría sólo hace falta para ordenar por su nombre.
     if (query.sort === "category") {
       rowsQuery = rowsQuery
         .leftJoin(
           category,
           and(eq(category.id, movement.categoryId), eq(category.userId, movement.userId)),
-        )
-        .leftJoin(
-          parentCategory,
-          and(
-            eq(parentCategory.id, category.parentId),
-            eq(parentCategory.userId, movement.userId),
-          ),
         )
     }
     const movementRows = await rowsQuery

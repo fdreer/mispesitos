@@ -157,7 +157,7 @@ function MovementCards({
                 </button>
 
                 <div className="mt-2 flex items-center justify-between gap-2">
-                  <span>{categoria ? <CategoryBadge {...categoria} /> : "—"}</span>
+                  <span>{categoria ? <CategoryBadge name={categoria.name} hue={categoria.hue} /> : "—"}</span>
                   <MovementStatusBadge {...summary} />
                 </div>
 

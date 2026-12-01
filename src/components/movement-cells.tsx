@@ -242,7 +242,7 @@ function CategoryCell({
             />
           }
         >
-          {label ? <CategoryBadge {...label} /> : <span className="text-muted-foreground">—</span>}
+          {label ? <CategoryBadge name={label.name} hue={label.hue} /> : <span className="text-muted-foreground">—</span>}
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 p-2">
           {open && (
