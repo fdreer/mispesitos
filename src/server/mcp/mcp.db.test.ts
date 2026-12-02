@@ -8,7 +8,9 @@ import { insertApiToken, resolveApiToken, revokeApiTokenById } from "@/server/ap
 import { addMovements, addMovementsInput, type AddMovementsInput } from "@/server/mcp/add-movements"
 import { createCategoryForMcp } from "@/server/mcp/categories"
 import { getMcpContext } from "@/server/mcp/context"
+import { listMovements, listMovementsInput } from "@/server/mcp/list-movements"
 import { undoMovements } from "@/server/mcp/undo"
+import { updateMovementForMcp } from "@/server/mcp/update-movement"
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 
@@ -187,6 +189,66 @@ describe("add_movements", () => {
     expect(heladera.creditCardId).toBe(VISA)
   })
 
+  it("acepta cuotas de distinto importe, con tarjeta o sin ella", async () => {
+    await borrarMovimientos()
+    const r = await addMovements(
+      U,
+      lote({
+        movements: [
+          {
+            kind: "expense",
+            description: "Tele",
+            amount: 330_000,
+            category: "super",
+            card: "visa",
+            installments: 3,
+            installment_amounts: [120_000, 105_000, "105.000"],
+          },
+          {
+            kind: "expense",
+            description: "Curso",
+            amount: 50_000,
+            category: "salud",
+            installments: 2,
+            installment_amounts: [30_000, 20_000],
+            first_due_date: "2026-12-10",
+          },
+        ],
+      }),
+      HOY,
+    )
+    expect(r, JSON.stringify(r)).toMatchObject({ saved: true })
+    expect(r.results[0].installments).toMatchObject([
+      { n: 1, amount: "120000.00", statement: "2026-12" },
+      { n: 2, amount: "105000.00", statement: "2027-01" },
+      { n: 3, amount: "105000.00", statement: "2027-02" },
+    ])
+    expect(await cuotas(r.results[1].id!)).toMatchObject([
+      { amountCents: 3_000_000, dueDate: "2026-12-10", paid: false },
+      { amountCents: 2_000_000, dueDate: "2027-01-10", paid: false },
+    ])
+  })
+
+  it("rechaza cuotas que no suman el total o que no son tantas como installments", async () => {
+    await borrarMovimientos()
+    const r = await addMovements(
+      U,
+      lote({
+        movements: [
+          { kind: "expense", description: "A", amount: 100, category: "salud", installments: 2, installment_amounts: [60, 50] },
+          { kind: "expense", description: "B", amount: 100, category: "salud", installments: 3, installment_amounts: [50, 50] },
+          { kind: "expense", description: "C", amount: 100, category: "salud", installments: 2, installment_amounts: [50, "50,000"] },
+        ],
+      }),
+      HOY,
+    )
+    expect(r.saved).toBe(false)
+    expect(r.results[0].errors?.[0]).toMatch(/suman 110.00/)
+    expect(r.results[1].errors?.[0]).toMatch(/tienen que coincidir/)
+    expect(r.results[2].errors?.[0]).toMatch(/cuota 2 inválido/)
+    expect(await movimientos()).toEqual([])
+  })
+
   it("dry_run muestra lo mismo y no guarda nada (ni resúmenes nuevos)", async () => {
     await borrarMovimientos()
     const r = await addMovements(
@@ -286,6 +348,101 @@ describe("undo_movements", () => {
     expect(undo.undone).toEqual([uno])
     expect(undo.errors).toMatchObject([{ id: dos }])
     expect((await movimientos()).map((m) => m.description)).toEqual(["Dos"])
+  })
+})
+
+describe("avisos de add_movements", () => {
+  it("guarda pero avisa una fecha lejana o un ítem repetido en el lote", async () => {
+    await borrarMovimientos()
+    const r = await addMovements(
+      U,
+      lote({
+        movements: [
+          { kind: "expense", description: "Café", amount: 3000, category: "Restaurantes" },
+          { kind: "expense", description: "café", amount: 3000, category: "Restaurantes" },
+          { kind: "expense", description: "Médico", amount: 5000, category: "salud", date: "2025-11-30" },
+        ],
+      }),
+      HOY,
+    )
+    expect(r, JSON.stringify(r)).toMatchObject({ saved: true })
+    expect(r.results[0].warnings).toBeUndefined()
+    expect(r.results[1].warnings?.[0]).toMatch(/ítem 0/)
+    expect(r.results[2].warnings?.[0]).toMatch(/hace 365 días/)
+  })
+
+  it("rechaza un importe ambiguo en vez de guardarlo mal", async () => {
+    const r = await addMovements(
+      U,
+      lote({ movements: [{ kind: "expense", description: "Nafta", amount: "25,000", category: "salud" }] }),
+      HOY,
+    )
+    expect(r.saved).toBe(false)
+    expect(r.results[0].errors?.[0]).toMatch(/Importe inválido/)
+  })
+})
+
+describe("list_movements", () => {
+  it("lista lo último cargado con ruta, medio de pago y si se puede deshacer", async () => {
+    await borrarMovimientos()
+    const r = await addMovements(
+      U,
+      lote({
+        movements: [
+          { kind: "expense", description: "Coto", amount: 100, category: "super" },
+          { kind: "expense", description: "Zapatillas", amount: 90_000, category: "salud", card: "visa", installments: 3 },
+          { kind: "income", description: "Sueldo", amount: 1000, category: "Sueldo" },
+        ],
+      }),
+      HOY,
+    )
+    const [coto] = r.results.map((x) => x.id!)
+    await withUser(U, (tx) =>
+      tx.update(movement).set({ createdAt: new Date(Date.now() - 48 * 3600_000) }).where(eq(movement.id, coto)),
+    )
+
+    const todos = await listMovements(U, listMovementsInput.parse({}))
+    expect(todos.movements).toHaveLength(3)
+    expect(todos.movements.at(-1)).toMatchObject({
+      id: coto,
+      category: "Comida > Supermercado",
+      payment: "efectivo/débito",
+      paid: true,
+      can_undo: false,
+    })
+    const zapas = todos.movements.find((m) => m.description === "Zapatillas")
+    expect(zapas).toMatchObject({ payment: "tarjeta Visa", installments: 3, paid: false, can_undo: true })
+
+    const filtrado = await listMovements(U, listMovementsInput.parse({ kind: "expense", search: "zapa" }))
+    expect(filtrado.movements.map((m) => m.description)).toEqual(["Zapatillas"])
+    expect((await listMovements(OTRO, listMovementsInput.parse({}))).movements).toEqual([])
+  })
+})
+
+describe("update_movement", () => {
+  it("cambia categoría y descripción sin tocar las cuotas", async () => {
+    await borrarMovimientos()
+    const r = await addMovements(
+      U,
+      lote({ movements: [{ kind: "expense", description: "Almuerzo", amount: 9000, category: "super", card: "visa", installments: 2 }] }),
+      HOY,
+    )
+    const id = r.results[0].id!
+    const antes = await cuotas(id)
+
+    const u = await updateMovementForMcp(U, { id, category: "Restaurantes", description: "Almuerzo con amigos" })
+    expect(u).toMatchObject({ ok: true, category: "Comida > Restaurantes", description: "Almuerzo con amigos" })
+    const [m] = await movimientos()
+    expect(m).toMatchObject({ categoryId: CAT.resto, description: "Almuerzo con amigos", amountCents: 900_000 })
+    expect(await cuotas(id)).toEqual(antes)
+  })
+
+  it("rechaza un padre, otro tipo o un movimiento ajeno", async () => {
+    const [m] = await movimientos()
+    expect(await updateMovementForMcp(U, { id: m.id, category: "Comida" })).toMatchObject({ ok: false })
+    expect(await updateMovementForMcp(U, { id: m.id, category: "Sueldo" })).toMatchObject({ ok: false })
+    expect(await updateMovementForMcp(OTRO, { id: m.id, description: "Hackeado" })).toMatchObject({ ok: false })
+    expect((await movimientos())[0]).toMatchObject({ categoryId: CAT.resto, description: "Almuerzo con amigos" })
   })
 })
 

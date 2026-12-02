@@ -133,4 +133,15 @@ describe("amountToCents", () => {
     expect(amountToCents("abc")).toBeNull()
     expect(amountToCents(Number.NaN)).toBeNull()
   })
+
+  it("no redondea en silencio: más de dos decimales o una coma de miles ambigua es un error", () => {
+    expect(amountToCents(25.005)).toBeNull()
+    expect(amountToCents("25,000")).toBeNull()
+    expect(amountToCents("1.234,567")).toBeNull()
+    expect(amountToCents("10.5555")).toBeNull()
+    expect(amountToCents(19.99)).toBe(1999)
+    expect(amountToCents("1.500")).toBe(150_000)
+    expect(amountToCents("1,234,567")).toBe(123_456_700)
+    expect(amountToCents("1.234.567,8")).toBe(123_456_780)
+  })
 })

@@ -6,8 +6,8 @@ import { z } from "zod"
 import { withUser, type Tx } from "@/db/client"
 import { cardStatement, category, creditCard, movement } from "@/db/schema"
 import { isCheckViolation } from "@/lib/db-errors"
-import { isValidIsoDate, type IsoDate } from "@/lib/dates"
-import { buildInstallments, MAX_INSTALLMENTS } from "@/lib/installments"
+import { diffDaysIso, isValidIsoDate, type IsoDate } from "@/lib/dates"
+import { buildInstallments, installmentsSumMatches, MAX_INSTALLMENTS } from "@/lib/installments"
 import { logDbError } from "@/lib/log-db-error"
 import {
   amountToCents,
@@ -22,6 +22,10 @@ import { queryDescriptionSuggestions } from "@/server/card-queries"
 import { CATEGORIA_NO_HOJA, insertMovement, RESUMEN_CAMBIO } from "@/server/movement-writes"
 
 export const MAX_BATCH = 50
+
+/** Más allá de esto la fecha se guarda, pero vuelve con un aviso: suele ser un año o un mes mal calculado. */
+const FAR_PAST_DAYS = 60
+const FAR_FUTURE_DAYS = 31
 
 const isoDate = z.string().refine(isValidIsoDate, "Fecha inválida: usá AAAA-MM-DD.")
 
@@ -38,7 +42,7 @@ export const movementItemSchema = z.object({
   amount: z
     .union([z.number(), z.string()])
     .describe(
-      "Importe TOTAL en unidades de la moneda, no en centavos: 15000.5 o \"15.000,50\". Con cuotas, el total de la compra.",
+      "Importe TOTAL como número en unidades de la moneda, no en centavos, hasta 2 decimales: 25000 o 15000.5. Con cuotas, el total de la compra.",
     ),
   currency: z.enum(["ARS", "USD"]).default("ARS").describe("Moneda. Default ARS."),
   date: isoDate
@@ -62,7 +66,17 @@ export const movementItemSchema = z.object({
     .min(1)
     .max(MAX_INSTALLMENTS)
     .default(1)
-    .describe("Cantidad de cuotas. El total se reparte en partes iguales (la última absorbe el redondeo)."),
+    .describe(
+      "Cantidad de cuotas. El total se reparte en partes iguales (la última absorbe el redondeo). \"12 cuotas de 10000\" = installments 12 y amount 120000.",
+    ),
+  installment_amounts: z
+    .array(z.union([z.number(), z.string()]))
+    .min(2)
+    .max(MAX_INSTALLMENTS)
+    .optional()
+    .describe(
+      "Sólo si las cuotas NO son iguales (con interés, o la primera distinta): el importe de cada una, en orden. Tienen que sumar amount y ser tantas como installments.",
+    ),
   first_due_date: isoDate
     .optional()
     .describe(
@@ -107,6 +121,8 @@ export type ItemResult = {
   category?: string
   /** De dónde salió la categoría cuando no vino exacta. */
   category_note?: string
+  /** Se guardó, pero conviene que la persona lo vea (fecha lejana, repetido en el lote). */
+  warnings?: string[]
   card?: string
   /** Cómo se pagó: "efectivo/débito" o "tarjeta <nombre>". Para que el agente lo diga al confirmar. */
   payment?: string
@@ -277,7 +293,11 @@ async function prepare(
     }
 
     const amountCents = amountToCents(item.amount)
-    if (amountCents === null) errors.push(`Importe inválido: ${JSON.stringify(item.amount)}. Tiene que ser mayor a cero.`)
+    if (amountCents === null) {
+      errors.push(
+        `Importe inválido: ${JSON.stringify(item.amount)}. Mandalo como número en unidades, mayor a cero y con hasta 2 decimales (25000, 15000.5).`,
+      )
+    }
     else result.amount = centsToPlain(amountCents)
 
     let categoryId: string | null = null
@@ -329,13 +349,41 @@ async function prepare(
       errors.push("El importe es demasiado chico para esa cantidad de cuotas.")
     }
 
+    let customAmounts: number[] | null = null
+    if (item.installment_amounts) {
+      const cents = item.installment_amounts.map(amountToCents)
+      const bad = cents.findIndex((c) => c === null)
+      if (item.installment_amounts.length !== item.installments) {
+        errors.push(
+          `Mandaste ${item.installment_amounts.length} importes de cuota pero installments es ${item.installments}: tienen que coincidir.`,
+        )
+      } else if (bad !== -1) {
+        errors.push(
+          `Importe de la cuota ${bad + 1} inválido: ${JSON.stringify(item.installment_amounts[bad])}. Número mayor a cero, hasta 2 decimales.`,
+        )
+      } else if (amountCents !== null && !installmentsSumMatches(amountCents, cents as number[])) {
+        const sum = (cents as number[]).reduce((a, b) => a + b, 0)
+        errors.push(
+          `Las cuotas suman ${centsToPlain(sum)} y el importe total es ${centsToPlain(amountCents)}: tienen que coincidir (amount es el total con interés incluido).`,
+        )
+      } else customAmounts = cents as number[]
+    }
+
+    const warnings: string[] = []
+    const days = diffDaysIso(date, today)
+    if (days < -FAR_PAST_DAYS) warnings.push(`La fecha (${date}) es de hace ${-days} días: confirmásela a la persona.`)
+    if (days > FAR_FUTURE_DAYS) warnings.push(`La fecha (${date}) es dentro de ${days} días: confirmásela a la persona.`)
+    if (warnings.length > 0) result.warnings = warnings
+
     if (errors.length > 0) {
       result.status = "error"
       result.errors = errors
       return { item, result }
     }
 
-    const plan = buildInstallments(amountCents!, item.installments, item.first_due_date ?? date)
+    const plan = buildInstallments(amountCents!, item.installments, item.first_due_date ?? date).map((c, k) =>
+      customAmounts ? { ...c, amountCents: customAmounts[k] } : c,
+    )
     return {
       item,
       result,
@@ -353,8 +401,33 @@ async function prepare(
     }
   })
 
+  warnRepeatedInBatch(prepared)
   if (!input.allow_duplicates) await markDuplicates(tx, userId, prepared)
   return prepared
+}
+
+const duplicateKey = (m: { kind: string; date: string; currency: string; amountCents: number; description: string }) =>
+  [m.kind, m.date, m.currency, m.amountCents, normalizeSearch(m.description)].join("|")
+
+/**
+ * Dos ítems iguales en el mismo lote pueden ser dos cafés o el mismo pedido
+ * repetido por el agente. No se frena (sería molesto en el caso legítimo),
+ * pero vuelve con un aviso para que se lo confirme a la persona.
+ */
+function warnRepeatedInBatch(prepared: Prepared[]): void {
+  const firstByKey = new Map<string, number>()
+  for (const p of prepared) {
+    if (!p.input) continue
+    const key = duplicateKey(p.input)
+    const first = firstByKey.get(key)
+    if (first === undefined) firstByKey.set(key, p.result.i)
+    else {
+      p.result.warnings = [
+        ...(p.result.warnings ?? []),
+        `Es igual al ítem ${first} de este mismo lote: confirmá con la persona que son dos movimientos distintos.`,
+      ]
+    }
+  }
 }
 
 /**
@@ -384,12 +457,10 @@ async function markDuplicates(tx: Tx, userId: string, prepared: Prepared[]): Pro
       ),
     )
 
-  const key = (m: { kind: string; date: string; currency: string; amountCents: number; description: string }) =>
-    [m.kind, m.date, m.currency, m.amountCents, normalizeSearch(m.description)].join("|")
-  const byKey = new Map(existing.map((m) => [key(m), m.id]))
+  const byKey = new Map(existing.map((m) => [duplicateKey(m), m.id]))
 
   for (const p of candidates) {
-    const dup = byKey.get(key(p.input!))
+    const dup = byKey.get(duplicateKey(p.input!))
     if (!dup) continue
     p.result.status = "duplicate"
     p.result.errors = [

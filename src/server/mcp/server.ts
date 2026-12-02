@@ -8,7 +8,9 @@ import { todayInAr } from "@/lib/dates"
 import { addMovements, addMovementsInput, MAX_BATCH } from "@/server/mcp/add-movements"
 import { createCategoryForMcp, createCategoryInput } from "@/server/mcp/categories"
 import { getMcpContext } from "@/server/mcp/context"
+import { listMovements, listMovementsInput } from "@/server/mcp/list-movements"
 import { UNDO_WINDOW_HOURS, undoMovements, undoMovementsInput } from "@/server/mcp/undo"
+import { updateMovementForMcp, updateMovementInput } from "@/server/mcp/update-movement"
 
 const INSTRUCTIONS = `Mis Pesitos: finanzas personales en pesos (ARS) y dólares (USD), Argentina. Este servidor carga ingresos y egresos.
 
@@ -17,14 +19,21 @@ Al empezar, llamá a get_context UNA vez: fecha de hoy, categorías válidas ("P
 Cómo interpretar un pedido ("cargá un gasto de comida por 25 mil"):
 - Fecha: hoy, salvo que diga otra ("ayer", "el viernes": calculala desde today).
 - Medio de pago: si no menciona tarjeta, es efectivo/débito (omití card). No preguntes por el medio de pago.
-- Cuotas: 1, salvo que diga cuántas. Si dice "en cuotas" sin número, preguntá cuántas.
+- Cuotas: 1, salvo que diga cuántas. Si dice "en cuotas" sin número, preguntá cuántas. "12 cuotas de 10 mil" es installments: 12 y amount: 120000 (el total, no el valor de la cuota). "60 mil en 3 cuotas" es amount: 60000. Si las cuotas no son iguales (con interés, o la primera distinta) y la persona dice los importes, mandalos en installment_amounts y amount = su suma.
 - Descripción: resumí EN QUÉ consistió en 2 a 5 palabras ("Almuerzo con amigos", "Supermercado Coto"). Si sólo nombró una categoría y nada más ("un gasto de comida"), usá un resumen genérico de lo que dijo ("Comida").
 - Categoría: elegila VOS, sin preguntar. Si la descripción está en recent (get_context), usá esa. Si no, elegí la hoja que mejor encaje por significado ("farmacia" → Salud, "almuerzo" → Comida > Restaurantes). Si la persona nombró un padre ("Comida"), elegí la subcategoría más probable según lo que dijo. Si nada encaja, usá la más genérica que exista (por ejemplo "Otros"). No crees categorías salvo que la persona lo pida.
 
-Confirmación: guardá directo con add_movements (no uses dry_run). Sólo preguntá antes si falta algo que no se puede deducir (cuotas sin número) o el importe es claramente raro. Después de guardar, confirmá en UNA línea por movimiento: descripción, importe, categoría, fecha si no es hoy, medio de pago (campo payment) y cuotas si hay. Si la persona corrige algo (por ejemplo la categoría), deshacelo con undo_movements (ids que devolvió add_movements) y volvé a cargarlo bien.
+Confirmación: guardá directo con add_movements (no uses dry_run). Sólo preguntá antes si falta algo que no se puede deducir (cuotas sin número) o el importe es claramente raro. Después de guardar, confirmá en UNA línea por movimiento: descripción, importe, categoría, fecha si no es hoy, medio de pago (campo payment) y cuotas si hay. Si un resultado trae warnings, decíselos a la persona en la misma respuesta.
+
+Correcciones:
+- Categoría o descripción mal: update_movement (no hace falta borrar).
+- Importe, fecha, moneda, cuotas o tarjeta mal: undo_movements y volvé a cargarlo bien con add_movements.
+- Si no tenés el id a mano (otra conversación, "el super de ayer"), buscalo con list_movements.
+- Si la persona pregunta si ya cargó algo, o duda, fijate con list_movements antes de cargar.
 
 Reglas:
-- Importes en unidades de la moneda (25000), nunca en centavos. Con cuotas, el importe es el TOTAL.
+- Importes como NÚMERO en unidades de la moneda (25000, 15000.5), nunca en centavos ni como texto con separadores. "25 mil" = 25000, "1,5 palos" = 1500000. Con cuotas, el importe es el TOTAL.
+- En dólares ("50 dólares", "USD 50", "verdes"), currency: "USD".
 - Varios movimientos juntos van en UNA llamada a add_movements (hasta ${MAX_BATCH}); es todo o nada.
 - Un "duplicate" es un movimiento idéntico ya cargado: no reintentes con allow_duplicates salvo que la persona confirme que es otro.`
 
@@ -34,7 +43,7 @@ function json(data: unknown, isError = false): CallToolResult {
 
 /** Un servidor por request (el handler es sin estado), con el usuario del token ya resuelto. */
 export function buildMcpServer(userId: string): McpServer {
-  const server = new McpServer({ name: "mispesitos", version: "1.1.0" }, { instructions: INSTRUCTIONS })
+  const server = new McpServer({ name: "mispesitos", version: "1.2.0" }, { instructions: INSTRUCTIONS })
 
   server.registerTool(
     "get_context",
@@ -65,6 +74,36 @@ export function buildMcpServer(userId: string): McpServer {
       const result = await addMovements(userId, input, todayInAr())
       if (result.saved) revalidatePath("/", "layout")
       return json(result, !result.saved && !(result.dry_run && result.results.every((r) => r.status === "ok")))
+    },
+  )
+
+  server.registerTool(
+    "list_movements",
+    {
+      title: "Ver lo cargado",
+      description:
+        "Últimos ingresos/egresos cargados (los más nuevos primero), con id, fecha, importe, categoría, medio de pago y si se puede deshacer. " +
+        "Para encontrar algo a corregir o comprobar si ya se cargó. Filtros opcionales: kind, search (texto de la descripción), from/to (fecha).",
+      inputSchema: listMovementsInput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (input) => json(await listMovements(userId, input)),
+  )
+
+  server.registerTool(
+    "update_movement",
+    {
+      title: "Corregir descripción o categoría",
+      description:
+        "Cambia la descripción y/o la categoría de un ingreso o egreso ya cargado, sin tocar importe, fecha ni cuotas. " +
+        "Para corregir otra cosa, undo_movements y volver a cargar.",
+      inputSchema: updateMovementInput,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (input) => {
+      const result = await updateMovementForMcp(userId, input)
+      if (result.ok) revalidatePath("/", "layout")
+      return json(result, !result.ok)
     },
   )
 

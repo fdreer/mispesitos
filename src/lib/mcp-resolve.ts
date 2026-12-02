@@ -161,14 +161,27 @@ export function categoryFromHistory(
  * Un importe tal como lo manda un agente: número en unidades (15000.5) o
  * texto con separadores ("15.000,50", "15,000.50"). Devuelve centavos, o null
  * si no es un importe positivo representable.
+ *
+ * Más de dos decimales se rechaza en vez de redondear: casi siempre es un
+ * separador de miles mal interpretado ("25,000" escrito a la inglesa daría
+ * 25 pesos en lugar de 25 mil), y guardarlo sería un dato mal en silencio.
  */
 export function amountToCents(amount: number | string): number | null {
-  const cents =
-    typeof amount === "number"
-      ? Number.isFinite(amount)
-        ? Math.round(amount * 100)
-        : null
-      : parseAmountToCents(amount.replace(/[$\s]|ARS|USD|U\$S/gi, ""))
+  let cents: number | null
+  if (typeof amount === "number") {
+    if (!Number.isFinite(amount)) return null
+    const raw = amount * 100
+    cents = Math.round(raw)
+    if (Math.abs(raw - cents) > 1e-6 * Math.max(1, Math.abs(raw))) return null
+  } else {
+    const text = amount.replace(/[$\s]|ARS|USD|U\$S/gi, "")
+    // "25,000": ¿25 pesos (coma decimal) o 25 mil (coma de miles)? Mejor que lo diga como número.
+    if (/^\d{1,3},\d{3}$/.test(text)) return null
+    const thousandsOnly = /^\d{1,3}(?:([.,])\d{3})(?:\1\d{3})*$/.test(text)
+    const decimals = /[.,](\d+)$/.exec(text)?.[1]
+    if (!thousandsOnly && decimals !== undefined && decimals.length > 2) return null
+    cents = parseAmountToCents(text)
+  }
   if (cents === null || !Number.isSafeInteger(cents) || cents <= 0) return null
   return cents
 }
