@@ -2,11 +2,11 @@
 
 import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
-import { and, eq, exists, inArray, isNotNull, not, sql } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 
 import { withUser, type Tx } from "@/db/client"
-import { category, installment, movement } from "@/db/schema"
+import { installment, movement } from "@/db/schema"
 import { isCheckViolation } from "@/lib/db-errors"
 import { addDaysIso, diffDaysIso, isValidIsoDate, todayInAr, type IsoDate } from "@/lib/dates"
 import { highestPaidNumber, resolvePaidDate } from "@/lib/installments"
@@ -23,42 +23,17 @@ import { assertCurrency, assertInstallmentMovementKind } from "@/lib/movement-as
 import { exchangeSchema, isoDate, movementSchema } from "@/lib/schemas"
 import { failure, success, type ActionResult } from "@/server/actions/result"
 import { planCardInstallments } from "@/server/card-plan"
+import {
+  categoryArchived,
+  categoryNotLeaf,
+  categoryState,
+  deleteMovementRow,
+  insertMovement,
+  RESUMEN_CAMBIO,
+  SOLO_EGRESOS,
+} from "@/server/movement-writes"
 import { queryMovementsView, type MovementWithInstallments } from "@/server/queries"
 import { requireUser } from "@/server/session"
-
-const CATEGORIA_NO_HOJA = "Esa categoría tiene subcategorías: elegí una de ellas."
-const CATEGORIA_ARCHIVADA = "Esa categoría está archivada."
-
-type CategoryState = {
-  /** Null si la categoría no existe (o es de otro usuario). */
-  kind: string | null
-  archived: boolean
-  hasChildren: boolean
-}
-
-/**
- * Lo que las acciones necesitan saber de una categoría antes de usarla, en
- * una sola consulta: si está archivada, si tiene hijas (sólo se carga en
- * hojas) y de qué tipo es.
- */
-async function categoryState(tx: Tx, userId: string, categoryId: string): Promise<CategoryState> {
-  const [row] = await tx
-    .select({
-      kind: category.kind,
-      archived: category.archived,
-      hasChildren: sql<boolean>`exists (
-        select 1 from ${category} ch
-        where ch."parent_id" = ${category.id} and ch."user_id" = ${userId}
-      )`,
-    })
-    .from(category)
-    .where(and(eq(category.id, categoryId), eq(category.userId, userId)))
-    .limit(1)
-  return row ?? { kind: null, archived: false, hasChildren: false }
-}
-
-const categoryNotLeaf = () => failure(CATEGORIA_NO_HOJA, { categoryId: [CATEGORIA_NO_HOJA] })
-const categoryArchived = () => failure(CATEGORIA_ARCHIVADA, { categoryId: [CATEGORIA_ARCHIVADA] })
 
 function readCardId(formData: FormData): string | null | undefined {
   const raw = String(formData.get("creditCardId") ?? "")
@@ -69,13 +44,6 @@ function readCardId(formData: FormData): string | null | undefined {
 
 const TARJETA_INVALIDA = "Esa tarjeta no existe."
 const invalidCard = () => failure(TARJETA_INVALIDA, { creditCardId: [TARJETA_INVALIDA] })
-
-const SOLO_EGRESOS = "Sólo un egreso se puede pagar con tarjeta."
-
-const PAGADO_FUTURO =
-  "Con fecha futura no puede estar pagado: desmarcá “Ya está pagado” o elegí una fecha hasta hoy."
-
-const RESUMEN_CAMBIO ="Un resumen de la tarjeta cambió mientras cargabas. Probá de nuevo."
 
 function readInstallments(formData: FormData): { amountCents: string; dueDate: string }[] | null {
   const amounts = formData.getAll("installmentAmount").map(String)
@@ -113,77 +81,10 @@ export async function createMovement(
     return failure(flat.formErrors[0] ?? "Revisá los datos.", flat.fieldErrors)
   }
 
-  const input = parsed.data
-  if (cardId !== null && input.kind !== "expense") return failure(SOLO_EGRESOS)
-  if (cardId !== null && settled) {
-    return failure("Una compra con tarjeta se paga con el resumen: no se carga como pagada.")
-  }
-  // Misma regla que `resolvePaidDate`: la plata no puede haberse movido en un
-  // día que todavía no llegó. Lo cargado a futuro queda pendiente.
-  if (settled && input.date > todayInAr()) {
-    return failure(PAGADO_FUTURO, { date: [PAGADO_FUTURO] })
-  }
-
-  const movementId = randomUUID()
-  const installmentsToSave = settled
-    ? [{ amountCents: input.amountCents, dueDate: input.date }]
-    : input.installments
-
   try {
-    const resultado = await withUser(user.id, async (tx) => {
-      const cat = await categoryState(tx, user.id, input.categoryId)
-      if (cat.archived) return categoryArchived()
-      if (cat.hasChildren) return categoryNotLeaf()
-
-      const cardPlan =
-        cardId === null
-          ? null
-          : await planCardInstallments(tx, user.id, {
-              cardId,
-              purchaseDate: input.date,
-              amounts: installmentsToSave.map((c) => c.amountCents),
-              previous: [],
-              previousCardId: null,
-              previousPurchaseDate: null,
-            })
-      if (cardPlan && !cardPlan.ok) return cardPlan.result
-
-      await tx.insert(movement).values({
-        id: movementId,
-        userId: user.id,
-        kind: input.kind,
-        description: input.description,
-        categoryId: input.categoryId,
-        date: input.date,
-        currency: input.currency,
-        amountCents: input.amountCents,
-        rate: null,
-        direction: null,
-        creditCardId: cardId,
-      })
-
-      await tx.insert(installment).values(
-        cardPlan
-          ? cardPlan.rows.map((cuota, index) => ({
-              id: randomUUID(),
-              movementId,
-              userId: user.id,
-              number: index + 1,
-              ...cuota,
-            }))
-          : installmentsToSave.map((cuota, index) => ({
-              id: randomUUID(),
-              movementId,
-              userId: user.id,
-              number: index + 1,
-              amountCents: cuota.amountCents,
-              dueDate: cuota.dueDate,
-              paid: settled,
-              paidDate: settled ? cuota.dueDate : null,
-            })),
-      )
-      return success()
-    })
+    const resultado = await withUser(user.id, (tx) =>
+      insertMovement(tx, user.id, { ...parsed.data, settled, cardId }, todayInAr()),
+    )
     if (!resultado.ok) return resultado
   } catch (error) {
     logDbError("createMovement", error)
@@ -622,47 +523,7 @@ export async function deleteMovement(id: string): Promise<ActionResult> {
   }
 
   try {
-    const result = await withUser(user.id, async (tx) => {
-      const byId = and(eq(movement.id, parsed.data), eq(movement.userId, user.id))
-      /*
-       * Una cuota de tarjeta pagada implica un resumen pagado (trigger
-       * `installment_matches_statement`). Borrar la compra alteraría en
-       * silencio el total de un resumen cerrado y ya pagado. Sólo se bloquea
-       * eso: en efectivo/débito borrar un movimiento pagado está permitido.
-       *
-       * La regla va adentro del DELETE: en el caso común es una sola
-       * sentencia. Las cuotas caen solas por el ON DELETE CASCADE.
-       */
-      const paidOnCard = and(
-        isNotNull(movement.creditCardId),
-        exists(
-          tx
-            .select({ one: sql`1` })
-            .from(installment)
-            .where(
-              and(
-                eq(installment.movementId, movement.id),
-                eq(installment.userId, user.id),
-                eq(installment.paid, true),
-              ),
-            ),
-        ),
-      )!
-      const deleted = await tx
-        .delete(movement)
-        .where(and(byId, not(paidOnCard)))
-        .returning({ id: movement.id })
-      if (deleted.length > 0) return success()
-
-      // No borró nada: o no existe, o lo frenó la regla de arriba.
-      const [blocked] = await tx.select({ id: movement.id }).from(movement).where(byId).limit(1)
-      if (blocked) {
-        return failure(
-          "Tiene cuotas en un resumen de tarjeta ya pagado: desmarcalo antes de borrar la compra.",
-        )
-      }
-      return failure("Ese movimiento no existe.")
-    })
+    const result = await withUser(user.id, (tx) => deleteMovementRow(tx, user.id, parsed.data))
     if (!result.ok) return result
   } catch (error) {
     logDbError("deleteMovement", error)

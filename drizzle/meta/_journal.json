@@ -120,6 +120,13 @@
       "when": 1795814351557,
       "tag": "0016_indices_parciales_cuotas",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796044314493,
+      "tag": "0017_tokens_de_api",
+      "breakpoints": true
     }
   ]
 }

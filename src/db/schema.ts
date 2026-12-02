@@ -421,3 +421,31 @@ export const invitation = pgTable(
   },
   (t) => [index("invitation_created_by_idx").on(t.createdBy)],
 )
+
+/**
+ * Tokens personales para clientes que no tienen la cookie de sesión: hoy, el
+ * servidor MCP (`/api/mcp`), que lo usa un agente de IA para cargar
+ * movimientos. Mismo trato que `invitation`: es del lado de auth, se consulta
+ * FUERA de withUser() con el rol `app_user`, y del token sólo se guarda el
+ * hash (sha256 en hex), así que un volcado de la base no sirve para entrar.
+ *
+ * Un token actúa como su dueño, nada más: las consultas que habilita corren
+ * adentro de `withUser(userId)` y la RLS sigue siendo la que aísla los datos.
+ */
+export const apiToken = pgTable(
+  "api_token",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** Para reconocerlo en Ajustes: "Claude Desktop", "notebook"... */
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Se actualiza como mucho una vez cada pocos minutos: es orientativo. */
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [index("api_token_user_idx").on(t.userId)],
+)
