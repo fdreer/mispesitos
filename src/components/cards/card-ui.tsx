@@ -92,7 +92,7 @@ export function CreditUsage({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(ratio * 100)}
-        className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]"
+        className="h-1.5 overflow-hidden rounded-full bg-foreground/[0.06]"
       >
         <div
           className="h-full rounded-full"

@@ -11,7 +11,7 @@ const toggleVariants = cva(
     variants: {
       variant: {
         default: "bg-transparent",
-        outline: "bg-white/[0.04] hover:bg-white/[0.07]",
+        outline: "bg-foreground/[0.04] hover:bg-foreground/[0.07]",
       },
       size: {
         default:

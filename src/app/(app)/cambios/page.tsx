@@ -88,8 +88,8 @@ async function CambiosBody() {
 function CambiosSkeleton() {
   return (
     <div className="space-y-6" aria-hidden>
-      <div className="h-[180px] animate-pulse rounded-lg bg-white/[0.03]" />
-      <div className="h-[140px] animate-pulse rounded-lg bg-white/[0.03]" />
+      <div className="h-[180px] animate-pulse rounded-lg bg-foreground/[0.03]" />
+      <div className="h-[140px] animate-pulse rounded-lg bg-foreground/[0.03]" />
     </div>
   )
 }

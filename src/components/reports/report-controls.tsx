@@ -52,7 +52,7 @@ export function ReportControls({ query }: { query: ReportQuery }) {
                 "inline-flex h-9 items-center rounded-lg border px-3.5 text-sm font-medium transition-colors",
                 active
                   ? "border-mist/40 bg-accent text-paper"
-                  : "border-border bg-white/[0.02] text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                  : "border-border bg-foreground/[0.02] text-muted-foreground hover:bg-accent/50 hover:text-foreground",
               )}
             >
               {tab.label}

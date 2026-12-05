@@ -148,7 +148,7 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
         >
           <ChevronLeft />
         </Link>
-        <ul className="flex min-w-0 gap-0.5 overflow-x-auto rounded-lg border border-white/[0.06] bg-white/[0.02] p-0.5 [scrollbar-width:none]">
+        <ul className="flex min-w-0 gap-0.5 overflow-x-auto rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] p-0.5 [scrollbar-width:none]">
           {periods.map((p) => {
             const pState = stateByPeriod.get(p)
             const active = p === period
@@ -160,8 +160,8 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
                   className={cn(
                     "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors",
                     active
-                      ? "bg-white/[0.08] text-paper shadow-sm"
-                      : "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground",
+                      ? "bg-foreground/[0.08] text-paper shadow-sm"
+                      : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground",
                   )}
                 >
                   {pState && STATE_DOT[pState] && (
@@ -205,7 +205,7 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
               />
             </div>
 
-            <dl className="divide-y divide-white/[0.05] border-t border-white/[0.05] text-sm">
+            <dl className="divide-y divide-foreground/[0.05] border-t border-foreground/[0.05] text-sm">
               <DateRow
                 label="Cierre"
                 date={formatIsoForDisplay(statement.closingDate)}
@@ -220,7 +220,7 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
             </dl>
 
             {showUsdNote && (
-              <div className="text-muted-foreground mx-4 mb-4 flex gap-2 rounded-lg bg-white/[0.03] px-3 py-2.5 text-xs tabular-nums">
+              <div className="text-muted-foreground mx-4 mb-4 flex gap-2 rounded-lg bg-foreground/[0.03] px-3 py-2.5 text-xs tabular-nums">
                 <Info className="mt-px size-3.5 shrink-0" aria-hidden />
                 {usdPaidArsCents !== null ? (
                   <p>
@@ -246,7 +246,7 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
               </div>
             )}
 
-            <div className="flex flex-wrap gap-2 border-t border-white/[0.05] p-4 [&>button]:flex-1">
+            <div className="flex flex-wrap gap-2 border-t border-foreground/[0.05] p-4 [&>button]:flex-1">
               <StatementDatesButton statement={forActions} />
               {statement.paidDate ? (
                 <UnpayStatementButton statement={forActions} />
@@ -276,7 +276,7 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
 
         {/* Derecha: las compras que forman el resumen. */}
         <Card size="sm" className="gap-0 py-0">
-          <div className="text-muted-foreground flex items-center justify-between border-b border-white/[0.05] px-4 py-3 text-xs">
+          <div className="text-muted-foreground flex items-center justify-between border-b border-foreground/[0.05] px-4 py-3 text-xs">
             <span>Compras · {installments.length}</span>
             {installments.length > 0 && <span>Importe</span>}
           </div>
@@ -285,13 +285,13 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
               {isOpen ? "Todavía no hay compras en este resumen." : "No hubo compras en este resumen."}
             </p>
           ) : (
-            <ul className="divide-y divide-white/[0.05]">
+            <ul className="divide-y divide-foreground/[0.05]">
               {installments.map((i) => {
                 const label = i.categoryId ? labels.get(i.categoryId) : undefined
                 return (
                   <li
                     key={i.id}
-                    className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-white/[0.015]"
+                    className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-foreground/[0.015]"
                   >
                     <div className="min-w-0 space-y-1">
                       <p className="flex min-w-0 items-center gap-2 text-sm">

@@ -121,7 +121,7 @@ export function ColumnHeader({
             }}
             aria-keyshortcuts={onMoveBy ? "Alt+Shift+ArrowLeft Alt+Shift+ArrowRight" : undefined}
             className={cn(
-              "-mx-1 inline-flex min-w-0 cursor-pointer items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-white/[0.05] hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
+              "-mx-1 inline-flex min-w-0 cursor-pointer items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
               sorted && "text-foreground",
               align === "right" && "flex-row-reverse",
             )}
@@ -154,7 +154,7 @@ export function ColumnHeader({
         }}
         className="absolute top-0 -right-0.5 z-20 flex h-full w-1.5 cursor-col-resize touch-none justify-center"
       >
-        <span className="h-full w-px bg-transparent transition-colors group-hover/th:bg-white/[0.08] hover:!bg-primary" />
+        <span className="h-full w-px bg-transparent transition-colors group-hover/th:bg-foreground/[0.08] hover:!bg-primary" />
       </span>
     </th>
   )

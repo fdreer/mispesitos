@@ -150,7 +150,7 @@ export function QuickPay({
                     {totals.usd > 0 && formatMoney(totals.usd, "USD")}
                   </span>
                 </header>
-                <ul className="divide-y divide-white/[0.05] overflow-hidden rounded-lg bg-white/[0.02]">
+                <ul className="divide-y divide-foreground/[0.05] overflow-hidden rounded-lg bg-foreground/[0.02]">
                   {group.items.map((item) =>
                     isUpcomingStatement(item) ? (
                       <StatementRow

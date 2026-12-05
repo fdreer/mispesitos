@@ -33,7 +33,7 @@ import type { Category, MovementWithInstallments } from "@/server/queries"
 const VARIAS_CUOTAS_HINT = "Editá desde el detalle para recalcular cuotas"
 
 const EDITABLE_TRIGGER =
-  "-mx-1.5 inline-flex max-w-full min-w-0 cursor-pointer items-center rounded-md px-1.5 py-0.5 transition-colors hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-ring data-popup-open:bg-white/[0.06] disabled:cursor-default disabled:opacity-60"
+  "-mx-1.5 inline-flex max-w-full min-w-0 cursor-pointer items-center rounded-md px-1.5 py-0.5 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-2 focus-visible:outline-ring data-popup-open:bg-foreground/[0.06] disabled:cursor-default disabled:opacity-60"
 
 export function MovementStatusBadge({
   status,

@@ -201,7 +201,7 @@ function PayStatementForm({
       <input type="hidden" name="statementId" value={statement.id ?? ""} />
       <input type="hidden" name="mode" value={mode} />
 
-      <dl className="grid grid-cols-2 gap-2 rounded-lg bg-white/[0.03] px-3.5 py-3 text-sm">
+      <dl className="grid grid-cols-2 gap-2 rounded-lg bg-foreground/[0.03] px-3.5 py-3 text-sm">
         {statement.arsCents > 0 && (
           <>
             <dt className="text-muted-foreground">En pesos</dt>
@@ -310,7 +310,7 @@ function PayStatementForm({
               </label>
 
               {registerExchange && (
-                <div className="space-y-3 rounded-lg border border-white/[0.08] bg-white/[0.02] p-3">
+                <div className="space-y-3 rounded-lg border border-foreground/[0.08] bg-foreground/[0.02] p-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="statement-exchange-usd">Dólares a comprar</Label>

@@ -182,10 +182,10 @@ export function MobileFiltersSheet({
         {open && (
           <SheetContent
             side="bottom"
-            className="group/sheet flex max-h-[88dvh] flex-col gap-0 rounded-t-2xl border-t border-white/[0.08] p-0"
+            className="group/sheet flex max-h-[88dvh] flex-col gap-0 rounded-t-2xl border-t border-foreground/[0.08] p-0"
           >
             <div data-sheet-handle="" className="shrink-0 touch-none select-none px-4 pt-3 pb-2">
-              <div aria-hidden className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-white/15" />
+              <div aria-hidden className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-foreground/15" />
               <SheetHeader className="p-0">
                 <SheetTitle>Filtros</SheetTitle>
               </SheetHeader>
@@ -271,7 +271,7 @@ export function MobileFiltersSheet({
                     </Button>
                   </div>
                   {showCalendar && (
-                    <div className="flex justify-center rounded-lg bg-white/[0.03] p-1">
+                    <div className="flex justify-center rounded-lg bg-foreground/[0.03] p-1">
                       <Calendar
                         mode="range"
                         locale={es}
@@ -302,7 +302,7 @@ export function MobileFiltersSheet({
                     placeholder="Buscar categoría..."
                     className="h-9"
                   />
-                  <div className="max-h-48 overflow-y-auto rounded-lg bg-white/[0.03] p-1.5">
+                  <div className="max-h-48 overflow-y-auto rounded-lg bg-foreground/[0.03] p-1.5">
                     <CategoryChecklist
                       categories={categories}
                       selectedIds={draft.categoryIds}
@@ -438,7 +438,7 @@ export function MobileFiltersSheet({
                 </div>
               )}
             </div>
-            <SheetFooter className="mt-0 shrink-0 flex-row justify-end border-t border-white/[0.06] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] group-data-[keyboard-open]/sheet:pb-3">
+            <SheetFooter className="mt-0 shrink-0 flex-row justify-end border-t border-foreground/[0.06] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] group-data-[keyboard-open]/sheet:pb-3">
               {(hayFiltrosActivos(query) || hayFiltrosActivos(draft)) && (
                 <Button
                   type="button"

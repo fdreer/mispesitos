@@ -527,7 +527,7 @@ export function MovementFilters({
             {chips.map((chip) => (
               <span
                 key={chip.key}
-                className="inline-flex h-7 items-center gap-1 rounded-full bg-white/[0.06] pr-1.5 pl-2.5 text-xs text-foreground"
+                className="inline-flex h-7 items-center gap-1 rounded-full bg-foreground/[0.06] pr-1.5 pl-2.5 text-xs text-foreground"
               >
                 <span>{chip.label}</span>
                 <button
@@ -581,10 +581,10 @@ export function MovementFiltersSkeleton({
   if (layout === "toolbar") {
     return (
       <div className="flex flex-wrap items-center gap-2" aria-hidden>
-        <div className="h-10 w-full animate-pulse rounded-lg bg-white/[0.03] md:h-8 md:w-56" />
-        <div className="hidden h-8 w-[248px] animate-pulse rounded-lg bg-white/[0.03] md:block" />
-        <div className="hidden h-8 w-20 animate-pulse rounded-lg bg-white/[0.03] md:block" />
-        <div className="hidden h-8 w-48 animate-pulse rounded-lg bg-white/[0.03] md:ml-auto md:block" />
+        <div className="h-10 w-full animate-pulse rounded-lg bg-foreground/[0.03] md:h-8 md:w-56" />
+        <div className="hidden h-8 w-[248px] animate-pulse rounded-lg bg-foreground/[0.03] md:block" />
+        <div className="hidden h-8 w-20 animate-pulse rounded-lg bg-foreground/[0.03] md:block" />
+        <div className="hidden h-8 w-48 animate-pulse rounded-lg bg-foreground/[0.03] md:ml-auto md:block" />
       </div>
     )
   }
@@ -602,7 +602,7 @@ export function MovementFiltersSkeleton({
       {fields.map((f) => (
         <div key={f.label} className={cn(f.width, "space-y-1.5")}>
           <Label className={LABEL_CLASS}>{f.label}</Label>
-          <div className="h-8 w-full animate-pulse rounded-lg bg-white/[0.03]" />
+          <div className="h-8 w-full animate-pulse rounded-lg bg-foreground/[0.03]" />
         </div>
       ))}
     </div>

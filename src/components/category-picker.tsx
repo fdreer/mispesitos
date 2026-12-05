@@ -334,7 +334,7 @@ export function CategoryPicker({
           "flex cursor-pointer items-center gap-2 rounded-md text-sm",
           mobileSheet ? "min-h-11 px-2.5" : "min-h-9 px-2",
           indented && (mobileSheet ? "pl-6" : "pl-5"),
-          (mobileSheet ? isSelected : index === active) && "bg-white/[0.06]",
+          (mobileSheet ? isSelected : index === active) && "bg-foreground/[0.06]",
           mobileSheet && isSelected && "text-paper",
         )}
         // En escritorio usamos mousedown: con click, el blur del buscador llega
@@ -419,9 +419,9 @@ export function CategoryPicker({
         data-invalid={invalid || undefined}
         onClick={() => (open ? close() : openPanel())}
         className={cn(
-          "flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-transparent bg-white/[0.04] px-3 text-left text-sm outline-none transition-colors",
-          "hover:bg-white/[0.06] aria-expanded:bg-white/[0.06]",
-          "focus-visible:border-white/15 focus-visible:bg-white/[0.06]",
+          "flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-transparent bg-foreground/[0.04] px-3 text-left text-sm outline-none transition-colors",
+          "hover:bg-foreground/[0.06] aria-expanded:bg-foreground/[0.06]",
+          "focus-visible:border-foreground/15 focus-visible:bg-foreground/[0.06]",
           "data-invalid:border-destructive/60",
         )}
       >
@@ -459,20 +459,20 @@ export function CategoryPicker({
                     : undefined
                 }
                 className={cn(
-                  "inset-x-0 bottom-0 z-50 flex flex-col rounded-t-2xl border-t border-white/[0.08] bg-obsidian shadow-2xl shadow-black/60 animate-in fade-in-0 slide-in-from-bottom-4 duration-150",
+                  "inset-x-0 bottom-0 z-50 flex flex-col rounded-t-2xl border-t border-foreground/[0.08] bg-obsidian shadow-2xl shadow-black/60 animate-in fade-in-0 slide-in-from-bottom-4 duration-150",
                   host ? "absolute" : "fixed",
                   !mobileSheetHeight && "h-[min(78dvh,560px)] max-h-[92dvh]",
                 )}
               >
-                <div data-sheet-handle="" className="shrink-0 touch-none select-none border-b border-white/[0.06] px-4 pt-3 pb-2.5">
-                  <div aria-hidden className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-white/15" />
+                <div data-sheet-handle="" className="shrink-0 touch-none select-none border-b border-foreground/[0.06] px-4 pt-3 pb-2.5">
+                  <div aria-hidden className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-foreground/15" />
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[15px] font-medium text-paper">{label}</span>
                     <button
                       type="button"
                       aria-label="Cerrar"
                       onClick={close}
-                      className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-paper"
+                      className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-paper"
                     >
                       <X className="size-4" />
                     </button>
@@ -501,7 +501,7 @@ export function CategoryPicker({
                       }}
                       onKeyDown={onKeyDown}
                       className={cn(
-                        "h-10 border-transparent bg-white/[0.04] pl-9 focus-visible:border-white/15",
+                        "h-10 border-transparent bg-foreground/[0.04] pl-9 focus-visible:border-foreground/15",
                         query && "pr-9",
                       )}
                     />
@@ -514,7 +514,7 @@ export function CategoryPicker({
                           setActive(0)
                           searchInputRef.current?.focus()
                         }}
-                        className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-white/[0.06] hover:text-paper"
+                        className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-paper"
                       >
                         <X className="size-3.5" />
                       </button>
@@ -541,7 +541,7 @@ export function CategoryPicker({
               data-placement={placement.up ? "top" : "bottom"}
               style={placement.style}
               className={cn(
-                "absolute z-50 rounded-xl border border-white/[0.08] bg-obsidian p-1.5 shadow-2xl shadow-black/60 animate-in fade-in-0 zoom-in-95 duration-100",
+                "absolute z-50 rounded-xl border border-foreground/[0.08] bg-obsidian p-1.5 shadow-2xl shadow-black/60 animate-in fade-in-0 zoom-in-95 duration-100",
                 !placement.style &&
                   (placement.up
                     ? "bottom-full left-0 mb-1.5 w-full min-w-72"
@@ -575,7 +575,7 @@ export function CategoryPicker({
                   onBlur={(e) => {
                     if (e.relatedTarget !== triggerRef.current) setOpen(false)
                   }}
-                  className="h-9 border-transparent bg-white/[0.04] pl-8 focus-visible:border-white/15"
+                  className="h-9 border-transparent bg-foreground/[0.04] pl-8 focus-visible:border-foreground/15"
                 />
               </div>
 

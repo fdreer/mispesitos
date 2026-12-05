@@ -115,7 +115,7 @@ function CardTile({
   return (
     <Card
       size="sm"
-      className="relative gap-0 py-0 transition-colors hover:bg-white/[0.015] has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring"
+      className="relative gap-0 py-0 transition-colors hover:bg-foreground/[0.015] has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring"
     >
       <div className="flex items-center justify-between gap-3 px-4 py-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -135,7 +135,7 @@ function CardTile({
         <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
       </div>
 
-      <div className="divide-y divide-white/[0.05] border-t border-white/[0.05]">
+      <div className="divide-y divide-foreground/[0.05] border-t border-foreground/[0.05]">
         <TileRow
           label="A pagar"
           detail={
@@ -290,8 +290,8 @@ async function TarjetasBody() {
 
   if (cards.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-xl bg-white/[0.02] px-6 py-12 text-center">
-        <span className="flex size-10 items-center justify-center rounded-full bg-white/[0.04]">
+      <div className="flex flex-col items-center gap-3 rounded-xl bg-foreground/[0.02] px-6 py-12 text-center">
+        <span className="flex size-10 items-center justify-center rounded-full bg-foreground/[0.04]">
           <CreditCardIcon className="text-muted-foreground size-5" aria-hidden />
         </span>
         <div className="space-y-1">
@@ -356,7 +356,7 @@ async function TarjetasBody() {
           <h2 className="text-muted-foreground text-xs font-medium">
             Archivadas · {archived.length}
           </h2>
-          <ul className="divide-y divide-white/[0.05] overflow-hidden rounded-xl bg-white/[0.02]">
+          <ul className="divide-y divide-foreground/[0.05] overflow-hidden rounded-xl bg-foreground/[0.02]">
             {archived.map((card) => (
               <li key={card.id} className="flex items-center justify-between gap-2 py-1.5 pr-2 pl-4">
                 <Link
@@ -381,17 +381,17 @@ function TarjetasSkeleton() {
     <div className="space-y-6" aria-hidden>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="order-first flex justify-end lg:order-last lg:shrink-0">
-          <div className="h-9 w-36 animate-pulse rounded-lg bg-white/[0.03]" />
+          <div className="h-9 w-36 animate-pulse rounded-lg bg-foreground/[0.03]" />
         </div>
         <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 sm:grid-cols-3 lg:max-w-4xl">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-[100px] animate-pulse rounded-xl bg-white/[0.03]" />
+            <div key={i} className="h-[100px] animate-pulse rounded-xl bg-foreground/[0.03]" />
           ))}
         </div>
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {[0, 1].map((i) => (
-          <div key={i} className="h-[260px] animate-pulse rounded-xl bg-white/[0.03]" />
+          <div key={i} className="h-[260px] animate-pulse rounded-xl bg-foreground/[0.03]" />
         ))}
       </div>
     </div>

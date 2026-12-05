@@ -59,7 +59,7 @@ export function MovementStatusPills({
   return (
     <nav
       aria-label="Estado"
-      className="inline-flex max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-lg border border-white/[0.06] bg-white/[0.02] p-0.5 [scrollbar-width:none]"
+      className="inline-flex max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] p-0.5 [scrollbar-width:none]"
     >
       {options.map((opt) => {
         const active = query.status === opt.value
@@ -72,8 +72,8 @@ export function MovementStatusPills({
             className={cn(
               "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors",
               active
-                ? "bg-white/[0.08] text-paper shadow-sm"
-                : "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground",
+                ? "bg-foreground/[0.08] text-paper shadow-sm"
+                : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground",
             )}
           >
             <LinkPending className="inline-flex items-center gap-1.5">

@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation"
 import { Fragment, useEffect, useState, useSyncExternalStore } from "react"
 import { ChevronLeft, ChevronRight, PanelLeft } from "lucide-react"
 
+import { BrandMark } from "@/components/brand-mark"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { buildBreadcrumbs } from "@/lib/breadcrumbs"
 import { toggleSidebar, useSidebarExpanded } from "@/lib/sidebar-state"
 import { cn } from "@/lib/utils"
@@ -80,7 +82,7 @@ function useHistoryAvailability(pathname: string) {
 }
 
 const iconButton =
-  "flex size-7 shrink-0 items-center justify-center rounded-md text-fog transition-colors hover:bg-accent/60 hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35"
+  "flex size-7 shrink-0 items-center justify-center rounded-md text-fog transition-colors hover:bg-primary/20 hover:text-acid-lime dark:hover:bg-primary/12 dark:hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35"
 
 /* ------------------------------------------------------------------ */
 /* Header                                                               */
@@ -144,7 +146,7 @@ export function AppHeader() {
         aria-label="Mis Pesitos"
         className="mr-2.5 flex shrink-0 items-center lg:hidden"
       >
-        <img src="/brand/mark.svg" alt="" className="h-[22px] w-auto" />
+        <BrandMark alt="" className="h-[22px] w-auto" />
       </Link>
 
       <nav aria-label="Ubicación" className="min-w-0 flex-1">
@@ -177,6 +179,7 @@ export function AppHeader() {
           })}
         </ol>
       </nav>
+      <ThemeToggle />
       </div>
     </header>
   )

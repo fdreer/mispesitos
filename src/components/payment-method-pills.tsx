@@ -46,7 +46,7 @@ export function PaymentMethodPills({
           <span
             className={cn(
               "flex h-8 max-w-56 items-center gap-2 rounded-full border px-3 text-sm whitespace-nowrap transition-colors",
-              "border-white/[0.08] text-muted-foreground hover:border-white/15 hover:text-foreground",
+              "border-foreground/[0.08] text-muted-foreground hover:border-foreground/15 hover:text-foreground",
               "peer-checked:border-transparent peer-checked:bg-paper peer-checked:text-void",
               "peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
             )}

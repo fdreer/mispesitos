@@ -68,7 +68,7 @@ export function QuickAddSheet() {
     <Dialog open={open} onOpenChange={setOpen}>
       <MovementSheetContent>
         <div data-sheet-handle="" className="shrink-0 touch-none select-none px-5 pt-3 sm:px-6 sm:pt-5">
-          <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/15 sm:hidden" />
+          <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-foreground/15 sm:hidden" />
           <DialogHeader className="gap-3">
             <DialogTitle className="text-[15px] font-medium text-paper">{kind === "income" ? "Nuevo ingreso" : "Nuevo egreso"}</DialogTitle>
             <Segmented
@@ -114,7 +114,7 @@ function QuickAddSkeleton() {
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="space-y-1.5">
           <div className="h-4 w-1/3 animate-pulse rounded bg-graphite" />
-          <div className="h-9 w-full animate-pulse rounded-lg bg-white/[0.03]" />
+          <div className="h-9 w-full animate-pulse rounded-lg bg-foreground/[0.03]" />
         </div>
       ))}
     </div>

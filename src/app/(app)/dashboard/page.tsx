@@ -194,16 +194,16 @@ function DashboardSkeleton() {
     <div className="space-y-6" aria-hidden>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-[128px] animate-pulse rounded-xl bg-white/[0.03]" />
+          <div key={i} className="h-[128px] animate-pulse rounded-xl bg-foreground/[0.03]" />
         ))}
       </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
-        <div className="h-[520px] animate-pulse rounded-xl bg-white/[0.03]" />
-        <div className="h-[520px] animate-pulse rounded-xl bg-white/[0.03]" />
+        <div className="h-[520px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+        <div className="h-[520px] animate-pulse rounded-xl bg-foreground/[0.03]" />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         {[0, 1].map((i) => (
-          <div key={i} className="h-[320px] animate-pulse rounded-xl bg-white/[0.03]" />
+          <div key={i} className="h-[320px] animate-pulse rounded-xl bg-foreground/[0.03]" />
         ))}
       </div>
     </div>

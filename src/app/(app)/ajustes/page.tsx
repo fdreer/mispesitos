@@ -24,7 +24,7 @@ async function AgentesBody() {
     <div className="space-y-4">
       <ApiTokenForm endpoint={endpoint} />
       {tokens.length > 0 && (
-        <ul className="divide-y divide-white/5">
+        <ul className="divide-y divide-foreground/5">
           {tokens.map((t) => (
             <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
               <div className="min-w-0">
@@ -89,7 +89,7 @@ function AjustesSkeleton() {
       {[0, 1, 2, 3, 4].map((i) => (
         <div key={i} className="space-y-1.5">
           <div className="h-4 w-2/3 animate-pulse rounded bg-graphite" />
-          <div className="h-8 w-full animate-pulse rounded-lg bg-white/[0.03]" />
+          <div className="h-8 w-full animate-pulse rounded-lg bg-foreground/[0.03]" />
         </div>
       ))}
       <div className="h-8 w-full animate-pulse rounded-lg bg-graphite" />
@@ -117,7 +117,7 @@ export default function AjustesPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Suspense fallback={<div className="h-10 animate-pulse rounded-lg bg-white/[0.03]" />}>
+          <Suspense fallback={<div className="h-10 animate-pulse rounded-lg bg-foreground/[0.03]" />}>
             <AgentesBody />
           </Suspense>
         </CardContent>

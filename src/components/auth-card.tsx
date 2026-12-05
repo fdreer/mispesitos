@@ -1,5 +1,4 @@
-import Image from "next/image"
-
+import { BrandMark } from "@/components/brand-mark"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 
 export function AuthCard({
@@ -16,7 +15,7 @@ export function AuthCard({
       <Card className="w-full border border-border/80 shadow-hairline">
         <CardHeader className="gap-5 px-6 pb-5 pt-8 text-center sm:px-8">
           <div className="flex flex-col items-center gap-3">
-            <Image src="/brand/mark.svg" alt="Mis Pesitos" width={48} height={60} priority className="h-12 w-auto" />
+            <BrandMark alt="Mis Pesitos" className="h-12 w-auto" />
             <div className="space-y-1.5">
               <h1 className="text-2xl font-semibold tracking-tight text-paper">{title}</h1>
               <CardDescription>{description}</CardDescription>

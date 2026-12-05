@@ -184,9 +184,9 @@ export function InstallmentTableRows({
       {rows.map((row) => (
         <TableRow
           key={row.id}
-          className="border-white/[0.04] bg-white/[0.015] hover:bg-white/[0.025]"
+          className="border-foreground/[0.04] bg-foreground/[0.015] hover:bg-foreground/[0.025]"
         >
-          <TableCell className="border-l-2 border-white/[0.08]" />
+          <TableCell className="border-l-2 border-foreground/[0.08]" />
           {columns.map((col) => cell(col, row))}
           <TableCell />
         </TableRow>
@@ -201,7 +201,7 @@ export function InstallmentTableRows({
  */
 export function InstallmentRows({ rows, currency, today, description, kind, cardId }: Props) {
   return (
-    <ul className="divide-y divide-white/[0.05] overflow-hidden rounded-lg border border-white/[0.06] bg-white/[0.02]">
+    <ul className="divide-y divide-foreground/[0.05] overflow-hidden rounded-lg border border-foreground/[0.06] bg-foreground/[0.02]">
       {rows.map((row) => {
         const overdue = !row.paid && isOverdue(row.dueDate, today)
         return (

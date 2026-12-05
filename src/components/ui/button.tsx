@@ -8,16 +8,17 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default:
+          "border-foreground/15 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 dark:border-transparent dark:shadow-none",
         outline:
-          "bg-white/[0.04] hover:bg-white/[0.07] hover:text-foreground aria-expanded:bg-white/[0.07] aria-expanded:text-foreground",
+          "bg-foreground/[0.04] hover:bg-foreground/[0.07] hover:text-foreground aria-expanded:bg-foreground/[0.07] aria-expanded:text-foreground",
         secondary:
-          "bg-white/[0.06] text-secondary-foreground hover:bg-white/[0.09] aria-expanded:bg-white/[0.09] aria-expanded:text-secondary-foreground",
+          "bg-foreground/[0.06] text-secondary-foreground hover:bg-foreground/[0.09] aria-expanded:bg-foreground/[0.09] aria-expanded:text-secondary-foreground",
         ghost:
-          "hover:bg-white/[0.06] hover:text-foreground aria-expanded:bg-white/[0.06] aria-expanded:text-foreground",
+          "hover:bg-foreground/[0.06] hover:text-foreground aria-expanded:bg-foreground/[0.06] aria-expanded:text-foreground",
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-        link: "text-primary underline-offset-4 hover:underline",
+        link: "text-acid-lime underline-offset-4 hover:underline dark:text-primary",
         pill: "rounded-4xl bg-paper text-void hover:bg-bone",
       },
       size: {

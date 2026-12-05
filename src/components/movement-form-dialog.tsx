@@ -29,7 +29,7 @@ import type { Category, MovementWithInstallments } from "@/server/queries"
  * scrollea es el cuerpo del formulario, no esta caja.
  */
 export const MOVEMENT_SHEET_CLASS =
-  "group/sheet top-auto bottom-0 left-0 flex max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-t-2xl rounded-b-none border-t border-white/[0.08] p-0 shadow-2xl shadow-black/60 ring-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-h-[calc(100dvh-2rem)] sm:max-w-[480px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-white/[0.08]"
+  "group/sheet top-auto bottom-0 left-0 flex max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-t-2xl rounded-b-none border-t border-foreground/[0.08] p-0 shadow-2xl shadow-black/60 ring-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-h-[calc(100dvh-2rem)] sm:max-w-[480px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-foreground/[0.08]"
 
 /**
  * Hoja de formulario adaptable al teclado virtual en móvil (`visualViewport`),
@@ -135,7 +135,7 @@ export function MovementFormDialog({
       )}
       <MovementSheetContent>
         <div data-sheet-handle="" className="shrink-0 touch-none select-none px-5 pt-3 sm:px-6 sm:pt-5">
-          <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/15 sm:hidden" />
+          <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-foreground/15 sm:hidden" />
           <DialogHeader>
             <DialogTitle className="text-[15px] font-medium text-paper">
               {(movement ? EDIT_TITLES : TITLES)[kind]}

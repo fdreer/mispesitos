@@ -215,7 +215,7 @@ export function CategoryManager({
       </div>
 
       <ul
-        className="divide-y divide-white/[0.05] overflow-hidden rounded-xl bg-white/[0.02]"
+        className="divide-y divide-foreground/[0.05] overflow-hidden rounded-xl bg-foreground/[0.02]"
         aria-label={kind === "income" ? "Categorías de ingresos" : "Categorías de egresos"}
       >
         {visibleTree.map((node) => {
@@ -265,7 +265,7 @@ export function CategoryManager({
                 <ul
                   id={childrenId}
                   aria-label={`Subcategorías de ${node.name}`}
-                  className="mb-2 ml-[1.9rem] border-l border-white/[0.06] pl-3"
+                  className="mb-2 ml-[1.9rem] border-l border-foreground/[0.06] pl-3"
                 >
                   {node.children.map((child) => {
                     const childLabel = labels.get(child.id)!
@@ -336,7 +336,7 @@ export function CategoryManager({
             <>
               <ul
                 aria-label="Categorías archivadas"
-                className="divide-y divide-white/[0.05] overflow-hidden rounded-xl bg-white/[0.02]"
+                className="divide-y divide-foreground/[0.05] overflow-hidden rounded-xl bg-foreground/[0.02]"
               >
                 {archivadas.map((c) => {
                   const label = labels.get(c.id)!

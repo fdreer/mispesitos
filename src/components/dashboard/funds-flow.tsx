@@ -63,7 +63,7 @@ export function FundsFlow({ view }: { view: CashflowReportView }) {
               <th className="py-2 pl-2 text-right font-medium">Queda</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/[0.05]">
+          <tbody className="divide-y divide-foreground/[0.05]">
             {hasOverdue && (
               <tr>
                 <td className="py-2 pr-2">

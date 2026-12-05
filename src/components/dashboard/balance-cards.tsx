@@ -176,7 +176,7 @@ function NextCardDueCard({ item, today }: { item: NextCardDue | null; today: Iso
   return (
     <Card
       size="sm"
-      className="group relative gap-2 py-3 transition-colors hover:bg-white/[0.015] has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring"
+      className="group relative gap-2 py-3 transition-colors hover:bg-foreground/[0.015] has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring"
     >
       <BalanceHeader title="Próxima tarjeta a pagar" />
       <CardContent className="space-y-0.5">

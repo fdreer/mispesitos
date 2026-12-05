@@ -357,7 +357,7 @@ export function MovementForm({
             "flex items-center gap-3 border-b pb-2 transition-colors",
             errors.amountCents
               ? "border-destructive/70"
-              : "border-white/10 focus-within:border-primary/70",
+              : "border-foreground/10 focus-within:border-primary/70",
           )}
         >
           <span className="shrink-0 text-2xl font-medium text-muted-foreground tabular-nums">
@@ -496,7 +496,7 @@ export function MovementForm({
       {canSettle && (
         <label
           htmlFor={settledId}
-          className="flex cursor-pointer items-center gap-3 rounded-lg bg-white/[0.03] px-3.5 py-3 transition-colors hover:bg-white/[0.05]"
+          className="flex cursor-pointer items-center gap-3 rounded-lg bg-foreground/[0.03] px-3.5 py-3 transition-colors hover:bg-foreground/[0.05]"
         >
           <div className="min-w-0 flex-1">
             <span className="block text-sm text-foreground">
@@ -535,12 +535,12 @@ export function MovementForm({
         <div className="space-y-1.5">
           <Label htmlFor={countId}>Cuotas</Label>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex h-9 items-center rounded-lg bg-white/[0.04] p-0.5">
+            <div className="flex h-9 items-center rounded-lg bg-foreground/[0.04] p-0.5">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-8 text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+                className="size-8 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
                 aria-label="Una cuota menos"
                 disabled={!countValid || count <= 1}
                 onClick={() => setCount(count - 1)}
@@ -562,7 +562,7 @@ export function MovementForm({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-8 text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+                className="size-8 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
                 aria-label="Una cuota más"
                 disabled={!countValid || count >= MAX_INSTALLMENTS}
                 onClick={() => setCount(count + 1)}
@@ -584,7 +584,7 @@ export function MovementForm({
                       "h-8 min-w-9 cursor-pointer rounded-full px-3 text-xs font-medium tabular-nums transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                       on
                         ? "bg-paper text-void"
-                        : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground",
+                        : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground",
                     )}
                   >
                     {n}
@@ -602,7 +602,7 @@ export function MovementForm({
       )}
 
       {totalCents > 0 && !isSettled && (
-        <div className="space-y-3 rounded-lg bg-white/[0.03] px-3.5 py-3">
+        <div className="space-y-3 rounded-lg bg-foreground/[0.03] px-3.5 py-3">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm text-foreground" aria-live="polite">
@@ -636,7 +636,7 @@ export function MovementForm({
               id={rowsId}
               // Sin scroll propio: el cuerpo del modal ya scrollea, y dos
               // barras anidadas se pelean por la rueda.
-              className="space-y-1.5 border-t border-white/[0.06] pt-3"
+              className="space-y-1.5 border-t border-foreground/[0.06] pt-3"
             >
               {rows.map((row, index) => (
                 <div key={index} className="flex items-center gap-2">
@@ -725,7 +725,7 @@ export function MovementForm({
 
       {/* Fijo abajo en el modal: header y botones quedan siempre accesibles
           aunque el plan de cuotas tenga muchas filas. */}
-      <div className="flex shrink-0 flex-col gap-1.5 border-t border-white/[0.06] px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] group-data-[keyboard-open]/sheet:pb-3 sm:flex-row-reverse sm:items-center sm:px-6 sm:py-4">
+      <div className="flex shrink-0 flex-col gap-1.5 border-t border-foreground/[0.06] px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] group-data-[keyboard-open]/sheet:pb-3 sm:flex-row-reverse sm:items-center sm:px-6 sm:py-4">
         <Button
           type="submit"
           className="h-10 rounded-lg px-5 font-semibold sm:min-w-32"

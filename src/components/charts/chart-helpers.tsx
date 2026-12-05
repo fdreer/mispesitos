@@ -5,10 +5,10 @@ import type { ComponentProps } from "react"
 import type { ChartTooltipContent } from "@/components/ui/chart"
 import { formatMoney, type Currency } from "@/lib/money"
 
-export const FOG = "#8a8f98"
-export const SIGNAL_TEAL = "#02b8cc"
-export const PULSE_GREEN = "#27a644"
-export const CORAL_RED = "#eb5757"
+export const FOG = "var(--fog)"
+export const SIGNAL_TEAL = "var(--signal-teal)"
+export const PULSE_GREEN = "var(--pulse-green)"
+export const CORAL_RED = "var(--coral-red)"
 
 export const toUnits = (cents: number) => cents / 100
 

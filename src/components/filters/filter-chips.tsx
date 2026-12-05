@@ -48,7 +48,7 @@ export function FilterChips({
         return (
           <span
             key={field}
-            className="inline-flex h-7 items-center rounded-full bg-white/[0.06] text-xs text-foreground transition-colors hover:bg-white/[0.09]"
+            className="inline-flex h-7 items-center rounded-full bg-foreground/[0.06] text-xs text-foreground transition-colors hover:bg-foreground/[0.09]"
           >
             <Popover>
               <PopoverTrigger

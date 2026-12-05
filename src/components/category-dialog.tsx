@@ -46,7 +46,7 @@ type Props = {
 }
 
 const SELECT_CLASS =
-  "h-10 w-full cursor-pointer rounded-lg border border-transparent bg-white/[0.04] px-3 text-sm outline-none transition-colors hover:bg-white/[0.06] focus-visible:border-white/15"
+  "h-10 w-full cursor-pointer rounded-lg border border-transparent bg-foreground/[0.04] px-3 text-sm outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:border-foreground/15"
 
 export function CategoryDialog({ mode, onClose, ...rest }: Props) {
   return (
@@ -171,7 +171,7 @@ function CategoryDialogForm({
       {mode.type !== "move" && (
         <>
           {/* Vista previa: cómo va a quedar en la lista, mientras se elige. */}
-          <div className="flex items-center gap-3 rounded-xl bg-white/[0.03] px-3.5 py-3">
+          <div className="flex items-center gap-3 rounded-xl bg-foreground/[0.03] px-3.5 py-3">
             <span
               aria-hidden
               className="flex size-10 shrink-0 items-center justify-center rounded-xl"
@@ -259,7 +259,7 @@ function CategoryDialogForm({
       )}
 
       {movementsToMove > 0 && receivingParent && (
-        <fieldset className="space-y-2 rounded-lg bg-white/[0.03] px-3.5 py-3">
+        <fieldset className="space-y-2 rounded-lg bg-foreground/[0.03] px-3.5 py-3">
           <legend className="px-1 text-xs text-muted-foreground">
             {receivingParent.name} tiene {movementsToMove}{" "}
             {movementsToMove === 1 ? "movimiento" : "movimientos"}
@@ -335,7 +335,7 @@ function IconField({ defaultValue }: { defaultValue: string | null }) {
         </div>
       </div>
 
-      <div className="max-h-64 space-y-3 overflow-y-auto rounded-lg bg-white/[0.02] p-2">
+      <div className="max-h-64 space-y-3 overflow-y-auto rounded-lg bg-foreground/[0.02] p-2">
         {/* El filtro oculta con `hidden` en vez de desmontar: un radio fuera
             del DOM no viaja en el FormData y se perdería el icono elegido. */}
         <div className="flex flex-wrap gap-1.5">
@@ -394,8 +394,8 @@ function IconOption({
       <span
         aria-hidden
         className={cn(
-          "flex size-9 items-center justify-center rounded-lg border border-transparent bg-white/[0.04] text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground",
-          "peer-checked:border-white/30 peer-checked:bg-white/10 peer-checked:text-paper peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50",
+          "flex size-9 items-center justify-center rounded-lg border border-transparent bg-foreground/[0.04] text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground",
+          "peer-checked:border-white/30 peer-checked:bg-foreground/10 peer-checked:text-paper peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50",
         )}
       >
         {value ? <CategoryIcon icon={value} className="size-4" /> : <span className="text-xs">—</span>}

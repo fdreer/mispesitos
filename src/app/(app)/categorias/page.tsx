@@ -17,8 +17,8 @@ async function CategoriasBody() {
 function CategoriasSkeleton() {
   return (
     <div className="space-y-4" aria-hidden>
-      <div className="h-9 animate-pulse rounded-lg bg-white/[0.03]" />
-      <div className="h-[420px] animate-pulse rounded-xl bg-white/[0.03]" />
+      <div className="h-9 animate-pulse rounded-lg bg-foreground/[0.03]" />
+      <div className="h-[420px] animate-pulse rounded-xl bg-foreground/[0.03]" />
     </div>
   )
 }

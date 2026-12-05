@@ -71,7 +71,7 @@ export function ApiTokenForm({ endpoint }: { endpoint: string }) {
       </form>
 
       {token && (
-        <div className="space-y-3 rounded-lg bg-white/[0.03] px-3.5 py-3" aria-live="polite">
+        <div className="space-y-3 rounded-lg bg-foreground/[0.03] px-3.5 py-3" aria-live="polite">
           <p className="text-sm text-paper">Copiá el token ahora: no se vuelve a mostrar.</p>
           <div className="flex gap-2">
             <Input

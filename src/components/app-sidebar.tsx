@@ -18,6 +18,7 @@ import {
 } from "lucide-react"
 
 import { signOut } from "@/auth-client"
+import { BrandMark } from "@/components/brand-mark"
 import { Button } from "@/components/ui/button"
 import {
   Sheet,
@@ -68,7 +69,7 @@ const MORE_LINKS = [
 function MobileBrand() {
   return (
     <div className="flex items-center gap-2 overflow-hidden">
-      <img src="/brand/mark.svg" alt="Mis Pesitos" className="h-7 w-auto shrink-0" />
+      <BrandMark alt="Mis Pesitos" className="h-7 w-auto shrink-0" />
       <span className="font-heading text-sm font-medium text-paper">Mis Pesitos</span>
     </div>
   )
@@ -98,13 +99,15 @@ function DesktopNavLinks({
                   "group flex h-8 items-center gap-2.5 overflow-hidden rounded-md px-[11px] text-[13px] whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
                     ? "bg-accent font-medium text-paper"
-                    : "text-fog hover:bg-accent/50 hover:text-mist",
+                    : "text-fog hover:bg-primary/20 hover:text-paper dark:hover:bg-primary/12",
                 )}
               >
                 <Icon
                   className={cn(
                     "size-4 shrink-0 transition-colors",
-                    active ? "text-paper" : "text-fog group-hover:text-mist",
+                    active
+                      ? "text-acid-lime dark:text-primary"
+                      : "text-fog group-hover:text-acid-lime dark:group-hover:text-primary",
                   )}
                 />
                 <span
@@ -275,13 +278,20 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
                       onClick={() => setMoreOpen(false)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors",
+                        "group flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors",
                         active
                           ? "bg-accent text-paper"
-                          : "text-mist hover:bg-accent/50 hover:text-paper",
+                          : "text-mist hover:bg-primary/20 hover:text-paper dark:hover:bg-primary/12",
                       )}
                     >
-                      <Icon className="size-4 shrink-0" />
+                      <Icon
+                        className={cn(
+                          "size-4 shrink-0 transition-colors",
+                          active
+                            ? "text-acid-lime dark:text-primary"
+                            : "text-fog group-hover:text-acid-lime dark:group-hover:text-primary",
+                        )}
+                      />
                       <span>{link.label}</span>
                     </Link>
                   )
@@ -316,7 +326,7 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
             title={expanded ? undefined : "Mis Pesitos"}
             className="flex h-8 min-w-0 items-center gap-2.5 overflow-hidden rounded-md px-2 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <img src="/brand/mark.svg" alt="Mis Pesitos" className="h-[22px] w-auto shrink-0" />
+            <BrandMark alt="Mis Pesitos" className="h-[22px] w-auto shrink-0" />
             <span
               aria-hidden={!expanded}
               className={cn(
