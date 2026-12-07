@@ -1,9 +1,15 @@
 import Link from "next/link"
-import { ChevronRight } from "lucide-react"
+import { ArrowUpRight, Info } from "lucide-react"
 
 import { shortDate } from "@/components/cards/statement-status"
 import { InfoHint } from "@/components/info-hint"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { formatPeriod } from "@/lib/cards"
 import type { CommittedFunds, NextCardDue } from "@/lib/dashboard-view"
 import { diffDaysIso, formatRelativeDue, type IsoDate } from "@/lib/dates"
@@ -47,6 +53,91 @@ export function BalanceNote({
   return <p className={cn("text-muted-foreground text-xs", className)}>{children}</p>
 }
 
+function KpiCard({
+  title,
+  value,
+  subtitle,
+  tooltip,
+  valueClassName,
+  href,
+  linkLabel,
+}: {
+  title: string
+  value: React.ReactNode
+  subtitle?: React.ReactNode
+  tooltip: React.ReactNode
+  valueClassName?: string
+  href?: string
+  linkLabel?: string
+}) {
+  return (
+    <div
+      data-slot="kpi-card"
+      className={cn(
+        "group relative flex min-h-[84px] w-[160px] shrink-0 flex-col justify-between rounded-md border border-border bg-card px-3 py-2.5 text-card-foreground",
+        href &&
+          "transition-colors hover:border-smoke has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring",
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div
+          data-slot="card-title"
+          className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium"
+        >
+          <span className="truncate">{title}</span>
+          <Tooltip>
+            <TooltipTrigger
+              aria-label={`Más información sobre ${title}`}
+              className="text-muted-foreground/70 hover:text-foreground focus-visible:ring-ring/50 relative z-10 -m-1 inline-flex shrink-0 cursor-pointer rounded-sm p-1 transition-colors outline-none focus-visible:ring-2"
+            >
+              <Info className="size-3.5" />
+            </TooltipTrigger>
+            <TooltipContent align="start" side="top">
+              {tooltip}
+            </TooltipContent>
+          </Tooltip>
+        </div>
+
+        {href && (
+          <ArrowUpRight
+            className="text-muted-foreground size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+            aria-hidden
+          />
+        )}
+      </div>
+
+      <div className="mt-1.5 min-w-0">
+        <p
+          className={cn(
+            "truncate text-xl leading-tight font-semibold tracking-tight text-paper tabular-nums",
+            valueClassName,
+          )}
+        >
+          {value}
+        </p>
+
+        {subtitle ? (
+          <p className="text-muted-foreground mt-1 truncate text-[11px] tabular-nums">
+            {subtitle}
+          </p>
+        ) : (
+          <p className="mt-1 text-[11px] select-none" aria-hidden>
+            &nbsp;
+          </p>
+        )}
+      </div>
+
+      {href && (
+        <Link
+          href={href}
+          aria-label={linkLabel ?? title}
+          className="absolute inset-0 rounded-md outline-none"
+        />
+      )}
+    </div>
+  )
+}
+
 type Props = {
   today: IsoDate
   arsCents: number
@@ -74,69 +165,77 @@ export function KeyFigures({
   paymentsThisMonth,
 }: Props) {
   return (
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <Card
-        size="sm"
-        className="col-span-2 gap-2 py-3 sm:col-span-1 ring-1 ring-signal-teal/25 bg-gradient-to-br from-signal-teal/[0.07] to-transparent"
-      >
-        <BalanceHeader
+    <TooltipProvider>
+      <div className="flex flex-wrap gap-2.5">
+        <KpiCard
           title="Disponible hoy"
-          hint="Saldo en pesos más saldo en dólares valuado al oficial comprador, igual que el punto de partida del flujo de fondos."
-        />
-        <CardContent className="space-y-0.5">
-          <BalanceAmount className="text-2xl text-paper">
-            {consolidatedArsCents === null
+          value={
+            consolidatedArsCents === null
               ? formatMoney(arsCents, "ARS", 0)
-              : formatMoney(consolidatedArsCents, "ARS", 0)}
-          </BalanceAmount>
-          {usdCents !== 0 && (
-            <BalanceNote className="tabular-nums">
-              {formatMoney(arsCents, "ARS", 0)} en pesos · {formatMoney(usdCents, "USD", 0)}
-            </BalanceNote>
-          )}
-          <BalanceNote>
-            {officialRate
-              ? `Dólar ${formatOfficialRateLabel(officialRate.fetchedAt)} · ${Math.round(officialRate.compra).toLocaleString("es-AR")}`
-              : "Sin cotización oficial: los dólares van aparte"}
-          </BalanceNote>
-        </CardContent>
-      </Card>
-
-      <Card size="sm" className="gap-2 py-3">
-        <BalanceHeader
-          title={committed.untilLabel ? `Comprometido hasta ${committed.untilLabel}` : "Comprometido"}
-          hint="Todos los egresos pendientes desde hoy hasta el final del horizonte (cuotas, resúmenes de tarjeta y gastos fijos), más lo que ya está vencido. Los dólares se valúan al oficial vendedor."
+              : formatMoney(consolidatedArsCents, "ARS", 0)
+          }
+          subtitle={
+            usdCents !== 0
+              ? `${formatMoney(arsCents, "ARS", 0)} · ${formatMoney(usdCents, "USD", 0)}`
+              : undefined
+          }
+          tooltip={
+            <div className="space-y-1">
+              <p>
+                Saldo en pesos más saldo en dólares valuado al oficial comprador, igual que el punto
+                de partida del flujo de fondos.
+              </p>
+              <p className="text-muted-foreground tabular-nums">
+                {officialRate
+                  ? `Dólar ${formatOfficialRateLabel(officialRate.fetchedAt)} · $${Math.round(officialRate.compra).toLocaleString("es-AR")}`
+                  : "Sin cotización oficial: los dólares van aparte."}
+              </p>
+            </div>
+          }
         />
-        <CardContent className="space-y-0.5">
-          <BalanceAmount>{formatMoney(committed.totalCents, "ARS", 0)}</BalanceAmount>
-          {committed.unconvertedUsdCents > 0 && (
-            <BalanceNote>+ {formatMoney(committed.unconvertedUsdCents, "USD", 0)} sin convertir</BalanceNote>
-          )}
-          {committed.overdueCents > 0 && (
-            <BalanceNote className="text-coral-red tabular-nums">
-              Incluye {formatMoney(committed.overdueCents, "ARS", 0)} vencido
-            </BalanceNote>
-          )}
-          <BalanceNote className="tabular-nums">
-            Entran {formatMoney(committed.incomingCents, "ARS", 0)} en el mismo período
-          </BalanceNote>
-        </CardContent>
-      </Card>
 
-      <NextCardDueCard item={nextCardDue} today={today} />
+        <KpiCard
+          title="Comprometido"
+          value={formatMoney(committed.totalCents, "ARS", 0)}
+          subtitle={
+            committed.overdueCents > 0 ? (
+              <span className="text-coral-red">
+                Incluye {formatMoney(committed.overdueCents, "ARS", 0)} vencido
+              </span>
+            ) : committed.unconvertedUsdCents > 0 ? (
+              `+ ${formatMoney(committed.unconvertedUsdCents, "USD", 0)} sin convertir`
+            ) : committed.untilLabel ? (
+              `Hasta ${committed.untilLabel}`
+            ) : (
+              `Entran ${formatMoney(committed.incomingCents, "ARS", 0)}`
+            )
+          }
+          tooltip={
+            <div className="space-y-1">
+              <p>
+                Egresos pendientes desde hoy
+                {committed.untilLabel ? ` hasta ${committed.untilLabel}` : ""} (cuotas, resúmenes de
+                tarjeta y gastos fijos), más lo vencido. Dólares al oficial vendedor.
+              </p>
+              <p className="text-muted-foreground tabular-nums">
+                Entran {formatMoney(committed.incomingCents, "ARS", 0)} en el mismo período.
+              </p>
+              {committed.unconvertedUsdCents > 0 && (
+                <p className="text-muted-foreground tabular-nums">
+                  + {formatMoney(committed.unconvertedUsdCents, "USD", 0)} sin convertir.
+                </p>
+              )}
+            </div>
+          }
+        />
 
-      <Card size="sm" className="col-span-2 gap-2 py-3 sm:col-span-1">
-        <BalanceHeader
+        <NextCardDueCard item={nextCardDue} today={today} />
+
+        <KpiCard
           title="A pagar este mes"
-          hint="Egresos pendientes que vencen este mes, más los vencidos de meses anteriores, separados por moneda."
-        />
-        <CardContent className="space-y-0.5">
-          <BalanceAmount>{formatMoney(paymentsThisMonth.arsCents, "ARS", 0)}</BalanceAmount>
-          {paymentsThisMonth.usdCents > 0 && (
-            <BalanceNote>+ {formatMoney(paymentsThisMonth.usdCents, "USD", 0)}</BalanceNote>
-          )}
-          <BalanceNote>
-            {paymentsThisMonth.count === 0 ? (
+          value={formatMoney(paymentsThisMonth.arsCents, "ARS", 0)}
+          subtitle={
+            paymentsThisMonth.count === 0 ? (
               "Estás al día"
             ) : (
               <>
@@ -148,24 +247,37 @@ export function KeyFigures({
                   </span>
                 )}
               </>
-            )}
-          </BalanceNote>
-        </CardContent>
-      </Card>
-    </div>
+            )
+          }
+          tooltip={
+            <div className="space-y-1">
+              <p>
+                Egresos pendientes que vencen este mes, más los vencidos de meses anteriores,
+                separados por moneda.
+              </p>
+              {paymentsThisMonth.usdCents > 0 && (
+                <p className="text-muted-foreground tabular-nums">
+                  Además: + {formatMoney(paymentsThisMonth.usdCents, "USD", 0)}.
+                </p>
+              )}
+            </div>
+          }
+        />
+      </div>
+    </TooltipProvider>
   )
 }
 
 function NextCardDueCard({ item, today }: { item: NextCardDue | null; today: IsoDate }) {
   if (item === null) {
     return (
-      <Card size="sm" className="gap-2 py-3">
-        <BalanceHeader title="Próxima tarjeta a pagar" />
-        <CardContent className="space-y-0.5">
-          <BalanceAmount className="text-muted-foreground">—</BalanceAmount>
-          <BalanceNote>No hay resúmenes por pagar</BalanceNote>
-        </CardContent>
-      </Card>
+      <KpiCard
+        title="Próxima tarjeta"
+        value="—"
+        valueClassName="text-muted-foreground"
+        subtitle="Sin resúmenes por pagar"
+        tooltip="Muestra el próximo resumen de tarjeta de crédito pendiente de pago."
+      />
     )
   }
 
@@ -174,44 +286,40 @@ function NextCardDueCard({ item, today }: { item: NextCardDue | null; today: Iso
   const onlyUsd = item.arsCents === 0 && item.usdCents > 0
 
   return (
-    <Card
-      size="sm"
-      className="group relative gap-2 py-3 transition-colors hover:bg-foreground/[0.015] has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring"
-    >
-      <BalanceHeader title="Próxima tarjeta a pagar" />
-      <CardContent className="space-y-0.5">
-        <BalanceAmount>
-          {onlyUsd ? formatMoney(item.usdCents, "USD") : formatMoney(item.arsCents, "ARS", 0)}
-        </BalanceAmount>
-        {!onlyUsd && item.usdCents > 0 && (
-          <BalanceNote className="tabular-nums">
-            + {formatMoney(item.usdCents, "USD")}
-            {item.usdInArsCents !== null && ` ≈ ${formatMoney(item.usdInArsCents, "ARS", 0)}`}
-          </BalanceNote>
-        )}
-        <BalanceNote>
+    <KpiCard
+      title="Próxima tarjeta"
+      value={onlyUsd ? formatMoney(item.usdCents, "USD") : formatMoney(item.arsCents, "ARS", 0)}
+      subtitle={
+        <>
           <span className={cn(urgent && "font-medium text-coral-red")}>
             {capitalize(formatRelativeDue(item.dueDate, today, shortDate(item.dueDate)))}
           </span>
           {" · "}
-          <Link
-            href={`/tarjetas/${item.cardId}?periodo=${item.period}`}
-            className="text-foreground outline-none after:absolute after:inset-0"
-          >
-            {item.cardName} · {formatPeriod(item.period)}
-          </Link>
-        </BalanceNote>
-        {item.laterCount > 0 && (
-          <BalanceNote>
-            {pluralize(item.laterCount, "resumen más", "resúmenes más")} después
-          </BalanceNote>
-        )}
-      </CardContent>
-      <ChevronRight
-        className="text-muted-foreground absolute top-3 right-3 size-4 opacity-0 transition-opacity group-hover:opacity-100"
-        aria-hidden
-      />
-    </Card>
+          <span className="text-foreground">{item.cardName}</span>
+        </>
+      }
+      href={`/tarjetas/${item.cardId}?periodo=${item.period}`}
+      linkLabel={`${item.cardName} · ${formatPeriod(item.period)}`}
+      tooltip={
+        <div className="space-y-1">
+          <p>
+            Próximo resumen a vencer: {item.cardName} ({formatPeriod(item.period)}), vence el{" "}
+            {shortDate(item.dueDate)}.
+          </p>
+          {!onlyUsd && item.usdCents > 0 && (
+            <p className="text-muted-foreground tabular-nums">
+              Incluye + {formatMoney(item.usdCents, "USD")}
+              {item.usdInArsCents !== null && ` ≈ ${formatMoney(item.usdInArsCents, "ARS", 0)}`}.
+            </p>
+          )}
+          {item.laterCount > 0 && (
+            <p className="text-muted-foreground">
+              {pluralize(item.laterCount, "resumen más", "resúmenes más")} después.
+            </p>
+          )}
+        </div>
+      }
+    />
   )
 }
 

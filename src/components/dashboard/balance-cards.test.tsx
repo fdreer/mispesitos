@@ -65,8 +65,8 @@ describe("KeyFigures", () => {
     )
     expect(titles).toEqual([
       "Disponible hoy",
-      "Comprometido hasta abr 2027",
-      "Próxima tarjeta a pagar",
+      "Comprometido",
+      "Próxima tarjeta",
       "A pagar este mes",
     ])
     expect(screen.getByText(/20\.000\.000/)).toBeTruthy()
@@ -77,12 +77,14 @@ describe("KeyFigures", () => {
     expect(screen.getByRole("link", { name: /Visa/ }).getAttribute("href")).toBe(
       "/tarjetas/visa?periodo=2026-11",
     )
-    expect(screen.getByText("1 resumen más después")).toBeTruthy()
-    expect(screen.getByText(/1\.536/)).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Más información sobre Disponible hoy" })).toBeTruthy()
+    expect(
+      screen.getByRole("button", { name: "Más información sobre Próxima tarjeta" }),
+    ).toBeTruthy()
   })
 
   it("sin resúmenes impagos lo dice en vez de inventar una fecha", () => {
     render(<KeyFigures {...BASE} nextCardDue={null} />)
-    expect(screen.getByText("No hay resúmenes por pagar")).toBeTruthy()
+    expect(screen.getByText("Sin resúmenes por pagar")).toBeTruthy()
   })
 })
