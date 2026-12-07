@@ -70,6 +70,7 @@ const MOVIMIENTO: MovementWithInstallments = {
   rate: "1",
   direction: null,
   creditCardId: null,
+  apiTokenId: null,
   ...SELLOS,
   installments: [
     {

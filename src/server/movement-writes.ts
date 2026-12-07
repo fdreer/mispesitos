@@ -72,6 +72,8 @@ export type NewMovementInput = {
   settled: boolean
   /** Null: efectivo, débito o transferencia. */
   cardId: string | null
+  /** El token de API con el que lo cargó un agente (servidor MCP). Desde la app, se omite. */
+  apiTokenId?: string | null
 }
 
 export type SavedInstallment = {
@@ -148,6 +150,7 @@ export async function insertMovement(
     rate: null,
     direction: null,
     creditCardId: input.cardId,
+    apiTokenId: input.apiTokenId ?? null,
   })
 
   const rows: SavedInstallment[] = cardPlan
@@ -193,12 +196,13 @@ export async function deleteMovementRow(
   tx: Tx,
   userId: string,
   id: string,
-  options: { createdAfter?: Date } = {},
+  options: { createdAfter?: Date; apiTokenId?: string } = {},
 ): Promise<ActionResult> {
   const byId = and(
     eq(movement.id, id),
     eq(movement.userId, userId),
     options.createdAfter ? gte(movement.createdAt, options.createdAfter) : undefined,
+    options.apiTokenId ? eq(movement.apiTokenId, options.apiTokenId) : undefined,
   )
   /*
    * Una cuota de tarjeta pagada implica un resumen pagado (trigger

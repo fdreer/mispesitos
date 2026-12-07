@@ -1,10 +1,15 @@
 import "server-only"
 
-import { and, count, desc, eq, isNull, lt, or } from "drizzle-orm"
+import { and, count, desc, eq, gt, isNull, lt, or } from "drizzle-orm"
 
 import { db } from "@/db/client"
 import { apiToken, user } from "@/db/schema"
-import { generateApiToken, hashApiToken, looksLikeApiToken } from "@/lib/api-tokens"
+import {
+  generateApiToken,
+  hashApiToken,
+  looksLikeApiToken,
+  type ApiTokenScope,
+} from "@/lib/api-tokens"
 
 /*
  * Tokens personales (tabla `api_token`). Como las invitaciones, se consultan
@@ -15,12 +20,20 @@ import { generateApiToken, hashApiToken, looksLikeApiToken } from "@/lib/api-tok
 /** Cada cuánto, como mucho, se actualiza `last_used_at`. */
 const LAST_USED_THROTTLE_MS = 5 * 60 * 1000
 
+/** Quién llama con un token válido: su dueño, el token (para registrar qué cargó) y qué puede hacer. */
+export type ApiTokenOwner = { userId: string; tokenId: string; scope: ApiTokenScope }
+
+/** Sin revocar y sin vencer. */
+const usable = (now: Date) =>
+  and(isNull(apiToken.revokedAt), or(isNull(apiToken.expiresAt), gt(apiToken.expiresAt, now)))
+
 /**
- * El dueño de un token, o null si no existe, está revocado o su dueño tiene
- * el acceso quitado. Una sola consulta con el usuario, y el `last_used_at` se
- * actualiza aparte y sin esperar, como mucho cada cinco minutos.
+ * El dueño de un token, o null si no existe, está revocado o vencido, o su
+ * dueño tiene el acceso quitado. Una sola consulta con el usuario, y el
+ * `last_used_at` se actualiza aparte y sin esperar, como mucho cada cinco
+ * minutos.
  */
-export async function resolveApiToken(token: string): Promise<{ userId: string } | null> {
+export async function resolveApiToken(token: string, now = new Date()): Promise<ApiTokenOwner | null> {
   if (!looksLikeApiToken(token)) return null
   const tokenHash = hashApiToken(token)
 
@@ -28,17 +41,17 @@ export async function resolveApiToken(token: string): Promise<{ userId: string }
     .select({
       id: apiToken.id,
       userId: apiToken.userId,
+      scope: apiToken.scope,
       lastUsedAt: apiToken.lastUsedAt,
       disabledAt: user.disabledAt,
     })
     .from(apiToken)
     .innerJoin(user, eq(user.id, apiToken.userId))
-    .where(and(eq(apiToken.tokenHash, tokenHash), isNull(apiToken.revokedAt)))
+    .where(and(eq(apiToken.tokenHash, tokenHash), usable(now)))
     .limit(1)
 
   if (!row || row.disabledAt) return null
 
-  const now = new Date()
   if (!row.lastUsedAt || now.getTime() - row.lastUsedAt.getTime() > LAST_USED_THROTTLE_MS) {
     const stale = new Date(now.getTime() - LAST_USED_THROTTLE_MS)
     void db
@@ -53,7 +66,7 @@ export async function resolveApiToken(token: string): Promise<{ userId: string }
       .catch(() => {})
   }
 
-  return { userId: row.userId }
+  return { userId: row.userId, tokenId: row.id, scope: row.scope === "read" ? "read" : "write" }
 }
 
 export type ApiTokenRow = {
@@ -61,9 +74,11 @@ export type ApiTokenRow = {
   name: string
   createdAt: Date
   lastUsedAt: Date | null
+  scope: ApiTokenScope
+  expiresAt: Date | null
 }
 
-/** Los tokens activos de un usuario, el más nuevo primero. */
+/** Los tokens sin revocar de un usuario (también los vencidos, para poder revocarlos), el más nuevo primero. */
 export async function listApiTokens(userId: string): Promise<ApiTokenRow[]> {
   return db
     .select({
@@ -71,28 +86,39 @@ export async function listApiTokens(userId: string): Promise<ApiTokenRow[]> {
       name: apiToken.name,
       createdAt: apiToken.createdAt,
       lastUsedAt: apiToken.lastUsedAt,
+      scope: apiToken.scope,
+      expiresAt: apiToken.expiresAt,
     })
     .from(apiToken)
     .where(and(eq(apiToken.userId, userId), isNull(apiToken.revokedAt)))
     .orderBy(desc(apiToken.createdAt))
+    .then((rows) => rows.map((r) => ({ ...r, scope: r.scope === "read" ? "read" : "write" })))
 }
+
+/** Los que todavía sirven: los vencidos no cuentan para el máximo por usuario. */
 
 export async function countActiveApiTokens(userId: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(apiToken)
-    .where(and(eq(apiToken.userId, userId), isNull(apiToken.revokedAt)))
+    .where(and(eq(apiToken.userId, userId), usable(new Date())))
   return row?.n ?? 0
 }
 
 /** Devuelve el token en claro: es la única vez que existe fuera del cliente. */
-export async function insertApiToken(userId: string, name: string): Promise<string> {
+export async function insertApiToken(
+  userId: string,
+  name: string,
+  options: { scope?: ApiTokenScope; expiresAt?: Date | null } = {},
+): Promise<string> {
   const token = generateApiToken()
   await db.insert(apiToken).values({
     id: crypto.randomUUID(),
     userId,
     name,
     tokenHash: hashApiToken(token),
+    scope: options.scope ?? "write",
+    expiresAt: options.expiresAt ?? null,
   })
   return token
 }

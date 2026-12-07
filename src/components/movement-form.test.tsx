@@ -149,6 +149,7 @@ const MOVIMIENTO = {
   rate: null,
   direction: null,
   creditCardId: null,
+  apiTokenId: null,
   createdAt: new Date("2026-05-03T12:00:00Z"),
   updatedAt: new Date("2026-05-03T12:00:00Z"),
   installments: [

@@ -1,6 +1,6 @@
 import "server-only"
 
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { withUser, type Tx } from "@/db/client"
@@ -166,11 +166,20 @@ export async function addMovements(
   userId: string,
   input: AddMovementsInput,
   today: IsoDate,
+  apiTokenId: string | null = null,
 ): Promise<AddMovementsResult> {
   let results: ItemResult[]
   try {
     results = await withUser(userId, async (tx) => {
-      const prepared = await prepare(tx, userId, input, today)
+      /*
+       * Una carga por usuario a la vez. Sin esto, un agente que reintenta
+       * mientras su primera llamada sigue en curso (timeout del cliente) corre
+       * dos transacciones que no ven la inserción de la otra, y la detección
+       * de duplicados deja pasar las dos. El lock es de la transacción: se
+       * suelta solo al confirmar o deshacer.
+       */
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`mcp.add_movements:${userId}`}, 0))`)
+      const prepared = await prepare(tx, userId, input, today, apiTokenId)
       if (prepared.some((p) => p.result.status !== "ok")) throw new Rollback(prepared.map((p) => p.result))
 
       for (const p of prepared) {
@@ -249,6 +258,7 @@ async function prepare(
   userId: string,
   input: AddMovementsInput,
   today: IsoDate,
+  apiTokenId: string | null,
 ): Promise<Prepared[]> {
   const kinds = [...new Set(input.movements.map((m) => m.kind))]
   const needsHistory = (kind: MovementItem["kind"]) =>
@@ -397,6 +407,7 @@ async function prepare(
         installments: plan.map((c) => ({ amountCents: c.amountCents, dueDate: c.dueDate })),
         settled: paid,
         cardId,
+        apiTokenId,
       },
     }
   })

@@ -238,11 +238,27 @@ export const movement = pgTable(
      * compuesta con `user_id`, como todas.
      */
     creditCardId: text("credit_card_id"),
+    /**
+     * El token de API con el que lo cargó un agente (servidor MCP), o null si
+     * se cargó desde la app. Es el registro de qué cargó cada token, y lo que
+     * acota `undo_movements` a lo que cargó ese mismo token (migración 0018).
+     */
+    apiTokenId: text("api_token_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("movement_user_date_idx").on(t.userId, t.date),
+    // FK compuesta con `user_id`, como todas: los triggers de integridad
+    // referencial ven filas de cualquier usuario. NO ACTION: los tokens no se
+    // borran (se revocan); sólo caen junto con su usuario, y con él sus
+    // movimientos.
+    index("movement_api_token_idx").on(t.apiTokenId),
+    foreignKey({
+      columns: [t.userId, t.apiTokenId],
+      foreignColumns: [apiToken.userId, apiToken.id],
+      name: "movement_user_id_api_token_id_api_token_user_id_id_fk",
+    }).onDelete("no action"),
     // Los listados siempre filtran por (user_id, kind) y ordenan/acotan por
     // fecha o importe (Fase 4 del plan v2).
     index("movement_user_kind_date_idx").on(t.userId, t.kind, t.date),
@@ -446,6 +462,19 @@ export const apiToken = pgTable(
     /** Se actualiza como mucho una vez cada pocos minutos: es orientativo. */
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    /**
+     * "read": sólo consultar (get_context, list_movements). "write": además
+     * cargar, corregir y deshacer. Los tokens anteriores a la 0018 quedan
+     * en "write", que es lo que podían hacer.
+     */
+    scope: text("scope").notNull().default("write"),
+    /** Null: no vence. Pasada esta fecha el token deja de servir, como uno revocado. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
   },
-  (t) => [index("api_token_user_idx").on(t.userId)],
+  (t) => [
+    index("api_token_user_idx").on(t.userId),
+    // Destino de la FK compuesta de `movement.api_token_id`.
+    unique("api_token_user_id_id_unique").on(t.userId, t.id),
+    check("api_token_scope_valid", sql`"scope" IN ('read', 'write')`),
+  ],
 )

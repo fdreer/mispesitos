@@ -7,8 +7,11 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { API_TOKEN_NAME_MAX } from "@/lib/api-tokens"
+import { API_TOKEN_EXPIRY_DEFAULT, API_TOKEN_NAME_MAX } from "@/lib/api-tokens"
 import { createApiToken, revokeApiToken } from "@/server/actions/api-tokens"
+
+const SELECT_CLASS =
+  "h-10 w-full cursor-pointer rounded-lg border border-transparent bg-foreground/[0.04] px-3 text-sm outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:border-foreground/15"
 
 function useCopy() {
   const [copied, setCopied] = useState<string | null>(null)
@@ -65,6 +68,29 @@ export function ApiTokenForm({ endpoint }: { endpoint: string }) {
           </Button>
         </div>
         {nameError && <p className="text-destructive text-xs">{nameError}</p>}
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <div className="space-y-1.5">
+            <Label htmlFor="api-token-scope">Puede</Label>
+            <select id="api-token-scope" name="scope" defaultValue="write" className={SELECT_CLASS}>
+              <option value="write">Consultar y cargar</option>
+              <option value="read">Sólo consultar</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="api-token-expiry">Vence</Label>
+            <select
+              id="api-token-expiry"
+              name="expiry"
+              defaultValue={API_TOKEN_EXPIRY_DEFAULT}
+              className={SELECT_CLASS}
+            >
+              <option value="30">En 30 días</option>
+              <option value="90">En 90 días</option>
+              <option value="365">En un año</option>
+              <option value="never">Nunca</option>
+            </select>
+          </div>
+        </div>
         {state && !state.ok && !nameError && (
           <p role="alert" className="text-destructive text-xs">{state.message}</p>
         )}

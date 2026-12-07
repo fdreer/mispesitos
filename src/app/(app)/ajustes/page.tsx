@@ -19,6 +19,7 @@ async function AgentesBody() {
   const user = await requireUser()
   const tokens = await listApiTokens(user.id)
   const endpoint = new URL("/api/mcp", process.env.BETTER_AUTH_URL ?? "http://localhost:3000").toString()
+  const now = new Date()
 
   return (
     <div className="space-y-4">
@@ -28,11 +29,22 @@ async function AgentesBody() {
           {tokens.map((t) => (
             <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
               <div className="min-w-0">
-                <p className="truncate text-sm text-paper">{t.name}</p>
+                <p className="truncate text-sm text-paper">
+                  {t.name}
+                  <span className="text-muted-foreground"> · {t.scope === "read" ? "sólo consulta" : "consulta y carga"}</span>
+                </p>
                 <p className="text-xs text-muted-foreground">
                   Creado el {DATE.format(t.createdAt)}
                   {" · "}
                   {t.lastUsedAt ? `usado el ${DATE.format(t.lastUsedAt)}` : "sin usar"}
+                  {" · "}
+                  {t.expiresAt === null ? (
+                    "no vence"
+                  ) : t.expiresAt <= now ? (
+                    <span className="text-coral-red">venció el {DATE.format(t.expiresAt)}</span>
+                  ) : (
+                    `vence el ${DATE.format(t.expiresAt)}`
+                  )}
                 </p>
               </div>
               <RevokeApiTokenButton id={t.id} name={t.name} />
