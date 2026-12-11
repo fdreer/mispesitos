@@ -41,9 +41,8 @@ Build de Next.js, contenedores, manejo automático de secretos, checklist de pro
 
 ---
 
-## CI (`.github/workflows/docker.yml`)
+## CI y deploy (`.github/workflows/ci.yml`, `deploy-homeserver.yml`)
 
-- **`verify` y `build` en paralelo, `merge` depende de ambos:** ningún tag (`latest`, `sha-*`, semver) se publica si fallan lint, typecheck o tests unitarios. En PRs compila sin publicar. Cambios exclusivos en `**.md`, `docs/**`, `.env.example` o `LICENSE` no disparan el workflow.
-- **Multi-arquitectura nativa (sin QEMU):** `linux/amd64` en `ubuntu-latest` y `linux/arm64` en `ubuntu-24.04-arm` (gratuito en repos públicos; dejaría de serlo si el repo pasara a privado). El lockfile ya incluye binarios `linux-*-musl`.
-- **Sin caché de capas de BuildKit:** exportarla a GHA tardaba 75–114 s por arquitectura para ahorrar sólo ~22 s de `pnpm install`. Además `builder` parte de `deps`, y el CI pasa `SKIP_TYPECHECK=1` (`typescript.ignoreBuildErrors`) porque `verify` ya ejecutó `tsc`.
+- **`ci.yml` (`verify`):** corre `pnpm lint`, `pnpm typecheck` y `pnpm test` en `ubuntu-latest` en pushes a `main` y PRs. Cambios exclusivos en `**.md`, `docs/**`, `.env.example` o `LICENSE` no disparan el workflow.
+- **`deploy-homeserver.yml`:** corre sólo en `push` a `main` (nunca en PRs) sobre el self-hosted runner `homeserver`. Compila la imagen localmente con BuildKit (`SKIP_TYPECHECK=1`, caché persistente de `pnpm` y `.next/cache`) y actualiza el servicio mediante `/usr/local/sbin/mispesitos-update --from-dir`.
 - No corre `pnpm test:db` (requeriría levantar un servicio `postgres` con los roles).
