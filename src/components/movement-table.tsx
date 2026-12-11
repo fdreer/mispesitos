@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useCallback, useRef, useTransition, type ReactNode } from "react"
+import { Fragment, memo, useCallback, useMemo, useRef, useTransition, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronDown, ChevronRight } from "lucide-react"
 
@@ -72,6 +72,135 @@ function CellContent({ align, children }: { align: "left" | "right"; children: R
   )
 }
 
+type MovementTableRowProps = {
+  movement: MovementWithInstallments
+  kind: "income" | "expense"
+  showSign: boolean
+  today: IsoDate
+  categories: Category[]
+  categoryLabel: Map<string, CategoryLabel>
+  cardName: string | undefined
+  availableTags?: TagSummary[]
+  activeTagIds?: string[]
+  onTagClick?: (tagId: string) => void
+  visibleColumns: ColumnDef[]
+  visibleIds: ColumnId[]
+  showNextDue: boolean
+  isOpen: boolean
+  deleting: boolean
+  toggle: (id: string) => void
+  onEdit: (movement: MovementWithInstallments, kind: "income" | "expense") => void
+  onDelete: (movement: MovementWithInstallments) => void
+}
+
+const MovementTableRow = memo(function MovementTableRow({
+  movement: m,
+  kind,
+  showSign,
+  today,
+  categories,
+  categoryLabel,
+  cardName,
+  availableTags,
+  activeTagIds,
+  onTagClick,
+  visibleColumns,
+  visibleIds,
+  showNextDue,
+  isOpen,
+  deleting,
+  toggle,
+  onEdit,
+  onDelete,
+}: MovementTableRowProps) {
+  const currency = assertCurrency(m.currency)
+  const nextText = showNextDue ? nextInstallmentText(m, today) : null
+
+  return (
+    <Fragment>
+      <TableRow
+        className="cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        tabIndex={0}
+        aria-expanded={isOpen}
+        onClick={() => toggle(m.id)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault()
+            toggle(m.id)
+          }
+        }}
+      >
+        <TableCell>
+          {isOpen ? (
+            <ChevronDown className="text-muted-foreground size-4" />
+          ) : (
+            <ChevronRight className="text-muted-foreground size-4" />
+          )}
+          <span className="sr-only">
+            {isOpen ? "Ocultar cuotas de" : "Ver cuotas de"} {m.description}
+          </span>
+        </TableCell>
+        {visibleColumns.map((c) => (
+          <TableCell
+            key={c.id}
+            data-col={c.id}
+            className={cn(
+              "overflow-hidden",
+              c.align === "right" && "text-right",
+              c.id === "date" && "text-muted-foreground tabular-nums",
+              c.id === "amount" && "tabular-nums",
+            )}
+          >
+            <CellContent align={c.align}>
+              <MovementCell
+                column={c.id}
+                movement={m}
+                kind={kind}
+                showSign={showSign}
+                today={today}
+                categories={categories}
+                categoryLabel={categoryLabel}
+                cardName={cardName}
+                nextText={nextText}
+                availableTags={availableTags}
+                activeTagIds={activeTagIds}
+                onTagClick={onTagClick}
+              />
+            </CellContent>
+          </TableCell>
+        ))}
+        <TableCell
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-end gap-1">
+            <PayNextButton movement={m} kind={kind} />
+            <MovementRowActions
+              movement={m}
+              kind={kind}
+              onEdit={onEdit}
+              onDelete={onDelete}
+              deleting={deleting}
+            />
+          </div>
+        </TableCell>
+      </TableRow>
+      {isOpen && (
+        <InstallmentTableRows
+          rows={m.installments}
+          currency={currency}
+          today={today}
+          description={m.description}
+          kind={kind}
+          cardId={m.creditCardId}
+          columns={visibleIds}
+        />
+      )}
+    </Fragment>
+  )
+})
+
 /**
  * Tabla de escritorio de movimientos estilo ClickUp: columnas que se
  * redimensionan, se reordenan arrastrando el encabezado, se ocultan desde el
@@ -103,7 +232,8 @@ export function MovementTable({
   const { visibleColumns, widthOf, setWidth, moveColumn } = useTablePrefs(kind)
   const tableRef = useRef<HTMLTableElement>(null)
 
-  const visibleIds = visibleColumns.map((c) => c.id)
+  const visibleIds = useMemo(() => visibleColumns.map((c) => c.id), [visibleColumns])
+  const showNextDue = visibleIds.includes("nextDue")
   const reorder = useColumnReorder<ColumnId>({ ids: visibleIds, onMove: moveColumn })
 
   const totalWidth =
@@ -195,96 +325,29 @@ export function MovementTable({
         <TableBody>
           {groups.map((group) => (
             <Fragment key={group.key}>
-              {group.items.map((m) => {
-                const currency = assertCurrency(m.currency)
-                const itemKind = assertInstallmentMovementKind(m.kind)
-                const isOpen = expanded.has(m.id)
-                const cardName = m.creditCardId ? cardNameById.get(m.creditCardId) : undefined
-                const ctx = {
-                  movement: m,
-                  kind: itemKind,
-                  showSign: kind === "all",
-                  today,
-                  categories,
-                  categoryLabel,
-                  cardName,
-                  nextText: nextInstallmentText(m, today),
-                  availableTags,
-                  activeTagIds: query?.tagIds,
-                  onTagClick,
-                }
-
-                return (
-                  <Fragment key={m.id}>
-                    <TableRow
-                      className="cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                      tabIndex={0}
-                      aria-expanded={isOpen}
-                      onClick={() => toggle(m.id)}
-                      onKeyDown={(e) => {
-                        if (e.target !== e.currentTarget) return
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault()
-                          toggle(m.id)
-                        }
-                      }}
-                    >
-                      <TableCell>
-                        {isOpen ? (
-                          <ChevronDown className="text-muted-foreground size-4" />
-                        ) : (
-                          <ChevronRight className="text-muted-foreground size-4" />
-                        )}
-                        <span className="sr-only">
-                          {isOpen ? "Ocultar cuotas de" : "Ver cuotas de"} {m.description}
-                        </span>
-                      </TableCell>
-                      {visibleColumns.map((c) => (
-                        <TableCell
-                          key={c.id}
-                          data-col={c.id}
-                          className={cn(
-                            "overflow-hidden",
-                            c.align === "right" && "text-right",
-                            c.id === "date" && "text-muted-foreground tabular-nums",
-                            c.id === "amount" && "tabular-nums",
-                          )}
-                        >
-                          <CellContent align={c.align}>
-                            <MovementCell column={c.id} {...ctx} />
-                          </CellContent>
-                        </TableCell>
-                      ))}
-                      <TableCell
-                        onClick={(e) => e.stopPropagation()}
-                        onKeyDown={(e) => e.stopPropagation()}
-                      >
-                        <div className="flex items-center justify-end gap-1">
-                          <PayNextButton movement={m} kind={itemKind} />
-                          <MovementRowActions
-                            movement={m}
-                            kind={itemKind}
-                            onEdit={onEdit}
-                            onDelete={onDelete}
-                            deleting={deletingId === m.id}
-                          />
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                    {isOpen && (
-                      <InstallmentTableRows
-                        rows={m.installments}
-                        currency={currency}
-                        today={today}
-                        description={m.description}
-                        kind={itemKind}
-                        cardId={m.creditCardId}
-                        columns={visibleIds}
-                      />
-                    )}
-                  </Fragment>
-                )
-              })}
+              {group.items.map((m) => (
+                <MovementTableRow
+                  key={m.id}
+                  movement={m}
+                  kind={assertInstallmentMovementKind(m.kind)}
+                  showSign={kind === "all"}
+                  today={today}
+                  categories={categories}
+                  categoryLabel={categoryLabel}
+                  cardName={m.creditCardId ? cardNameById.get(m.creditCardId) : undefined}
+                  availableTags={availableTags}
+                  activeTagIds={query?.tagIds}
+                  onTagClick={onTagClick}
+                  visibleColumns={visibleColumns}
+                  visibleIds={visibleIds}
+                  showNextDue={showNextDue}
+                  isOpen={expanded.has(m.id)}
+                  deleting={deletingId === m.id}
+                  toggle={toggle}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
+                />
+              ))}
             </Fragment>
           ))}
         </TableBody>

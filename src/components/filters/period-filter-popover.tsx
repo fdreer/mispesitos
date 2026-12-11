@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react"
-import { es } from "date-fns/locale"
+import { es } from "date-fns/locale/es"
 import type { DateRange } from "react-day-picker"
 
 import { Button } from "@/components/ui/button"
@@ -54,21 +54,24 @@ export function PeriodFilterPopover({
   onChange: (patch: Partial<MovementQuery>) => void
 }) {
   const [draft, setDraft] = useState<DateRange | undefined>(undefined)
+  const [dirty, setDirty] = useState(false)
   const [open, setOpen] = useState(false)
-  const prevRangeRef = useRef({ from, to })
+  const [prevProps, setPrevProps] = useState({ from, to })
 
-  useEffect(() => {
-    if (open && (from !== prevRangeRef.current.from || to !== prevRangeRef.current.to)) {
+  if (from !== prevProps.from || to !== prevProps.to) {
+    setPrevProps({ from, to })
+    if (open) {
       setDraft(rangeFromQuery({ from, to }))
+      setDirty(false)
     }
-    prevRangeRef.current = { from, to }
-  }, [from, to, open])
+  }
 
   const prevShift = shiftPeriod(from, to, -1)
   const nextShift = shiftPeriod(from, to, 1)
   const activePreset = detectDatePreset(from, to, today)
 
   function handleCalendarSelect(range: DateRange | undefined, triggerDate: Date) {
+    setDirty(true)
     if (!draft?.from) {
       setDraft({ from: triggerDate, to: undefined })
       return
@@ -80,18 +83,21 @@ export function PeriodFilterPopover({
     setOpen(nextOpen)
     if (nextOpen) {
       setDraft(rangeFromQuery({ from, to }))
+      setDirty(false)
       return
     }
     const patch = rangeToPatch(draft)
     setDraft(undefined)
-    if (patch.from === prevRangeRef.current.from && patch.to === prevRangeRef.current.to) return
-    prevRangeRef.current = { from: patch.from, to: patch.to }
+    if (!dirty) return
+    setDirty(false)
+    if (patch.from === from && patch.to === to) return
     onChange(patch)
   }
 
   function handlePresetClick(presetId: (typeof DATE_PRESETS)[number]["id"]) {
     const range = presetRange(presetId, today)
     setDraft(undefined)
+    setDirty(false)
     setOpen(false)
     onChange(range)
   }
@@ -140,63 +146,65 @@ export function PeriodFilterPopover({
             aria-labelledby="filtro-periodo-label"
             align="start"
           >
-            <div className="flex flex-col sm:flex-row">
-              <div className="flex flex-col gap-0.5 border-b p-2 sm:w-44 sm:border-r sm:border-b-0">
-                {DATE_PRESETS.map((preset) => (
-                  <Button
-                    key={preset.id}
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className={cn(
-                      "justify-start font-normal",
-                      activePreset === preset.id && "bg-accent text-paper font-medium",
-                    )}
-                    onClick={() => handlePresetClick(preset.id)}
-                  >
-                    {preset.label}
-                  </Button>
-                ))}
-                <span
-                  className={cn(
-                    "mt-1 rounded-md px-2.5 py-1 text-xs",
-                    activePreset === "custom"
-                      ? "bg-accent text-paper font-medium"
-                      : "text-muted-foreground",
-                  )}
-                >
-                  Personalizado
-                </span>
-              </div>
-              <div>
-                <Calendar
-                  mode="range"
-                  locale={es}
-                  captionLayout="dropdown"
-                  startMonth={calendarStartMonth}
-                  endMonth={calendarEndMonth}
-                  defaultMonth={draft?.from ?? draft?.to}
-                  selected={draft}
-                  onSelect={handleCalendarSelect}
-                />
-                {(draft?.from || draft?.to) && (
-                  <div className="flex justify-end border-t p-2">
+            {open && (
+              <div className="flex flex-col sm:flex-row">
+                <div className="flex flex-col gap-0.5 border-b p-2 sm:w-44 sm:border-r sm:border-b-0">
+                  {DATE_PRESETS.map((preset) => (
                     <Button
+                      key={preset.id}
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() => {
-                        setDraft(undefined)
-                        prevRangeRef.current = { from: "", to: "" }
-                        onChange({ ...rangeToPatch(undefined), dateField: "date" })
-                      }}
+                      className={cn(
+                        "justify-start font-normal",
+                        activePreset === preset.id && "bg-accent text-paper font-medium",
+                      )}
+                      onClick={() => handlePresetClick(preset.id)}
                     >
-                      Borrar rango
+                      {preset.label}
                     </Button>
-                  </div>
-                )}
+                  ))}
+                  <span
+                    className={cn(
+                      "mt-1 rounded-md px-2.5 py-1 text-xs",
+                      activePreset === "custom"
+                        ? "bg-accent text-paper font-medium"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    Personalizado
+                  </span>
+                </div>
+                <div>
+                  <Calendar
+                    mode="range"
+                    locale={es}
+                    captionLayout="dropdown"
+                    startMonth={calendarStartMonth}
+                    endMonth={calendarEndMonth}
+                    defaultMonth={draft?.from ?? draft?.to}
+                    selected={draft}
+                    onSelect={handleCalendarSelect}
+                  />
+                  {(draft?.from || draft?.to) && (
+                    <div className="flex justify-end border-t p-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setDraft(undefined)
+                          setDirty(false)
+                          onChange({ ...rangeToPatch(undefined), dateField: "date" })
+                        }}
+                      >
+                        Borrar rango
+                      </Button>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </PopoverContent>
         </Popover>
         <Button

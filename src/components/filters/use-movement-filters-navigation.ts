@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, useTransition } from "react"
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 
 import type { MovementSort } from "@/lib/movement-list-view"
@@ -30,7 +30,8 @@ export function useMovementFiltersNavigation({
   defaultSort: MovementSort
   extraParams?: Record<string, string | undefined>
 }) {
-  const { push } = useRouter()
+  const { replace } = useRouter()
+  const [optimisticQuery, setOptimisticQuery] = useOptimistic(query)
   const [search, setSearch] = useState(query.search)
   const [lastQuerySearch, setLastQuerySearch] = useState(query.search)
   if (query.search !== lastQuerySearch) {
@@ -48,10 +49,12 @@ export function useMovementFiltersNavigation({
 
   useEffect(() => () => clearTimeout(searchTimeout.current), [])
 
-  function pushHref(href: string) {
-    queryRef.current = hrefToQuery(href, defaultSort)
+  function navigateHref(href: string) {
+    const nextQuery = hrefToQuery(href, defaultSort)
+    queryRef.current = nextQuery
     startTransition(() => {
-      push(href)
+      setOptimisticQuery(nextQuery)
+      replace(href, { scroll: false })
     })
   }
 
@@ -64,7 +67,7 @@ export function useMovementFiltersNavigation({
       defaultSort,
       extraParams,
     )
-    pushHref(href)
+    navigateHref(href)
   }
 
   function handleSearchChange(value: string) {
@@ -78,7 +81,7 @@ export function useMovementFiltersNavigation({
         defaultSort,
         extraParams,
       )
-      pushHref(href)
+      navigateHref(href)
     }, DEBOUNCE_MS)
   }
 
@@ -92,13 +95,14 @@ export function useMovementFiltersNavigation({
       defaultSort,
       extraParams,
     )
-    pushHref(emptyHref)
+    navigateHref(emptyHref)
   }
 
   return {
     search,
     setSearch,
     pending,
+    optimisticQuery,
     queryRef,
     go,
     handleSearchChange,

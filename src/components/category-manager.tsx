@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useMemo, useState, useTransition } from "react"
+import { useCallback, useMemo, useOptimistic, useState, useTransition } from "react"
 import { toast } from "sonner"
 import {
   Archive,
@@ -33,6 +33,8 @@ import { archiveCategory, unarchiveCategory } from "@/server/actions/categories"
 import type { Category } from "@/server/queries"
 
 type Kind = "income" | "expense"
+
+const EMPTY_ARCHIVED_OVERRIDES: Record<string, boolean> = {}
 
 /** El icono de la categoría sobre su color: lo que identifica cada fila. */
 function CategoryTile({
@@ -82,36 +84,68 @@ export function CategoryManager({
 }) {
   const [kind, setKind] = useState<Kind>(defaultKind)
   const [query, setQuery] = useState("")
-  const [archiving, startTransition] = useTransition()
+  const [, startTransition] = useTransition()
+  const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set())
+  const [optimisticArchived, setOptimisticArchived] = useOptimistic<
+    Record<string, boolean>,
+    Record<string, boolean>
+  >(EMPTY_ARCHIVED_OVERRIDES, (state, updates) => ({ ...state, ...updates }))
   const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null)
   const [dialog, setDialog] = useState<CategoryDialogMode | null>(null)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [showArchived, setShowArchived] = useState(false)
   const closeDialog = useCallback(() => setDialog(null), [])
 
-  const ofKind = useMemo(() => categories.filter((c) => c.kind === kind), [categories, kind])
+  const effectiveCategories = useMemo(() => {
+    if (Object.keys(optimisticArchived).length === 0) return categories
+    return categories.map((c) =>
+      c.id in optimisticArchived ? { ...c, archived: optimisticArchived[c.id] } : c,
+    )
+  }, [categories, optimisticArchived])
+
+  const ofKind = useMemo(
+    () => effectiveCategories.filter((c) => c.kind === kind),
+    [effectiveCategories, kind],
+  )
   const labels = useMemo(() => categoryLabels(ofKind), [ofKind])
   const tree = useMemo(() => buildCategoryTree(ofKind.filter((c) => !c.archived)), [ofKind])
-  const archivadas = ofKind.filter((c) => c.archived)
+  const archivadas = useMemo(() => ofKind.filter((c) => c.archived), [ofKind])
 
   const q = normalizeSearch(query)
   const searching = q !== ""
-  const matches = (name: string) => normalizeSearch(name).includes(q)
-  const visibleTree = searching
-    ? tree
-        .map((node) => {
-          // Si coincide el padre se ven todas sus hijas; si no, sólo las que coinciden.
-          if (matches(node.name)) return node
-          const children = node.children.filter((c) => matches(c.name))
-          return children.length > 0 ? { ...node, children } : null
-        })
-        .filter((n) => n !== null)
-    : tree
+  const visibleTree = useMemo(() => {
+    if (!q) return tree
+    const matches = (name: string) => normalizeSearch(name).includes(q)
+    return tree
+      .map((node) => {
+        // Si coincide el padre se ven todas sus hijas; si no, sólo las que coinciden.
+        if (matches(node.name)) return node
+        const children = node.children.filter((c) => matches(c.name))
+        return children.length > 0 ? { ...node, children } : null
+      })
+      .filter((n) => n !== null)
+  }, [tree, q])
 
   function handleArchivedToggle(id: string, archived: boolean) {
     setRowError(null)
+    const target = ofKind.find((c) => c.id === id)
+    const updates: Record<string, boolean> = { [id]: !archived }
+    if (!archived) {
+      for (const c of ofKind) {
+        if (c.parentId === id) updates[c.id] = true
+      }
+    } else if (target?.parentId) {
+      updates[target.parentId] = false
+    }
+    setPendingIds((prev) => new Set(prev).add(id))
     startTransition(async () => {
+      setOptimisticArchived(updates)
       const result = archived ? await unarchiveCategory(id) : await archiveCategory(id)
+      setPendingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
       if (!result.ok) {
         setRowError({ id, message: result.message })
       } else {
@@ -138,7 +172,7 @@ export function CategoryManager({
               type="button"
               variant="ghost"
               size="icon-sm"
-              disabled={archiving}
+              disabled={pendingIds.has(category.id)}
               aria-label={`Acciones de ${category.name}`}
               className="text-muted-foreground"
             />
@@ -353,7 +387,7 @@ export function CategoryManager({
                         <Button
                           size="sm"
                           variant="ghost"
-                          disabled={archiving}
+                          disabled={pendingIds.has(c.id)}
                           onClick={() => handleArchivedToggle(c.id, true)}
                         >
                           <ArchiveRestore />

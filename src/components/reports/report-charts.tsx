@@ -44,6 +44,13 @@ const CASHFLOW_CONFIG = {
   saldo: { label: "Saldo proyectado", color: SIGNAL_TEAL },
 } satisfies ChartConfig
 
+const PNL_LINE_DOT = { r: 3 }
+const CASHFLOW_MARGIN = { left: 4, right: 4, top: 8 }
+const SALDO_AXIS_TICK = { ...AXIS_TICK, fill: SIGNAL_TEAL }
+const AREA_DOT = { r: 2.5, fill: SIGNAL_TEAL, strokeWidth: 0 }
+const AREA_ACTIVE_DOT = { r: 4 }
+const CASHFLOW_BAR_RADIUS: [number, number, number, number] = [3, 3, 0, 0]
+
 export const PnlChart = memo(function PnlChart({
   data,
   currency,
@@ -78,14 +85,15 @@ export const PnlChart = memo(function PnlChart({
         <ReferenceLine y={0} stroke="var(--border)" />
         <ChartTooltip content={<ChartTooltipContent formatter={formatter} />} />
         <ChartLegend content={<ChartLegendContent />} />
-        <Bar dataKey="Ingresos" fill="var(--color-Ingresos)" radius={4} />
-        <Bar dataKey="Egresos" fill="var(--color-Egresos)" radius={4} />
+        <Bar dataKey="Ingresos" fill="var(--color-Ingresos)" radius={4} isAnimationActive={false} />
+        <Bar dataKey="Egresos" fill="var(--color-Egresos)" radius={4} isAnimationActive={false} />
         <Line
           type="monotone"
           dataKey="Neto"
           stroke="var(--color-Neto)"
           strokeWidth={2}
-          dot={{ r: 3 }}
+          dot={PNL_LINE_DOT}
+          isAnimationActive={false}
         />
       </ComposedChart>
     </ChartContainer>
@@ -126,7 +134,7 @@ export const CashflowChart = memo(function CashflowChart({
 
   return (
     <ChartContainer config={CASHFLOW_CONFIG} className="aspect-auto w-full" style={{ height }}>
-      <ComposedChart data={chartData} margin={{ left: 4, right: 4, top: 8 }}>
+      <ComposedChart data={chartData} margin={CASHFLOW_MARGIN}>
         <defs>
           <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={SIGNAL_TEAL} stopOpacity={0.28} />
@@ -140,7 +148,7 @@ export const CashflowChart = memo(function CashflowChart({
           width={72}
           tickLine={false}
           axisLine={false}
-          tick={{ ...AXIS_TICK, fill: SIGNAL_TEAL }}
+          tick={SALDO_AXIS_TICK}
           tickFormatter={formatAxisPesos}
         />
         <YAxis
@@ -164,24 +172,27 @@ export const CashflowChart = memo(function CashflowChart({
           stroke="var(--color-saldo)"
           strokeWidth={2}
           fill={`url(#${fillId})`}
-          dot={{ r: 2.5, fill: SIGNAL_TEAL, strokeWidth: 0 }}
-          activeDot={{ r: 4 }}
+          dot={AREA_DOT}
+          activeDot={AREA_ACTIVE_DOT}
+          isAnimationActive={false}
         />
         <Bar
           yAxisId="flujo"
           dataKey="entradas"
           fill="var(--color-entradas)"
           fillOpacity={0.8}
-          radius={[3, 3, 0, 0]}
+          radius={CASHFLOW_BAR_RADIUS}
           maxBarSize={18}
+          isAnimationActive={false}
         />
         <Bar
           yAxisId="flujo"
           dataKey="salidas"
           fill="var(--color-salidas)"
           fillOpacity={0.8}
-          radius={[3, 3, 0, 0]}
+          radius={CASHFLOW_BAR_RADIUS}
           maxBarSize={18}
+          isAnimationActive={false}
         />
       </ComposedChart>
     </ChartContainer>

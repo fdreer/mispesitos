@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, Suspense, use, useState } from "react"
+import { createContext, Suspense, use, useCallback, useState } from "react"
 import { Plus } from "lucide-react"
 
 import { MovementFormDialog } from "@/components/movement-form-dialog"
@@ -42,9 +42,10 @@ export function NewMovementProvider({
   children,
 }: Props) {
   const [open, setOpen] = useState(false)
+  const openNewMovement = useCallback(() => setOpen(true), [])
 
   return (
-    <OpenNewMovement value={() => setOpen(true)}>
+    <OpenNewMovement value={openNewMovement}>
       {children}
       <Suspense fallback={null}>
         <SharedDialog

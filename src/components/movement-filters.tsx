@@ -149,8 +149,16 @@ export function MovementFilters({
   middleSlot,
 }: Props) {
   const isToolbar = layout === "toolbar"
-  const { search, setSearch, pending, go, handleSearchChange, limpiar } =
-    useMovementFiltersNavigation({ basePath, query, defaultSort, extraParams })
+  const {
+    search,
+    setSearch,
+    pending,
+    optimisticQuery: activeQuery,
+    go,
+    handleSearchChange,
+    limpiar,
+  } = useMovementFiltersNavigation({ basePath, query, defaultSort, extraParams })
+  const [categoryOpen, setCategoryOpen] = useState(false)
   const [categorySearch, setCategorySearch] = useState("")
 
   // El rango del calendario sale de `today` (lo manda el servidor) y no del
@@ -167,13 +175,16 @@ export function MovementFilters({
   )
 
   const periodLabel =
-    !query.from && !query.to
+    !activeQuery.from && !activeQuery.to
       ? periodPlaceholder
-      : formatPeriodLabel(query.from, query.to, today)
-  const labels = categoryLabels(categories)
-  const catSummary = categorySummaryText(query.categoryIds, categories)
-  const amountLabel = formatAmountRangeLabel(query.minCents, query.maxCents)
-  const cardOptions = cards.filter((c) => !c.archived || c.id === query.cardId)
+      : formatPeriodLabel(activeQuery.from, activeQuery.to, today)
+  const labels = useMemo(() => categoryLabels(categories), [categories])
+  const catSummary = categorySummaryText(activeQuery.categoryIds, categories)
+  const amountLabel = formatAmountRangeLabel(activeQuery.minCents, activeQuery.maxCents)
+  const cardOptions = useMemo(
+    () => cards.filter((c) => !c.archived || c.id === activeQuery.cardId),
+    [cards, activeQuery.cardId],
+  )
 
   const chips: {
     key: string
@@ -181,73 +192,73 @@ export function MovementFilters({
     patch: Partial<MovementQuery>
     clearSearch?: boolean
   }[] = []
-  if (showSearch && query.search) {
+  if (showSearch && activeQuery.search) {
     chips.push({
       key: "search",
-      label: `Buscar: "${query.search}"`,
+      label: `Buscar: "${activeQuery.search}"`,
       patch: { search: "" },
       clearSearch: true,
     })
   }
   if (showCategory) {
-    for (const catId of query.categoryIds) {
+    for (const catId of activeQuery.categoryIds) {
       const cat = labels.get(catId)
       const name = cat ? (cat.parentName ? `${cat.parentName} › ${cat.name}` : cat.name) : catId
       chips.push({
         key: `cat-${catId}`,
         label: `Categoría: ${name}`,
-        patch: { categoryIds: query.categoryIds.filter((id) => id !== catId) },
+        patch: { categoryIds: activeQuery.categoryIds.filter((id) => id !== catId) },
       })
     }
   }
   if (showTags) {
-    for (const tagId of query.tagIds) {
+    for (const tagId of activeQuery.tagIds) {
       const tagName = tags?.find((t) => t.id === tagId)?.name ?? tagId
       chips.push({
         key: `tag-${tagId}`,
         label: `Etiqueta: ${tagName}`,
-        patch: { tagIds: query.tagIds.filter((id) => id !== tagId) },
+        patch: { tagIds: activeQuery.tagIds.filter((id) => id !== tagId) },
       })
     }
   }
-  if (showPaymentMethod && query.cardId !== "all") {
+  if (showPaymentMethod && activeQuery.cardId !== "all") {
     chips.push({
       key: "card",
       label:
-        query.cardId === CARD_FILTER_CASH
+        activeQuery.cardId === CARD_FILTER_CASH
           ? "Medio: Efectivo / débito"
-          : `Tarjeta: ${cardLabel(query.cardId, cards)}`,
+          : `Tarjeta: ${cardLabel(activeQuery.cardId, cards)}`,
       patch: { cardId: "all" },
     })
   }
-  if (showCurrency && query.currency !== "all") {
+  if (showCurrency && activeQuery.currency !== "all") {
     chips.push({
       key: "currency",
-      label: `Moneda: ${query.currency}`,
+      label: `Moneda: ${activeQuery.currency}`,
       patch: { currency: "all" },
     })
   }
-  if (showAmount && (query.minCents !== null || query.maxCents !== null)) {
+  if (showAmount && (activeQuery.minCents !== null || activeQuery.maxCents !== null)) {
     chips.push({
       key: "amount",
       label: `Importe: ${amountLabel}`,
       patch: { minCents: null, maxCents: null },
     })
   }
-  if (showPeriod && (query.from || query.to)) {
+  if (showPeriod && (activeQuery.from || activeQuery.to)) {
     chips.push({
       key: "period",
       label:
-        query.dateField === "paid"
+        activeQuery.dateField === "paid"
           ? `Pagado: ${periodLabel}`
           : `Período: ${periodLabel}`,
       patch: { from: "", to: "", dateField: "date" },
     })
   }
-  if (showStatus && query.status !== "all") {
+  if (showStatus && activeQuery.status !== "all") {
     chips.push({
       key: "status",
-      label: `Estado: ${STATUS_LABELS[query.status]}`,
+      label: `Estado: ${STATUS_LABELS[activeQuery.status]}`,
       patch: { status: "all" },
     })
   }
@@ -276,7 +287,7 @@ export function MovementFilters({
 
   const mobileFilterTrigger = showMobileRow ? (
     <MobileFiltersSheet
-      query={query}
+      query={activeQuery}
       today={today}
       periodLabel={periodLabel}
       calendarStartMonth={calendarStartMonth}
@@ -300,14 +311,14 @@ export function MovementFilters({
   ) : null
 
   const periodChipLabel =
-    isToolbar && showPeriod && (query.from || query.to)
-      ? query.dateField === "paid"
+    isToolbar && showPeriod && (activeQuery.from || activeQuery.to)
+      ? activeQuery.dateField === "paid"
         ? `Pagado: ${periodLabel}`
         : `Período: ${periodLabel}`
       : undefined
   const statusChipLabel =
-    isToolbar && showStatus && query.status !== "all"
-      ? `Estado: ${STATUS_LABELS[query.status]}`
+    isToolbar && showStatus && activeQuery.status !== "all"
+      ? `Estado: ${STATUS_LABELS[activeQuery.status]}`
       : undefined
 
   const hasHeader = Boolean(headerTitle || headerAction)
@@ -399,7 +410,9 @@ export function MovementFilters({
                   Categoría
                 </Label>
                 <Popover
+                  open={categoryOpen}
                   onOpenChange={(open) => {
+                    setCategoryOpen(open)
                     if (!open) setCategorySearch("")
                   }}
                 >
@@ -415,10 +428,10 @@ export function MovementFilters({
                     }
                   >
                     <span className="truncate">
-                      {query.categoryIds.length === 0 ? (
+                      {activeQuery.categoryIds.length === 0 ? (
                         TODAS
-                      ) : query.categoryIds.length === 1 && labels.get(query.categoryIds[0]) ? (
-                        <CategoryBadge {...labels.get(query.categoryIds[0])!} />
+                      ) : activeQuery.categoryIds.length === 1 && labels.get(activeQuery.categoryIds[0]) ? (
+                        <CategoryBadge {...labels.get(activeQuery.categoryIds[0])!} />
                       ) : (
                         catSummary
                       )}
@@ -430,36 +443,44 @@ export function MovementFilters({
                     aria-labelledby="filtro-categoria-label"
                     align="start"
                   >
-                    <Input
-                      value={categorySearch}
-                      onChange={(e) => setCategorySearch(e.target.value)}
-                      placeholder="Buscar categoría..."
-                      aria-label="Buscar categoría"
-                      className="mb-2 h-8"
-                    />
-                    <div className="max-h-64 overflow-y-auto">
-                      <CategoryChecklist
-                        categories={categories}
-                        selectedIds={query.categoryIds}
-                        searchTerm={categorySearch}
-                        onToggle={(id) =>
-                          go({
-                            categoryIds: toggleCategorySelection(query.categoryIds, id, categories),
-                          })
-                        }
-                      />
-                    </div>
-                    {query.categoryIds.length > 0 && (
-                      <div className="mt-2 flex justify-end border-t pt-2">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          onClick={() => go({ categoryIds: [] })}
-                        >
-                          Limpiar selección
-                        </Button>
-                      </div>
+                    {categoryOpen && (
+                      <>
+                        <Input
+                          value={categorySearch}
+                          onChange={(e) => setCategorySearch(e.target.value)}
+                          placeholder="Buscar categoría..."
+                          aria-label="Buscar categoría"
+                          className="mb-2 h-8"
+                        />
+                        <div className="max-h-64 overflow-y-auto">
+                          <CategoryChecklist
+                            categories={categories}
+                            selectedIds={activeQuery.categoryIds}
+                            searchTerm={categorySearch}
+                            onToggle={(id) =>
+                              go({
+                                categoryIds: toggleCategorySelection(
+                                  activeQuery.categoryIds,
+                                  id,
+                                  categories,
+                                ),
+                              })
+                            }
+                          />
+                        </div>
+                        {activeQuery.categoryIds.length > 0 && (
+                          <div className="mt-2 flex justify-end border-t pt-2">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="xs"
+                              onClick={() => go({ categoryIds: [] })}
+                            >
+                              Limpiar selección
+                            </Button>
+                          </div>
+                        )}
+                      </>
                     )}
                   </PopoverContent>
                 </Popover>
@@ -472,17 +493,17 @@ export function MovementFilters({
                   Medio de pago
                 </Label>
                 <div>
-                  <Select value={query.cardId} onValueChange={(v) => v && go({ cardId: v })}>
+                  <Select value={activeQuery.cardId} onValueChange={(v) => v && go({ cardId: v })}>
                     <SelectTrigger id="filtro-tarjeta" className="w-full">
                       <SelectValue>
-                        {query.cardId === "all" ? (
+                        {activeQuery.cardId === "all" ? (
                           TODOS
                         ) : (
                           <span className="inline-flex items-center gap-1.5 truncate">
-                            {query.cardId !== CARD_FILTER_CASH && (
+                            {activeQuery.cardId !== CARD_FILTER_CASH && (
                               <CreditCard className="size-3.5 shrink-0" aria-hidden />
                             )}
-                            <span className="truncate">{cardLabel(query.cardId, cards)}</span>
+                            <span className="truncate">{cardLabel(activeQuery.cardId, cards)}</span>
                           </span>
                         )}
                       </SelectValue>
@@ -508,12 +529,12 @@ export function MovementFilters({
                 </Label>
                 <div>
                   <Select
-                    value={query.currency}
+                    value={activeQuery.currency}
                     onValueChange={(v) => v && go({ currency: v as QueryCurrency | "all" })}
                   >
                     <SelectTrigger id="filtro-moneda" className="w-full">
                       <SelectValue>
-                        {query.currency === "all" ? TODAS : query.currency}
+                        {activeQuery.currency === "all" ? TODAS : activeQuery.currency}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -530,8 +551,8 @@ export function MovementFilters({
 
             {showAmount && (
               <AmountFilterPopover
-                minCents={query.minCents}
-                maxCents={query.maxCents}
+                minCents={activeQuery.minCents}
+                maxCents={activeQuery.maxCents}
                 onChange={go}
               />
             )}
@@ -540,8 +561,8 @@ export function MovementFilters({
 
         {showPeriod && (
           <PeriodFilterPopover
-            from={query.from}
-            to={query.to}
+            from={activeQuery.from}
+            to={activeQuery.to}
             today={today}
             periodLabel={periodLabel}
             calendarStartMonth={calendarStartMonth}
@@ -556,7 +577,7 @@ export function MovementFilters({
           <div className="hidden lg:block">
             <FilterPanel
               fields={ruleFields}
-              query={query}
+              query={activeQuery}
               categories={categories}
               cards={cards}
               tags={tags}
@@ -576,9 +597,12 @@ export function MovementFilters({
               Orden
             </Label>
             <div>
-              <Select value={query.sort} onValueChange={(v) => v && go({ sort: v as MovementSort })}>
+              <Select
+                value={activeQuery.sort}
+                onValueChange={(v) => v && go({ sort: v as MovementSort })}
+              >
                 <SelectTrigger id="filtro-orden" className="w-full">
-                  <SelectValue>{SORT_LABELS[query.sort]}</SelectValue>
+                  <SelectValue>{SORT_LABELS[activeQuery.sort]}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {(["due", "date", "amount"] as const).map((s) => (
@@ -598,13 +622,13 @@ export function MovementFilters({
       {isToolbar ? (
         <FilterChips
           fields={ruleFields}
-          query={query}
+          query={activeQuery}
           categories={categories}
           cards={cards}
           tags={tags}
           onChange={go}
           onClearAll={limpiar}
-          showClearAll={hayFiltrosActivos(query)}
+          showClearAll={hayFiltrosActivos(activeQuery)}
           periodChipLabel={periodChipLabel}
           statusChipLabel={statusChipLabel}
         />

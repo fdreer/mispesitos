@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useState, useTransition } from "react"
+import { useActionState, useOptimistic, useState, useTransition } from "react"
 import { toast } from "sonner"
 import { AlertTriangle, CalendarCog, Check } from "lucide-react"
 
@@ -380,12 +380,14 @@ export function UnpayStatementButton({ statement }: { statement: StatementForAct
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
+  const [optimisticUnpaid, setOptimisticUnpaid] = useOptimistic(false)
 
   function unpay() {
     if (!statement.id) return
     setError(null)
     setOpen(false)
     startTransition(async () => {
+      setOptimisticUnpaid(true)
       const result = await unpayStatement(statement.id!)
       if (!result.ok) {
         setError(result.message)
@@ -399,10 +401,22 @@ export function UnpayStatementButton({ statement }: { statement: StatementForAct
     <span className="flex flex-col items-start gap-1">
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogTrigger
-          render={<Button type="button" variant="secondary" disabled={pending} />}
+          render={
+            <Button
+              type="button"
+              variant={optimisticUnpaid ? "outline" : "secondary"}
+              disabled={pending}
+            />
+          }
         >
-          <Check />
-          Pagado el {formatIsoForDisplay(statement.paidDate ?? "")}
+          {optimisticUnpaid ? (
+            "Desmarcando…"
+          ) : (
+            <>
+              <Check />
+              Pagado el {formatIsoForDisplay(statement.paidDate ?? "")}
+            </>
+          )}
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>

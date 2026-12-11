@@ -22,6 +22,7 @@ type DialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onPendingChange?: (pending: boolean) => void
+  onConfirm?: () => void
 }
 
 export function DeleteMovementDialog({
@@ -30,11 +31,16 @@ export function DeleteMovementDialog({
   open,
   onOpenChange,
   onPendingChange,
+  onConfirm,
 }: DialogProps) {
   const [, startTransition] = useTransition()
 
   function handleConfirm() {
     onOpenChange(false)
+    if (onConfirm) {
+      onConfirm()
+      return
+    }
     onPendingChange?.(true)
     startTransition(async () => {
       const result = await deleteMovement(id)

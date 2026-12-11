@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useTransition } from "react"
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
+import { useOptimistic, useState, useTransition } from "react"
+import { Check, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 
 import { markInstallmentPaid } from "@/components/installment-toasts"
 import { Button } from "@/components/ui/button"
@@ -81,12 +81,14 @@ export function PayNextButton({
 }) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const [optimisticPaidId, setOptimisticPaidId] = useOptimistic<string | null>(null)
   const next = nextUnpaidInstallment(movement.installments)
   if (!next || movement.creditCardId) return null
 
   const total = movement.installments.length
   const verb = kind === "income" ? "Cobrar" : "Pagar"
   const which = total > 1 ? ` cuota ${next.number}/${total}` : ""
+  const isOptimisticPaid = optimisticPaidId === next.id
 
   function handleClick(e: React.MouseEvent) {
     // La fila de escritorio despliega las cuotas al hacer clic: pagar no
@@ -95,6 +97,7 @@ export function PayNextButton({
     if (!next) return
     setError(null)
     startTransition(async () => {
+      setOptimisticPaidId(next.id)
       const result = await markInstallmentPaid({
         id: next.id,
         kind,
@@ -109,13 +112,25 @@ export function PayNextButton({
       <Button
         type="button"
         size="sm"
-        variant="outline"
+        variant={isOptimisticPaid ? "secondary" : "outline"}
         disabled={pending}
         aria-label={`${verb}${which} de ${movement.description}`}
         onClick={handleClick}
         onKeyDown={(e) => e.stopPropagation()}
+        className={
+          isOptimisticPaid
+            ? "border border-pulse-green/20 bg-pulse-green/10 text-pulse-green"
+            : undefined
+        }
       >
-        {label ?? verb}
+        {isOptimisticPaid ? (
+          <>
+            <Check />
+            {kind === "income" ? "Cobrada" : "Pagada"}
+          </>
+        ) : (
+          (label ?? verb)
+        )}
       </Button>
       {error && <p className="text-destructive text-xs">{error}</p>}
     </span>

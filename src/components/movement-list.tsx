@@ -1,8 +1,9 @@
 "use client"
 
-import { useCallback, useMemo, useState, useTransition } from "react"
+import { useCallback, useMemo, useOptimistic, useState, useTransition } from "react"
 import Link from "next/link"
 import { ChevronRight, CreditCard, Plus } from "lucide-react"
+import { toast } from "sonner"
 
 import { CategoryIconTile } from "@/components/category-icon-tile"
 import { DeleteMovementDialog } from "@/components/delete-movement-button"
@@ -20,6 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { useMediaQuery } from "@/hooks/use-media-query"
 import { categoryLabels, type CategoryLabel } from "@/lib/category-tree"
 import { type IsoDate } from "@/lib/dates"
 import { nextUnpaidInstallment } from "@/lib/installments"
@@ -33,6 +35,7 @@ import {
   sumFilterTotals,
   type DayMovementGroup,
   type FilterTotals,
+  type MovementGroup,
   type MovementGroupMode,
   type MovementSort,
   type SummaryTotals,
@@ -45,7 +48,7 @@ import {
 } from "@/lib/movement-query"
 import { summarizeMovementStatus } from "@/lib/movement-status"
 import { cn } from "@/lib/utils"
-import { fetchMovementListPage } from "@/server/actions/movements"
+import { deleteMovement, fetchMovementListPage } from "@/server/actions/movements"
 import type { CardOption } from "@/server/card-queries"
 import type { Category, MovementWithInstallments, TagSummary } from "@/server/queries"
 
@@ -70,6 +73,11 @@ type Props = {
   totals?: FilterTotals
   summaryTotals?: SummaryTotals
 }
+
+const EMPTY_DELETED_IDS: string[] = []
+const EMPTY_MOVEMENTS: MovementWithInstallments[] = []
+const EMPTY_DESKTOP_GROUPS: MovementGroup<MovementWithInstallments>[] = []
+const EMPTY_DAY_GROUPS: DayMovementGroup<MovementWithInstallments>[] = []
 
 const SKELETON_COLUMNS = ["Fecha", "Descripción", "Categoría", "Importe", "Estado"] as const
 
@@ -278,6 +286,10 @@ export function MovementList({
   totals,
   summaryTotals,
 }: Props) {
+  const isDesktop = useMediaQuery("(min-width: 1024px)")
+  const showDesktop = isDesktop !== false
+  const showMobile = isDesktop !== true
+
   const categoryLabel = useMemo(() => categoryLabels(categories), [categories])
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
   const cardNameById = useMemo(() => new Map(cards.map((c) => [c.id, c.name])), [cards])
@@ -294,6 +306,11 @@ export function MovementList({
   } | null>(null)
   const [deleting, setDeleting] = useState<MovementWithInstallments | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [optimisticDeletedIds, markOptimisticDeleted] = useOptimistic<string[], string>(
+    EMPTY_DELETED_IDS,
+    (prev, id) => (prev.includes(id) ? prev : [...prev, id]),
+  )
+  const [, startDeleteTransition] = useTransition()
 
   // Si llegan movimientos nuevos del servidor (cambio de filtro, recarga o
   // acción), reinicia el acumulado de "Cargar más" en móvil.
@@ -324,6 +341,19 @@ export function MovementList({
     setDeleting(movement)
   }, [])
 
+  function confirmDelete(target: MovementWithInstallments) {
+    setDeleting(null)
+    if (selectedId === target.id) setSelectedId(null)
+    startDeleteTransition(async () => {
+      markOptimisticDeleted(target.id)
+      setDeletingId(target.id)
+      const result = await deleteMovement(target.id)
+      setDeletingId((curr) => (curr === target.id ? null : curr))
+      if (result.ok) toast.success("Borrado", { description: target.description })
+      else toast.error(result.message)
+    })
+  }
+
   function handleLoadMore() {
     if (!kind || !query || loadedPage >= totalPages) return
     const nextPage = loadedPage + 1
@@ -337,25 +367,44 @@ export function MovementList({
     })
   }
 
-  const paidGroupLabel = kind === "income" ? "Cobrados" : "Pagados"
-  const desktopGroups = useMemo(
-    () => groupMovements(movements, groupBy, today, paidGroupLabel),
-    [movements, groupBy, today, paidGroupLabel],
-  )
-  const mobileMovements = useMemo(
-    () => (extraMovements.length === 0 ? movements : [...movements, ...extraMovements]),
-    [movements, extraMovements],
-  )
-  const mobileDayGroups = useMemo(
-    () => groupMovementsByDay(mobileMovements, today),
-    [mobileMovements, today],
-  )
-  const selectedMovement = useMemo(
-    () => (selectedId ? mobileMovements.find((m) => m.id === selectedId) ?? null : null),
-    [mobileMovements, selectedId],
+  const visibleMovements = useMemo(
+    () =>
+      optimisticDeletedIds.length === 0
+        ? movements
+        : movements.filter((m) => !optimisticDeletedIds.includes(m.id)),
+    [movements, optimisticDeletedIds],
   )
 
-  if (movements.length === 0) {
+  const paidGroupLabel = kind === "income" ? "Cobrados" : "Pagados"
+  const desktopGroups = useMemo(
+    () =>
+      showDesktop
+        ? groupMovements(visibleMovements, groupBy, today, paidGroupLabel)
+        : EMPTY_DESKTOP_GROUPS,
+    [showDesktop, visibleMovements, groupBy, today, paidGroupLabel],
+  )
+  const mobileMovements = useMemo(() => {
+    if (!showMobile) return EMPTY_MOVEMENTS
+    if (extraMovements.length === 0) return visibleMovements
+    const filteredExtra =
+      optimisticDeletedIds.length === 0
+        ? extraMovements
+        : extraMovements.filter((m) => !optimisticDeletedIds.includes(m.id))
+    return [...visibleMovements, ...filteredExtra]
+  }, [showMobile, visibleMovements, extraMovements, optimisticDeletedIds])
+  const mobileDayGroups = useMemo(
+    () => (showMobile ? groupMovementsByDay(mobileMovements, today) : EMPTY_DAY_GROUPS),
+    [showMobile, mobileMovements, today],
+  )
+  const selectedMovement = useMemo(
+    () =>
+      selectedId
+        ? (showMobile ? mobileMovements : visibleMovements).find((m) => m.id === selectedId) ?? null
+        : null,
+    [showMobile, mobileMovements, visibleMovements, selectedId],
+  )
+
+  if (visibleMovements.length === 0) {
     const clearHref =
       basePath && query
         ? buildMovementHref(
@@ -395,46 +444,50 @@ export function MovementList({
     )
   }
 
-  const tableKind = kind ?? assertInstallmentMovementKind(movements[0].kind)
+  const tableKind = kind ?? assertInstallmentMovementKind(visibleMovements[0].kind)
   const canLoadMore = Boolean(kind && query && loadedPage < totalPages)
 
   return (
     <>
-      <div className="hidden lg:block">
-        <MovementTable
-          kind={tableKind}
-          groups={desktopGroups}
-          categories={categories}
-          categoryLabel={categoryLabel}
+      {showDesktop && (
+        <div className="hidden lg:block">
+          <MovementTable
+            kind={tableKind}
+            groups={desktopGroups}
+            categories={categories}
+            categoryLabel={categoryLabel}
+            cardNameById={cardNameById}
+            today={today}
+            expanded={expanded}
+            toggle={toggle}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+            deletingId={deletingId}
+            basePath={basePath}
+            query={query}
+            defaultSort={defaultSort}
+            extraParams={extraParams}
+            availableTags={tags}
+            totals={totals}
+            summaryTotals={summaryTotals}
+          />
+        </div>
+      )}
+
+      {showMobile && (
+        <MovementCards
+          dayGroups={mobileDayGroups}
           cardNameById={cardNameById}
+          categoryLabel={categoryLabel}
+          categoryById={categoryById}
           today={today}
-          expanded={expanded}
-          toggle={toggle}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-          deletingId={deletingId}
-          basePath={basePath}
-          query={query}
-          defaultSort={defaultSort}
-          extraParams={extraParams}
-          availableTags={tags}
+          onSelect={setSelectedId}
           totals={totals}
-          summaryTotals={summaryTotals}
+          showTotalsFooter={kind !== "all"}
         />
-      </div>
+      )}
 
-      <MovementCards
-        dayGroups={mobileDayGroups}
-        cardNameById={cardNameById}
-        categoryLabel={categoryLabel}
-        categoryById={categoryById}
-        today={today}
-        onSelect={setSelectedId}
-        totals={totals}
-        showTotalsFooter={kind !== "all"}
-      />
-
-      {canLoadMore && (
+      {showMobile && canLoadMore && (
         <div className="flex flex-col items-center gap-2 lg:hidden">
           {totalCount !== undefined && (
             <p className="text-muted-foreground text-xs tabular-nums">
@@ -491,7 +544,7 @@ export function MovementList({
           onOpenChange={(open) => {
             if (!open) setDeleting(null)
           }}
-          onPendingChange={(p) => setDeletingId(p ? deleting.id : null)}
+          onConfirm={() => confirmDelete(deleting)}
         />
       )}
     </>

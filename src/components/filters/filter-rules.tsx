@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { ChevronDown, CreditCard } from "lucide-react"
 
 import { CategoryBadge } from "@/components/category-badge"
@@ -295,12 +295,15 @@ export function RuleValueEditor(props: EditorProps) {
 export function RuleValueControl(props: EditorProps) {
   const { field, query, categories, cards, tags = [] } = props
   const [open, setOpen] = useState(false)
+  const labels = useMemo(
+    () => (field === "category" ? categoryLabels(categories) : null),
+    [field, categories],
+  )
   if (field === "amount") return <AmountEditor {...props} />
 
   const active = isRuleActive(field, query)
-  const labels = categoryLabels(categories)
   const single =
-    field === "category" && query.categoryIds.length === 1
+    field === "category" && query.categoryIds.length === 1 && labels
       ? labels.get(query.categoryIds[0])
       : undefined
   const valueText = ruleValueText(field, query, categories, cards, tags)
@@ -330,13 +333,15 @@ export function RuleValueControl(props: EditorProps) {
         <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-2">
-        <RuleValueEditor
-          {...props}
-          onChange={(patch) => {
-            props.onChange(patch)
-            if (field !== "category" && field !== "tags") setOpen(false)
-          }}
-        />
+        {open && (
+          <RuleValueEditor
+            {...props}
+            onChange={(patch) => {
+              props.onChange(patch)
+              if (field !== "category" && field !== "tags") setOpen(false)
+            }}
+          />
+        )}
       </PopoverContent>
     </Popover>
   )

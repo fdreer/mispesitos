@@ -1,5 +1,6 @@
 "use client"
 
+import { useMemo } from "react"
 import { CategoryBadge } from "@/components/category-badge"
 import { TagBadge } from "@/components/tag-badges"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -65,22 +66,27 @@ export function CategoryChecklist({
   onToggle: (id: string) => void
   searchTerm: string
 }) {
-  const labels = categoryLabels(categories)
-  const tree = buildCategoryTree(categories)
-  const selectedSet = new Set(selectedIds)
-  const fullChildrenById = new Map(tree.map((node) => [node.id, node.children]))
-  const q = normalizeSearch(searchTerm)
+  const labels = useMemo(() => categoryLabels(categories), [categories])
+  const tree = useMemo(() => buildCategoryTree(categories), [categories])
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
+  const fullChildrenById = useMemo(
+    () => new Map(tree.map((node) => [node.id, node.children])),
+    [tree],
+  )
 
-  const filteredTree = tree
-    .map((node) => {
-      if (!q) return node
-      const parentMatches = normalizeSearch(node.name).includes(q)
-      if (parentMatches) return node
-      const matchingChildren = node.children.filter((c) => normalizeSearch(c.name).includes(q))
-      if (matchingChildren.length === 0) return null
-      return { ...node, children: matchingChildren }
-    })
-    .filter((n): n is NonNullable<typeof n> => n !== null)
+  const filteredTree = useMemo(() => {
+    const q = normalizeSearch(searchTerm)
+    if (!q) return tree
+    return tree
+      .map((node) => {
+        const parentMatches = normalizeSearch(node.name).includes(q)
+        if (parentMatches) return node
+        const matchingChildren = node.children.filter((c) => normalizeSearch(c.name).includes(q))
+        if (matchingChildren.length === 0) return null
+        return { ...node, children: matchingChildren }
+      })
+      .filter((n): n is NonNullable<typeof n> => n !== null)
+  }, [tree, searchTerm])
 
   if (filteredTree.length === 0) {
     return <p className="text-muted-foreground py-4 text-center text-xs">Sin categorías.</p>
@@ -171,9 +177,11 @@ export function TagChecklist({
   onToggle: (id: string) => void
   searchTerm: string
 }) {
-  const selectedSet = new Set(selectedIds)
-  const q = normalizeSearch(searchTerm)
-  const filtered = q ? tags.filter((t) => normalizeSearch(t.name).includes(q)) : tags
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
+  const filtered = useMemo(() => {
+    const q = normalizeSearch(searchTerm)
+    return q ? tags.filter((t) => normalizeSearch(t.name).includes(q)) : tags
+  }, [tags, searchTerm])
 
   if (filtered.length === 0) {
     return <p className="text-muted-foreground py-4 text-center text-xs">Sin etiquetas.</p>

@@ -61,6 +61,7 @@ function CardForm({ card, onClose }: { card?: EditableCard; onClose: () => void 
     null,
   )
   const [limit, setLimit] = useState(centsToAmountInput(card?.creditLimitCents ?? null))
+  const [autoFocusName] = useState(() => !isCoarsePointer())
   const errors = state && !state.ok ? (state.fieldErrors ?? {}) : {}
 
   useActionSuccess(state, () => {
@@ -91,7 +92,7 @@ function CardForm({ card, onClose }: { card?: EditableCard; onClose: () => void 
           maxLength={60}
           defaultValue={card?.name ?? ""}
           placeholder="Visa Galicia"
-          autoFocus={!isCoarsePointer()}
+          autoFocus={autoFocusName}
           aria-invalid={errors.name !== undefined}
           className="h-10"
         />

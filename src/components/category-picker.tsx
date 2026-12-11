@@ -41,6 +41,18 @@ type Placement = {
   style?: CSSProperties
 }
 
+function placementEqual(a: Placement, b: Placement): boolean {
+  if (a.up !== b.up || a.listMax !== b.listMax) return false
+  if (a.style === b.style) return true
+  if (!a.style || !b.style) return false
+  return (
+    a.style.left === b.style.left &&
+    a.style.width === b.style.width &&
+    a.style.top === b.style.top &&
+    a.style.bottom === b.style.bottom
+  )
+}
+
 /**
  * Lo visible alrededor del selector: el primer ancestro que scrollea (el
  * cuerpo del modal), o la ventana si no hay ninguno.
@@ -177,10 +189,17 @@ export function CategoryPicker({
   // `keepId`: editando, la categoría del movimiento puede estar archivada y
   // tiene que seguir apareciendo, o guardar lo movería de categoría.
   const groups = useMemo(
-    () => selectorGroups(categories, { keepId: value, query }),
-    [categories, value, query],
+    () => (open ? selectorGroups(categories, { keepId: value, query }) : []),
+    [open, categories, value, query],
   )
-  const options = useMemo(() => flattenSelectorGroups(groups), [groups])
+  const options = useMemo(
+    () => (open ? flattenSelectorGroups(groups) : []),
+    [open, groups],
+  )
+  const optionIndexById = useMemo(
+    () => new Map(options.map((c, i) => [c.id, i])),
+    [options],
+  )
   const selected = labels.get(value)
 
   function openPanel() {
@@ -279,7 +298,8 @@ export function CategoryPicker({
       const room = (up ? above : below) - PANEL_CHROME
       const listMax = Math.max(LIST_MIN, Math.min(LIST_MAX, room))
       if (!host) {
-        setPlacement({ up, listMax })
+        const next: Placement = { up, listMax }
+        setPlacement((prev) => (placementEqual(prev, next) ? prev : next))
         return
       }
       const frame = host.getBoundingClientRect()
@@ -288,7 +308,7 @@ export function CategoryPicker({
       const minLeft = VIEWPORT_MARGIN - frame.left
       const maxLeft = vw - VIEWPORT_MARGIN - width - frame.left
       const left = Math.max(minLeft, Math.min(trigger.left - frame.left, maxLeft))
-      setPlacement({
+      const next: Placement = {
         up,
         listMax,
         style: {
@@ -298,21 +318,31 @@ export function CategoryPicker({
             ? { bottom: frame.bottom - trigger.top + PANEL_GAP }
             : { top: trigger.bottom - frame.top + PANEL_GAP }),
         },
-      })
+      }
+      setPlacement((prev) => (placementEqual(prev, next) ? prev : next))
     }
     measure()
     if (!host) return
+    let rafId: number | null = null
+    const scheduleMeasure = () => {
+      if (rafId !== null) return
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null
+        measure()
+      })
+    }
     // Captura: el scroll del cuerpo del modal no burbujea hasta `window`.
-    window.addEventListener("scroll", measure, true)
-    window.addEventListener("resize", measure)
+    window.addEventListener("scroll", scheduleMeasure, true)
+    window.addEventListener("resize", scheduleMeasure)
     const visualVp = window.visualViewport
-    visualVp?.addEventListener("resize", measure)
-    visualVp?.addEventListener("scroll", measure)
+    visualVp?.addEventListener("resize", scheduleMeasure)
+    visualVp?.addEventListener("scroll", scheduleMeasure)
     return () => {
-      window.removeEventListener("scroll", measure, true)
-      window.removeEventListener("resize", measure)
-      visualVp?.removeEventListener("resize", measure)
-      visualVp?.removeEventListener("scroll", measure)
+      if (rafId !== null) window.cancelAnimationFrame(rafId)
+      window.removeEventListener("scroll", scheduleMeasure, true)
+      window.removeEventListener("resize", scheduleMeasure)
+      visualVp?.removeEventListener("resize", scheduleMeasure)
+      visualVp?.removeEventListener("scroll", scheduleMeasure)
     }
   }, [open, host, mobileSheet])
 
@@ -321,7 +351,7 @@ export function CategoryPicker({
   }, [open, host, mobileSheet, placement])
 
   function renderOption(category: PickerCategory, indented: boolean) {
-    const index = options.indexOf(category)
+    const index = optionIndexById.get(category.id) ?? -1
     const isSelected = category.id === value
     const Icon = categoryIcon(category.icon)
     return (

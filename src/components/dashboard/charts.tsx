@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useMemo, useState } from "react"
+import { memo, useId, useMemo, useState } from "react"
 import { ChevronRight } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from "recharts"
 
@@ -34,10 +34,15 @@ const MONTHLY_CONFIG = {
 
 const PIE_CONFIG = { value: { label: "Importe" } } satisfies ChartConfig
 
+const CURRENCY_OPTIONS = [
+  { value: "ARS", label: "$" },
+  { value: "USD", label: "US$" },
+] as const
+
 const groupColor = (g: { name: string; hue: number | null }) =>
   hueColor(g.hue ?? categoryHue(g.name))
 
-export function CategoryPie({
+export const CategoryPie = memo(function CategoryPie({
   data,
 }: {
   data: { ars: SpendGroup[]; usd: SpendGroup[] }
@@ -75,10 +80,7 @@ export function CategoryPie({
           size="sm"
           value={currency}
           onChange={setCurrency}
-          options={[
-            { value: "ARS", label: "$" },
-            { value: "USD", label: "US$" },
-          ]}
+          options={CURRENCY_OPTIONS}
         />
       </div>
       {active.length === 0 ? (
@@ -89,7 +91,14 @@ export function CategoryPie({
         <>
           <ChartContainer config={PIE_CONFIG} className="aspect-auto h-[200px] w-full">
             <PieChart>
-              <Pie data={chartData} dataKey="value" nameKey="name" outerRadius={80} stroke="var(--card)">
+              <Pie
+                data={chartData}
+                dataKey="value"
+                nameKey="name"
+                outerRadius={80}
+                stroke="var(--card)"
+                isAnimationActive={false}
+              >
                 {chartData.map((d) => (
                   <Cell key={d.name} fill={d.fill} />
                 ))}
@@ -102,7 +111,7 @@ export function CategoryPie({
       )}
     </div>
   )
-}
+})
 
 function CategoryBreakdown({
   data,
@@ -186,7 +195,7 @@ function CategoryBreakdown({
   )
 }
 
-export function MonthlyBars({
+export const MonthlyBars = memo(function MonthlyBars({
   data,
 }: {
   data: { ars: MonthlyBarPoint[]; usd: MonthlyBarPoint[] }
@@ -212,10 +221,7 @@ export function MonthlyBars({
           size="sm"
           value={currency}
           onChange={setCurrency}
-          options={[
-            { value: "ARS", label: "$" },
-            { value: "USD", label: "US$" },
-          ]}
+          options={CURRENCY_OPTIONS}
         />
       </div>
       <ChartContainer config={MONTHLY_CONFIG} className="aspect-auto h-[220px] w-full">
@@ -231,10 +237,10 @@ export function MonthlyBars({
           />
           <ChartTooltip content={<ChartTooltipContent formatter={formatter} />} />
           <ChartLegend content={<ChartLegendContent />} />
-          <Bar dataKey="Ingresos" fill="var(--color-Ingresos)" radius={4} />
-          <Bar dataKey="Egresos" fill="var(--color-Egresos)" radius={4} />
+          <Bar dataKey="Ingresos" fill="var(--color-Ingresos)" radius={4} isAnimationActive={false} />
+          <Bar dataKey="Egresos" fill="var(--color-Egresos)" radius={4} isAnimationActive={false} />
         </BarChart>
       </ChartContainer>
     </div>
   )
-}
+})

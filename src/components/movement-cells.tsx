@@ -1,8 +1,8 @@
 "use client"
 
-import { useOptimistic, useRef, useState, useTransition, type ReactNode } from "react"
+import { useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react"
 import Link from "next/link"
-import { es } from "date-fns/locale"
+import { es } from "date-fns/locale/es"
 import { CalendarIcon, Check, CreditCard, Plus, Tag, Undo2, X } from "lucide-react"
 import { toast } from "sonner"
 
@@ -118,6 +118,7 @@ async function savePatch(
 
 function CategoryPopoverBody({
   categories,
+  kind,
   categoryLabel,
   currentCategoryId,
   keepId,
@@ -126,6 +127,7 @@ function CategoryPopoverBody({
   onChoose,
 }: {
   categories: Category[]
+  kind: string
   categoryLabel: Map<string, CategoryLabel>
   currentCategoryId: string | null
   keepId: string | null
@@ -133,7 +135,14 @@ function CategoryPopoverBody({
   onQueryChange: (next: string) => void
   onChoose: (id: string) => void
 }) {
-  const groups = selectorGroups(categories, { keepId, query })
+  const compatible = useMemo(
+    () => categories.filter((c) => c.kind === kind),
+    [categories, kind],
+  )
+  const groups = useMemo(
+    () => selectorGroups(compatible, { keepId, query }),
+    [compatible, keepId, query],
+  )
 
   function option(c: Category, nested: boolean) {
     const l = categoryLabel.get(c.id)
@@ -208,7 +217,6 @@ function CategoryCell({
   const [pending, startTransition] = useTransition()
   const [categoryId, setOptimistic] = useOptimistic(movement.categoryId)
   const label = categoryId ? categoryLabel.get(categoryId) : undefined
-  const compatibleCategories = categories.filter((c) => c.kind === movement.kind)
 
   function choose(id: string) {
     setOpen(false)
@@ -250,7 +258,8 @@ function CategoryCell({
         <PopoverContent align="start" className="w-64 p-2">
           {open && (
             <CategoryPopoverBody
-              categories={compatibleCategories}
+              categories={categories}
+              kind={movement.kind}
               categoryLabel={categoryLabel}
               currentCategoryId={categoryId}
               keepId={movement.categoryId}
@@ -305,13 +314,15 @@ function DateCell({ movement }: { movement: MovementWithInstallments }) {
           {formatIsoForDisplay(date)}
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto p-0">
-          <Calendar
-            mode="single"
-            locale={es}
-            selected={isoToDate(date)}
-            defaultMonth={isoToDate(date)}
-            onSelect={choose}
-          />
+          {open && (
+            <Calendar
+              mode="single"
+              locale={es}
+              selected={isoToDate(date)}
+              defaultMonth={isoToDate(date)}
+              onSelect={choose}
+            />
+          )}
         </PopoverContent>
       </Popover>
     </StopRowToggle>
@@ -457,6 +468,134 @@ function MenuButton({
   )
 }
 
+function StatusPopoverBody({
+  movement,
+  kind,
+  today,
+  single,
+  singlePaid,
+  singlePaidDate,
+  view,
+  pending,
+  onSetView,
+  onClose,
+  onMark,
+  onUnmark,
+}: {
+  movement: MovementWithInstallments
+  kind: "income" | "expense"
+  today: IsoDate
+  single: MovementWithInstallments["installments"][number] | null
+  singlePaid: boolean
+  singlePaidDate: IsoDate | null
+  view: "menu" | "calendar"
+  pending: boolean
+  onSetView: (view: "menu" | "calendar") => void
+  onClose: () => void
+  onMark: (date?: IsoDate) => void
+  onUnmark: () => void
+}) {
+  const currency = assertCurrency(movement.currency)
+  const word = paidWord(kind)
+
+  if (movement.creditCardId) {
+    const periods = [
+      ...new Set(
+        movement.installments
+          .filter((i) => i.statementPeriod)
+          .map((i) => i.statementPeriod as string),
+      ),
+    ]
+    return (
+      <div className="space-y-0.5">
+        <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
+          Las cuotas de tarjeta se pagan con el resumen.
+        </p>
+        {periods.map((p) => (
+          <Link
+            key={p}
+            href={`/tarjetas/${movement.creditCardId}?periodo=${p}`}
+            onClick={onClose}
+            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent/60"
+          >
+            <CreditCard className="size-3.5 text-muted-foreground" aria-hidden />
+            Resumen {formatPeriod(p)}
+          </Link>
+        ))}
+      </div>
+    )
+  }
+
+  if (single) {
+    if (view === "calendar") {
+      return (
+        <div>
+          <p className="px-3 pt-3 text-xs text-muted-foreground">
+            ¿Qué día {kind === "income" ? "la cobraste" : "la pagaste"}?
+          </p>
+          <Calendar
+            mode="single"
+            locale={es}
+            defaultMonth={isoToDate(today)}
+            disabled={{ after: isoToDate(today) }}
+            onSelect={(d) => d && onMark(dateToIso(d))}
+          />
+        </div>
+      )
+    }
+    if (singlePaid) {
+      return (
+        <div className="space-y-0.5">
+          <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
+            {word}
+            {singlePaidDate && ` · ${formatShortDate(singlePaidDate, today)}`}
+          </p>
+          <MenuButton onClick={onUnmark} disabled={pending}>
+            <Undo2 aria-hidden />
+            Desmarcar
+          </MenuButton>
+        </div>
+      )
+    }
+    return (
+      <div className="space-y-0.5">
+        <MenuButton onClick={() => onMark()} disabled={pending}>
+          <Check aria-hidden />
+          {kind === "income" ? "Marcar cobrada hoy" : "Marcar pagada hoy"}
+        </MenuButton>
+        <MenuButton onClick={() => onSetView("calendar")} disabled={pending}>
+          <CalendarIcon aria-hidden />
+          Elegir fecha…
+        </MenuButton>
+      </div>
+    )
+  }
+
+  return (
+    <ul className="max-h-72 space-y-1 overflow-y-auto">
+      {movement.installments.map((i) => (
+        <li key={i.id} className="flex items-center justify-between gap-3 rounded-md px-2 py-1 text-sm">
+          <span className="min-w-0">
+            <span className="block">Cuota {i.number}</span>
+            <span className="block text-xs text-muted-foreground tabular-nums">
+              {formatIsoForDisplay(i.dueDate)} · {formatMoney(i.amountCents, currency)}
+            </span>
+          </span>
+          <InstallmentPaidButton
+            id={i.id}
+            paid={i.paid}
+            paidDate={i.paidDate}
+            today={today}
+            number={i.number}
+            description={movement.description}
+            kind={kind}
+          />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function StatusCell({
   movement,
   kind,
@@ -469,10 +608,15 @@ function StatusCell({
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<"menu" | "calendar">("menu")
   const [pending, startTransition] = useTransition()
-  const summary = summarizeMovementStatus(movement.installments, today)
-  const currency = assertCurrency(movement.currency)
-  const word = paidWord(kind)
   const single = movement.installments.length === 1 ? movement.installments[0] : null
+  const [optimisticSingle, setOptimisticSingle] = useOptimistic(
+    single ? { paid: single.paid, paidDate: single.paidDate } : null,
+  )
+  const effectiveInstallments =
+    single && optimisticSingle
+      ? [{ ...single, paid: optimisticSingle.paid, paidDate: optimisticSingle.paidDate }]
+      : movement.installments
+  const summary = summarizeMovementStatus(effectiveInstallments, today)
 
   function close() {
     setOpen(false)
@@ -483,6 +627,7 @@ function StatusCell({
     if (!single) return
     close()
     startTransition(async () => {
+      setOptimisticSingle({ paid: true, paidDate: date ?? today })
       const r = await markInstallmentPaid({
         id: single.id,
         kind,
@@ -498,6 +643,7 @@ function StatusCell({
     const previousDate = single.paidDate ?? undefined
     close()
     startTransition(async () => {
+      setOptimisticSingle({ paid: false, paidDate: null })
       const r = await setInstallmentPaid(single.id, false)
       if (!r.ok) {
         toast.error(r.message)
@@ -514,97 +660,6 @@ function StatusCell({
         },
       })
     })
-  }
-
-  let content: ReactNode
-  if (movement.creditCardId) {
-    const periods = [
-      ...new Set(
-        movement.installments
-          .filter((i) => i.statementPeriod)
-          .map((i) => i.statementPeriod as string),
-      ),
-    ]
-    content = (
-      <div className="space-y-0.5">
-        <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
-          Las cuotas de tarjeta se pagan con el resumen.
-        </p>
-        {periods.map((p) => (
-          <Link
-            key={p}
-            href={`/tarjetas/${movement.creditCardId}?periodo=${p}`}
-            onClick={close}
-            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent/60"
-          >
-            <CreditCard className="size-3.5 text-muted-foreground" aria-hidden />
-            Resumen {formatPeriod(p)}
-          </Link>
-        ))}
-      </div>
-    )
-  } else if (single) {
-    content =
-      view === "calendar" ? (
-        <div>
-          <p className="px-3 pt-3 text-xs text-muted-foreground">
-            ¿Qué día {kind === "income" ? "la cobraste" : "la pagaste"}?
-          </p>
-          <Calendar
-            mode="single"
-            locale={es}
-            defaultMonth={isoToDate(today)}
-            disabled={{ after: isoToDate(today) }}
-            onSelect={(d) => d && mark(dateToIso(d))}
-          />
-        </div>
-      ) : single.paid ? (
-        <div className="space-y-0.5">
-          <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
-            {word}
-            {single.paidDate && ` · ${formatShortDate(single.paidDate, today)}`}
-          </p>
-          <MenuButton onClick={unmark} disabled={pending}>
-            <Undo2 aria-hidden />
-            Desmarcar
-          </MenuButton>
-        </div>
-      ) : (
-        <div className="space-y-0.5">
-          <MenuButton onClick={() => mark()} disabled={pending}>
-            <Check aria-hidden />
-            {kind === "income" ? "Marcar cobrada hoy" : "Marcar pagada hoy"}
-          </MenuButton>
-          <MenuButton onClick={() => setView("calendar")} disabled={pending}>
-            <CalendarIcon aria-hidden />
-            Elegir fecha…
-          </MenuButton>
-        </div>
-      )
-  } else {
-    content = (
-      <ul className="max-h-72 space-y-1 overflow-y-auto">
-        {movement.installments.map((i) => (
-          <li key={i.id} className="flex items-center justify-between gap-3 rounded-md px-2 py-1 text-sm">
-            <span className="min-w-0">
-              <span className="block">Cuota {i.number}</span>
-              <span className="block text-xs text-muted-foreground tabular-nums">
-                {formatIsoForDisplay(i.dueDate)} · {formatMoney(i.amountCents, currency)}
-              </span>
-            </span>
-            <InstallmentPaidButton
-              id={i.id}
-              paid={i.paid}
-              paidDate={i.paidDate}
-              today={today}
-              number={i.number}
-              description={movement.description}
-              kind={kind}
-            />
-          </li>
-        ))}
-      </ul>
-    )
   }
 
   return (
@@ -632,7 +687,22 @@ function StatusCell({
           align="start"
           className={cn("p-1.5", view === "calendar" ? "w-auto p-0" : single || movement.creditCardId ? "w-56" : "w-80")}
         >
-          {content}
+          {open && (
+            <StatusPopoverBody
+              movement={movement}
+              kind={kind}
+              today={today}
+              single={single}
+              singlePaid={optimisticSingle?.paid ?? false}
+              singlePaidDate={optimisticSingle?.paidDate ?? null}
+              view={view}
+              pending={pending}
+              onSetView={setView}
+              onClose={close}
+              onMark={mark}
+              onUnmark={unmark}
+            />
+          )}
         </PopoverContent>
       </Popover>
     </StopRowToggle>
@@ -640,6 +710,134 @@ function StatusCell({
 }
 
 // --- Etiquetas inline --------------------------------------------------------
+
+function TagPopoverBody({
+  tags,
+  availableTags,
+  query,
+  onQueryChange,
+  onCommitTags,
+}: {
+  tags: TagSummary[]
+  availableTags: TagSummary[]
+  query: string
+  onQueryChange: (next: string) => void
+  onCommitTags: (nextNames: string[], optimisticNext: TagSummary[]) => void
+}) {
+  const selectedNames = tags.map((t) => t.name)
+  const atLimit = selectedNames.length >= MAX_TAGS_PER_MOVEMENT
+  const normalized = normalizeTagName(query)
+  const search = query.trim().replace(/^#+/, "").trim().replace(/\s+/g, " ").toLowerCase()
+
+  const options = availableTags.filter(
+    (t) => !selectedNames.includes(t.name) && (search === "" || t.name.includes(search)),
+  )
+  const canCreate =
+    !atLimit &&
+    normalized !== null &&
+    !selectedNames.includes(normalized) &&
+    !availableTags.some((t) => t.name === normalized)
+
+  function addTag(raw: string) {
+    if (atLimit) return
+    const clean = normalizeTagName(raw)
+    if (!clean || selectedNames.includes(clean)) return
+    const existing = availableTags.find((t) => t.name === clean)
+    const nextItem: TagSummary = existing ?? { id: `optimistic-${clean}`, name: clean, color: null }
+    onQueryChange("")
+    onCommitTags([...selectedNames, clean], [...tags, nextItem])
+  }
+
+  function removeTag(name: string) {
+    onCommitTags(
+      selectedNames.filter((n) => n !== name),
+      tags.filter((t) => t.name !== name),
+    )
+  }
+
+  return (
+    <div className="space-y-2">
+      {tags.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {tags.map((t) => (
+            <TagBadge
+              key={t.id}
+              name={t.name}
+              color={t.color}
+              className="h-6 pr-1 pl-2 text-xs"
+            >
+              <button
+                type="button"
+                aria-label={`Quitar etiqueta ${t.name}`}
+                onClick={() => removeTag(t.name)}
+                className="inline-flex size-3.5 cursor-pointer items-center justify-center rounded-full opacity-75 hover:opacity-100"
+              >
+                <X className="size-2.5" />
+              </button>
+            </TagBadge>
+          ))}
+        </div>
+      )}
+      <Input
+        autoFocus
+        value={query}
+        disabled={atLimit}
+        onChange={(e) => onQueryChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault()
+            if (options[0]) addTag(options[0].name)
+            else if (canCreate && normalized) addTag(normalized)
+          }
+        }}
+        placeholder={
+          atLimit
+            ? `Máximo ${MAX_TAGS_PER_MOVEMENT} etiquetas`
+            : "Busca o añade etiquetas..."
+        }
+        aria-label="Buscar o añadir etiqueta"
+        className="h-8"
+      />
+      {(options.length > 0 || canCreate) && (
+        <div>
+          <p className="px-1.5 pb-1 text-xs text-muted-foreground">
+            Selecciona una opción
+          </p>
+          <div
+            role="listbox"
+            aria-label="Etiquetas disponibles"
+            className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto p-0.5"
+          >
+            {options.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="option"
+                aria-selected={false}
+                onClick={() => addTag(t.name)}
+                className="inline-flex cursor-pointer rounded-full outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <TagBadge name={t.name} color={t.color} className="h-6" />
+              </button>
+            ))}
+            {canCreate && normalized && (
+              <button
+                type="button"
+                role="option"
+                aria-selected={false}
+                onClick={() => addTag(normalized)}
+                className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border border-dashed border-foreground/20 px-2.5 text-xs text-muted-foreground hover:border-foreground/40 hover:text-paper focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <Plus className="size-3" aria-hidden />
+                <span>Crear «{normalized}»</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
 
 function DescriptionCell({
   movement,
@@ -657,20 +855,6 @@ function DescriptionCell({
   const [pending, startTransition] = useTransition()
   const [tags, setOptimisticTags] = useOptimistic(movement.tags)
 
-  const selectedNames = tags.map((t) => t.name)
-  const atLimit = selectedNames.length >= MAX_TAGS_PER_MOVEMENT
-  const normalized = normalizeTagName(query)
-  const search = query.trim().replace(/^#+/, "").trim().replace(/\s+/g, " ").toLowerCase()
-
-  const options = availableTags.filter(
-    (t) => !selectedNames.includes(t.name) && (search === "" || t.name.includes(search)),
-  )
-  const canCreate =
-    !atLimit &&
-    normalized !== null &&
-    !selectedNames.includes(normalized) &&
-    !availableTags.some((t) => t.name === normalized)
-
   function commitTags(nextNames: string[], optimisticNext: TagSummary[]) {
     const previousNames = movement.tags.map((t) => t.name)
     startTransition(async () => {
@@ -682,23 +866,6 @@ function DescriptionCell({
         "Etiquetas actualizadas",
       )
     })
-  }
-
-  function addTag(raw: string) {
-    if (atLimit) return
-    const clean = normalizeTagName(raw)
-    if (!clean || selectedNames.includes(clean)) return
-    const existing = availableTags.find((t) => t.name === clean)
-    const nextItem: TagSummary = existing ?? { id: `optimistic-${clean}`, name: clean, color: null }
-    setQuery("")
-    commitTags([...selectedNames, clean], [...tags, nextItem])
-  }
-
-  function removeTag(name: string) {
-    commitTags(
-      selectedNames.filter((n) => n !== name),
-      tags.filter((t) => t.name !== name),
-    )
   }
 
   return (
@@ -737,86 +904,13 @@ function DescriptionCell({
           </PopoverTrigger>
           <PopoverContent align="start" className="w-64 p-2">
             {open && (
-              <div className="space-y-2">
-                {tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1">
-                    {tags.map((t) => (
-                      <TagBadge
-                        key={t.id}
-                        name={t.name}
-                        color={t.color}
-                        className="h-6 pr-1 pl-2 text-xs"
-                      >
-                        <button
-                          type="button"
-                          aria-label={`Quitar etiqueta ${t.name}`}
-                          onClick={() => removeTag(t.name)}
-                          className="inline-flex size-3.5 cursor-pointer items-center justify-center rounded-full opacity-75 hover:opacity-100"
-                        >
-                          <X className="size-2.5" />
-                        </button>
-                      </TagBadge>
-                    ))}
-                  </div>
-                )}
-                <Input
-                  autoFocus
-                  value={query}
-                  disabled={atLimit}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault()
-                      if (options[0]) addTag(options[0].name)
-                      else if (canCreate && normalized) addTag(normalized)
-                    }
-                  }}
-                  placeholder={
-                    atLimit
-                      ? `Máximo ${MAX_TAGS_PER_MOVEMENT} etiquetas`
-                      : "Busca o añade etiquetas..."
-                  }
-                  aria-label="Buscar o añadir etiqueta"
-                  className="h-8"
-                />
-                {(options.length > 0 || canCreate) && (
-                  <div>
-                    <p className="px-1.5 pb-1 text-xs text-muted-foreground">
-                      Selecciona una opción
-                    </p>
-                    <div
-                      role="listbox"
-                      aria-label="Etiquetas disponibles"
-                      className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto p-0.5"
-                    >
-                      {options.map((t) => (
-                        <button
-                          key={t.id}
-                          type="button"
-                          role="option"
-                          aria-selected={false}
-                          onClick={() => addTag(t.name)}
-                          className="inline-flex cursor-pointer rounded-full outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <TagBadge name={t.name} color={t.color} className="h-6" />
-                        </button>
-                      ))}
-                      {canCreate && normalized && (
-                        <button
-                          type="button"
-                          role="option"
-                          aria-selected={false}
-                          onClick={() => addTag(normalized)}
-                          className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border border-dashed border-foreground/20 px-2.5 text-xs text-muted-foreground hover:border-foreground/40 hover:text-paper focus-visible:outline-2 focus-visible:outline-ring"
-                        >
-                          <Plus className="size-3" aria-hidden />
-                          <span>Crear «{normalized}»</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <TagPopoverBody
+                tags={tags}
+                availableTags={availableTags}
+                query={query}
+                onQueryChange={setQuery}
+                onCommitTags={commitTags}
+              />
             )}
           </PopoverContent>
         </Popover>

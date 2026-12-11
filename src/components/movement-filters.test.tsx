@@ -10,10 +10,10 @@ import { dateToIso } from "@/lib/dates"
 import { parseMovementQuery } from "@/lib/movement-query"
 import type { CardOption } from "@/server/card-queries"
 
-const push = vi.fn()
+const replace = vi.fn()
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push, refresh: () => {} }),
+  useRouter: () => ({ replace, refresh: () => {} }),
 }))
 
 Element.prototype.hasPointerCapture ??= () => false
@@ -58,7 +58,7 @@ function montar(
   cards: CardOption[] = TARJETAS,
   today = HOY,
 ) {
-  push.mockClear()
+  replace.mockClear()
   return render(
     <MovementFilters
       basePath="/egresos"
@@ -84,12 +84,12 @@ describe("MovementFilters", () => {
     fireEvent.change(screen.getByLabelText("Buscar"), { target: { value: "kio" } })
     fireEvent.change(screen.getByLabelText("Buscar"), { target: { value: "kiosco" } })
 
-    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(400)
 
-    expect(push).toHaveBeenCalledTimes(1)
-    expect(push).toHaveBeenCalledWith("/egresos?search=kiosco")
+    expect(replace).toHaveBeenCalledTimes(1)
+    expect(replace).toHaveBeenCalledWith("/egresos?search=kiosco", { scroll: false })
   })
 
   it("desmontar mientras el buscador espera no navega después", () => {
@@ -101,7 +101,7 @@ describe("MovementFilters", () => {
     unmount()
     vi.advanceTimersByTime(400)
 
-    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
   })
 
   it("un solo click en el calendario no navega; cerrar el popover lo aplica como filtro abierto", () => {
@@ -111,12 +111,12 @@ describe("MovementFilters", () => {
     const day = dayInCurrentMonth(10)
     fireEvent.click(getDayButton(day))
 
-    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
 
     fireEvent.click(getPeriodoTrigger())
 
     const iso = dateToIso(day)
-    expect(push).toHaveBeenCalledWith(`/egresos?from=${iso}`)
+    expect(replace).toHaveBeenCalledWith(`/egresos?from=${iso}`, { scroll: false })
   })
 
   it("completar un rango de varios días con dos clicks en la misma apertura navega una sola vez", () => {
@@ -125,17 +125,18 @@ describe("MovementFilters", () => {
     fireEvent.click(getPeriodoTrigger())
     const dayFrom = dayInCurrentMonth(5)
     fireEvent.click(getDayButton(dayFrom))
-    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
 
     const dayTo = dayInCurrentMonth(20)
     fireEvent.click(getDayButton(dayTo))
-    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
 
     fireEvent.click(getPeriodoTrigger())
 
-    expect(push).toHaveBeenCalledTimes(1)
-    expect(push).toHaveBeenCalledWith(
+    expect(replace).toHaveBeenCalledTimes(1)
+    expect(replace).toHaveBeenCalledWith(
       `/egresos?from=${dateToIso(dayFrom)}&to=${dateToIso(dayTo)}`,
+      { scroll: false },
     )
   })
 
@@ -145,7 +146,7 @@ describe("MovementFilters", () => {
     fireEvent.click(getPeriodoTrigger())
     fireEvent.click(getPeriodoTrigger())
 
-    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
   })
 
   it("un estado inicial de sólo 'to' sin 'from' no se destruye al clickear un día", () => {
@@ -156,7 +157,7 @@ describe("MovementFilters", () => {
     fireEvent.click(getDayButton(day))
     fireEvent.click(getPeriodoTrigger())
 
-    expect(push).toHaveBeenCalledWith(`/egresos?from=${dateToIso(day)}`)
+    expect(replace).toHaveBeenCalledWith(`/egresos?from=${dateToIso(day)}`, { scroll: false })
   })
 
   it("el calendario llega al año que viene, no se topa en diciembre de este año", () => {
@@ -175,24 +176,24 @@ describe("MovementFilters", () => {
     fireEvent.click(getPeriodoTrigger())
     fireEvent.click(screen.getByRole("button", { name: "Borrar rango" }))
 
-    expect(push).toHaveBeenCalledWith("/egresos?status=paid")
+    expect(replace).toHaveBeenCalledWith("/egresos?status=paid", { scroll: false })
   })
 
-  it("cerrar el popover justo después de 'Borrar rango' no dispara un segundo push", () => {
+  it("cerrar el popover justo después de 'Borrar rango' no dispara un segundo replace", () => {
     montar({ status: "paid", from: "2026-01-05", to: "2026-01-20" })
 
     fireEvent.click(getPeriodoTrigger())
     fireEvent.click(screen.getByRole("button", { name: "Borrar rango" }))
-    expect(push).toHaveBeenCalledTimes(1)
+    expect(replace).toHaveBeenCalledTimes(1)
 
     fireEvent.click(getPeriodoTrigger())
 
-    expect(push).toHaveBeenCalledTimes(1)
-    expect(push).toHaveBeenLastCalledWith("/egresos?status=paid")
+    expect(replace).toHaveBeenCalledTimes(1)
+    expect(replace).toHaveBeenLastCalledWith("/egresos?status=paid", { scroll: false })
   })
 
   it("volver atrás con el navegador mientras el período está abierto no se deshace solo al cerrar", () => {
-    push.mockClear()
+    replace.mockClear()
     const queryA = parseMovementQuery({ from: "2026-01-05", to: "2026-01-20" }, "due")
     const { rerender } = render(
       <MovementFilters
@@ -221,7 +222,7 @@ describe("MovementFilters", () => {
 
     fireEvent.click(getPeriodoTrigger())
 
-    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
   })
 
   it("los atajos de fecha navegan directo y las flechas ‹ › corren el período", () => {
@@ -230,14 +231,18 @@ describe("MovementFilters", () => {
     fireEvent.click(getPeriodoTrigger())
     fireEvent.click(screen.getByRole("button", { name: "Este mes" }))
 
-    expect(push).toHaveBeenCalledWith("/egresos?from=2026-11-01&to=2026-11-30")
+    expect(replace).toHaveBeenCalledWith("/egresos?from=2026-11-01&to=2026-11-30", {
+      scroll: false,
+    })
 
     cleanup()
     montar({ from: "2026-11-01", to: "2026-11-30" }, TARJETAS, "2026-11-26")
 
     expect(getPeriodoTrigger().textContent).toContain("Este mes")
     fireEvent.click(screen.getAllByRole("button", { name: "Período anterior" })[0])
-    expect(push).toHaveBeenCalledWith("/egresos?from=2026-10-01&to=2026-10-31")
+    expect(replace).toHaveBeenCalledWith("/egresos?from=2026-10-01&to=2026-10-31", {
+      scroll: false,
+    })
   })
 
   it("permite seleccionar múltiples categorías y elegir un padre marca sus hijas", () => {
@@ -247,7 +252,7 @@ describe("MovementFilters", () => {
     const dialog = screen.getByRole("dialog", { name: "Categoría" })
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Hogar" }))
 
-    expect(push).toHaveBeenCalledWith("/egresos?categoryId=hogar")
+    expect(replace).toHaveBeenCalledWith("/egresos?categoryId=hogar", { scroll: false })
 
     cleanup()
     montar({ categoryId: "hogar" })
@@ -269,28 +274,32 @@ describe("MovementFilters", () => {
     const visa = screen.getByText("Visa Galicia")
     fireEvent.pointerDown(visa)
     fireEvent.click(visa)
-    expect(push).toHaveBeenCalledWith("/egresos?cardId=card-1")
+    expect(replace).toHaveBeenCalledWith("/egresos?cardId=card-1", { scroll: false })
 
     fireEvent.click(screen.getByLabelText("Moneda"))
     const usd = screen.getByText("USD")
     fireEvent.pointerDown(usd)
     fireEvent.click(usd)
-    expect(push).toHaveBeenLastCalledWith("/egresos?cardId=card-1&currency=USD")
+    expect(replace).toHaveBeenLastCalledWith("/egresos?cardId=card-1&currency=USD", {
+      scroll: false,
+    })
 
     fireEvent.click(screen.getByRole("button", { name: /^Importe:/ }))
     fireEvent.change(screen.getByLabelText("Mínimo"), { target: { value: "1000" } })
     fireEvent.change(screen.getByLabelText("Máximo"), { target: { value: "5000" } })
     fireEvent.click(screen.getByRole("button", { name: "Aplicar" }))
-    expect(push).toHaveBeenLastCalledWith(
+    expect(replace).toHaveBeenLastCalledWith(
       "/egresos?cardId=card-1&currency=USD&min=1000&max=5000",
+      { scroll: false },
     )
 
     fireEvent.click(screen.getByLabelText("Orden"))
     const importe = screen.getByRole("option", { name: "Importe" })
     fireEvent.pointerDown(importe)
     fireEvent.click(importe)
-    expect(push).toHaveBeenLastCalledWith(
+    expect(replace).toHaveBeenLastCalledWith(
       "/egresos?cardId=card-1&currency=USD&min=1000&max=5000&sort=amount",
+      { scroll: false },
     )
   })
 
@@ -303,10 +312,10 @@ describe("MovementFilters", () => {
     expect(chips.textContent).toContain("Estado: Vencidos")
 
     fireEvent.click(within(chips).getByRole("button", { name: 'Quitar filtro Estado: Vencidos' }))
-    expect(push).toHaveBeenCalledWith("/egresos?search=alquiler&cardId=cash")
+    expect(replace).toHaveBeenCalledWith("/egresos?search=alquiler&cardId=cash", { scroll: false })
 
     fireEvent.click(within(chips).getByRole("button", { name: "Limpiar todo" }))
-    expect(push).toHaveBeenLastCalledWith("/egresos")
+    expect(replace).toHaveBeenLastCalledWith("/egresos", { scroll: false })
     expect(screen.getByLabelText<HTMLInputElement>("Buscar").value).toBe("")
   })
 
@@ -325,11 +334,11 @@ describe("MovementFilters", () => {
     fireEvent.pointerDown(usd)
     fireEvent.click(usd)
 
-    expect(push).toHaveBeenCalledTimes(1)
-    expect(push).toHaveBeenCalledWith("/egresos?currency=USD&status=paid")
+    expect(replace).toHaveBeenCalledTimes(1)
+    expect(replace).toHaveBeenCalledWith("/egresos?currency=USD&status=paid", { scroll: false })
 
     vi.advanceTimersByTime(400)
-    expect(push).toHaveBeenCalledTimes(1)
+    expect(replace).toHaveBeenCalledTimes(1)
   })
 
   it("limpiar todo no deja un debounce viejo que resucite el filtro borrado", () => {
@@ -339,8 +348,8 @@ describe("MovementFilters", () => {
     fireEvent.click(screen.getByRole("button", { name: "Limpiar todo" }))
     vi.advanceTimersByTime(400)
 
-    expect(push).toHaveBeenCalledTimes(1)
-    expect(push).toHaveBeenCalledWith("/egresos")
+    expect(replace).toHaveBeenCalledTimes(1)
+    expect(replace).toHaveBeenCalledWith("/egresos", { scroll: false })
   })
 
   it("los ids de la barra de filtros están prefijados para no chocar con el formulario de carga", () => {
@@ -365,15 +374,17 @@ describe("MovementFilters", () => {
     fireEvent.change(within(panel).getByLabelText("Importe mínimo"), { target: { value: "2500" } })
 
     // Todavía no navegó hasta apretar Aplicar.
-    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
 
     fireEvent.click(within(panel).getByRole("button", { name: "Aplicar" }))
-    expect(push).toHaveBeenCalledTimes(1)
-    expect(push).toHaveBeenCalledWith("/egresos?categoryId=hogar&status=pending&min=2500")
+    expect(replace).toHaveBeenCalledTimes(1)
+    expect(replace).toHaveBeenCalledWith("/egresos?categoryId=hogar&status=pending&min=2500", {
+      scroll: false,
+    })
   })
 
   it("permite ocultar controles para /informes y conserva extraParams y el chip Pagado cuando por=pago", () => {
-    push.mockClear()
+    replace.mockClear()
     render(
       <MovementFilters
         basePath="/informes"
@@ -400,15 +411,16 @@ describe("MovementFilters", () => {
     expect(chips.textContent).toContain("Pagado:")
 
     fireEvent.click(screen.getAllByRole("button", { name: "Período anterior" })[0])
-    expect(push).toHaveBeenCalledWith(
+    expect(replace).toHaveBeenCalledWith(
       "/informes?tab=flujo&moneda=USD&from=2026-09-01&to=2026-09-30&por=pago",
+      { scroll: false },
     )
   })
 })
 
 describe("MovementFilters · layout toolbar (estilo ClickUp)", () => {
   function montarToolbar(raw: Record<string, string | string[]> = {}) {
-    push.mockClear()
+    replace.mockClear()
     return render(
       <MovementFilters
         basePath="/egresos"
@@ -448,7 +460,7 @@ describe("MovementFilters · layout toolbar (estilo ClickUp)", () => {
 
     fireEvent.click(within(panel).getByRole("button", { name: "Moneda: Todas" }))
     fireEvent.click(screen.getByRole("option", { name: "USD" }))
-    expect(push).toHaveBeenLastCalledWith("/egresos?currency=USD")
+    expect(replace).toHaveBeenLastCalledWith("/egresos?currency=USD", { scroll: false })
   })
 
   it("una regla activa aparece en el panel con su valor y × la quita", () => {
@@ -457,7 +469,7 @@ describe("MovementFilters · layout toolbar (estilo ClickUp)", () => {
     const panel = screen.getByRole("dialog", { name: "Filtros" })
     expect(within(panel).getByRole("button", { name: "Medio de pago: Visa Galicia" })).toBeTruthy()
     fireEvent.click(within(panel).getByRole("button", { name: "Quitar filtro Medio de pago" }))
-    expect(push).toHaveBeenLastCalledWith("/egresos?currency=USD")
+    expect(replace).toHaveBeenLastCalledWith("/egresos?currency=USD", { scroll: false })
   })
 
   it("los chips resumen la regla, se editan desde el chip y × la quita", () => {
@@ -468,14 +480,17 @@ describe("MovementFilters · layout toolbar (estilo ClickUp)", () => {
 
     fireEvent.click(within(chips).getByRole("button", { name: "Editar filtro Moneda: USD" }))
     fireEvent.click(screen.getByRole("option", { name: "ARS" }))
-    expect(push).toHaveBeenLastCalledWith("/egresos?categoryId=cat-1%2Chogar%2Calquiler&currency=ARS")
+    expect(replace).toHaveBeenLastCalledWith(
+      "/egresos?categoryId=cat-1%2Chogar%2Calquiler&currency=ARS",
+      { scroll: false },
+    )
 
     // Encadena sobre la última navegación (la moneda ya es ARS).
     fireEvent.click(within(chips).getByRole("button", { name: "Quitar filtro Categoría: Supermercado +2" }))
-    expect(push).toHaveBeenLastCalledWith("/egresos?currency=ARS")
+    expect(replace).toHaveBeenLastCalledWith("/egresos?currency=ARS", { scroll: false })
 
     fireEvent.click(within(chips).getByRole("button", { name: "Limpiar todo" }))
-    expect(push).toHaveBeenLastCalledWith("/egresos")
+    expect(replace).toHaveBeenLastCalledWith("/egresos", { scroll: false })
   })
 
   it("el importe del panel se aplica al confirmar", () => {
@@ -485,7 +500,7 @@ describe("MovementFilters · layout toolbar (estilo ClickUp)", () => {
     const max = screen.getByLabelText("Importe máximo")
     fireEvent.change(max, { target: { value: "500" } })
     fireEvent.submit(max.closest("form")!)
-    expect(push).toHaveBeenLastCalledWith("/egresos?min=100&max=500")
+    expect(replace).toHaveBeenLastCalledWith("/egresos?min=100&max=500", { scroll: false })
   })
 
   it("permite agregar filtro por múltiples etiquetas y muestra su chip activo", () => {
@@ -495,14 +510,14 @@ describe("MovementFilters · layout toolbar (estilo ClickUp)", () => {
 
     fireEvent.click(within(chips).getByRole("button", { name: "Editar filtro Etiquetas: auto +1" }))
     fireEvent.click(screen.getByRole("checkbox", { name: "auto" }))
-    expect(push).toHaveBeenLastCalledWith("/egresos?tagId=tag-2")
+    expect(replace).toHaveBeenLastCalledWith("/egresos?tagId=tag-2", { scroll: false })
 
     fireEvent.click(within(chips).getByRole("button", { name: "Quitar filtro Etiquetas: auto +1" }))
-    expect(push).toHaveBeenLastCalledWith("/egresos")
+    expect(replace).toHaveBeenLastCalledWith("/egresos", { scroll: false })
   })
 
   it("oculta Medio de pago en Ingresos y el tab Ingresos limpia cardId y categorías de egreso", () => {
-    push.mockClear()
+    replace.mockClear()
     const incomeCategory = {
       id: "sueldo",
       userId: "u",
