@@ -95,8 +95,8 @@ function DesktopNavLinks({
                 className={cn(
                   "group flex h-8 items-center gap-2.5 overflow-hidden rounded-md px-[11px] text-[13px] whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
-                    ? "bg-accent font-medium text-paper"
-                    : "text-fog hover:bg-primary/20 hover:text-paper dark:hover:bg-primary/12",
+                    ? "font-medium text-paper"
+                    : "text-fog hover:text-paper",
                 )}
               >
                 <Icon
@@ -169,7 +169,22 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
 
   const salir = pending ? "Saliendo…" : "Salir"
   const cerrarSesion = pending ? "Saliendo…" : "Cerrar sesión"
+  const dashboardActive = isRouteActive(pathname, "/dashboard")
+  const movementsActive = isRouteActive(pathname, "/movimientos")
+  const reportsActive = isRouteActive(pathname, "/informes")
   const moreActive = isMoreMenuActive(pathname)
+
+  const activeMobileIndex = moreOpen
+    ? 4
+    : dashboardActive
+      ? 0
+      : movementsActive
+        ? 1
+        : reportsActive
+          ? 3
+          : moreActive
+            ? 4
+            : -1
 
   function handleQuickAdd() {
     if (onQuickAdd) {
@@ -183,59 +198,74 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
     <>
       <nav
         aria-label="Navegación móvil"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-graphite bg-carbon/95 backdrop-blur pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 rounded-t-[24px] border-t border-graphite/70 bg-carbon/95 shadow-[0_-6px_24px_rgba(0,0,0,0.08)] backdrop-blur-md pb-[env(safe-area-inset-bottom)] dark:shadow-[0_-8px_28px_rgba(0,0,0,0.45)] lg:hidden"
       >
-        <div className="mx-auto grid h-16 max-w-lg grid-cols-5 items-center px-1">
+        <div className="relative mx-auto grid h-16 max-w-lg grid-cols-5 items-center px-1.5">
+          <div
+            aria-hidden="true"
+            data-testid="mobile-nav-indicator"
+            data-active-index={activeMobileIndex}
+            className={cn(
+              "pointer-events-none absolute inset-y-0 left-1.5 w-[calc((100%-0.75rem)/5)] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none",
+              activeMobileIndex === -1 ? "opacity-0" : "opacity-100",
+            )}
+            style={{
+              transform: `translateX(${Math.max(activeMobileIndex, 0) * 100}%)`,
+            }}
+          >
+            <div className="mx-auto h-[3px] w-7 rounded-b-full bg-acid-lime dark:bg-primary" />
+          </div>
+
           <Link
             href="/dashboard"
-            aria-current={isRouteActive(pathname, "/dashboard") ? "page" : undefined}
+            aria-current={dashboardActive ? "page" : undefined}
             className={cn(
-              "flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 text-[11px] font-medium transition-colors",
-              isRouteActive(pathname, "/dashboard")
-                ? "bg-primary/15 text-acid-lime dark:text-primary"
-                : "text-fog hover:text-mist",
+              "relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors",
+              dashboardActive
+                ? "font-semibold text-acid-lime dark:text-primary"
+                : "font-medium text-fog hover:text-mist",
             )}
           >
-            <LayoutDashboard className="size-5 shrink-0" />
+            <LayoutDashboard className={cn("size-5 shrink-0 transition-transform duration-200", dashboardActive && "scale-105")} />
             <span>Inicio</span>
           </Link>
 
           <Link
             href="/movimientos"
-            aria-current={isRouteActive(pathname, "/movimientos") ? "page" : undefined}
+            aria-current={movementsActive ? "page" : undefined}
             className={cn(
-              "flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 text-[11px] font-medium transition-colors",
-              isRouteActive(pathname, "/movimientos")
-                ? "bg-primary/15 text-acid-lime dark:text-primary"
-                : "text-fog hover:text-mist",
+              "relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors",
+              movementsActive
+                ? "font-semibold text-acid-lime dark:text-primary"
+                : "font-medium text-fog hover:text-mist",
             )}
           >
-            <List className="size-5 shrink-0" />
+            <List className={cn("size-5 shrink-0 transition-transform duration-200", movementsActive && "scale-105")} />
             <span>Movs</span>
           </Link>
 
-          <div className="flex items-center justify-center">
+          <div className="relative z-10 flex items-center justify-center">
             <button
               type="button"
               onClick={handleQuickAdd}
               aria-label="Cargar movimiento"
-              className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="-mt-7 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground ring-4 ring-carbon shadow-[0_6px_20px_rgba(216,235,20,0.45)] transition-transform duration-200 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:shadow-[0_6px_20px_rgba(228,242,34,0.3)]"
             >
-              <Plus className="size-5 stroke-[2.25]" />
+              <Plus className="size-6 stroke-[2.5]" />
             </button>
           </div>
 
           <Link
             href="/informes"
-            aria-current={isRouteActive(pathname, "/informes") ? "page" : undefined}
+            aria-current={reportsActive ? "page" : undefined}
             className={cn(
-              "flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 text-[11px] font-medium transition-colors",
-              isRouteActive(pathname, "/informes")
-                ? "bg-primary/15 text-acid-lime dark:text-primary"
-                : "text-fog hover:text-mist",
+              "relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors",
+              reportsActive
+                ? "font-semibold text-acid-lime dark:text-primary"
+                : "font-medium text-fog hover:text-mist",
             )}
           >
-            <BarChart3 className="size-5 shrink-0" />
+            <BarChart3 className={cn("size-5 shrink-0 transition-transform duration-200", reportsActive && "scale-105")} />
             <span>Informes</span>
           </Link>
 
@@ -246,13 +276,15 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
                   type="button"
                   aria-expanded={moreOpen}
                   className={cn(
-                    "flex flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition-colors",
-                    moreActive || moreOpen ? "text-paper" : "text-fog hover:text-mist",
+                    "relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors",
+                    moreActive || moreOpen
+                      ? "font-semibold text-acid-lime dark:text-primary"
+                      : "font-medium text-fog hover:text-mist",
                   )}
                 />
               }
             >
-              <MoreHorizontal className="size-5 shrink-0" />
+              <MoreHorizontal className={cn("size-5 shrink-0 transition-transform duration-200", (moreActive || moreOpen) && "scale-105")} />
               <span>Más</span>
             </SheetTrigger>
             <SheetContent

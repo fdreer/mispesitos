@@ -108,4 +108,27 @@ describe("AppSidebar", () => {
     )
     expect(within(dialog).getByRole("button", { name: "Salir" })).toBeTruthy()
   })
+
+  it("desliza el indicador activo horizontalmente según la ruta y el menú Más", () => {
+    const { rerender } = render(<AppSidebar />)
+
+    const indicator = screen.getByTestId("mobile-nav-indicator")
+    expect(indicator.getAttribute("data-active-index")).toBe("0")
+    expect(indicator.style.transform).toBe("translateX(0%)")
+
+    mockPathname = "/movimientos"
+    rerender(<AppSidebar />)
+    expect(indicator.getAttribute("data-active-index")).toBe("1")
+    expect(indicator.style.transform).toBe("translateX(100%)")
+
+    mockPathname = "/informes"
+    rerender(<AppSidebar />)
+    expect(indicator.getAttribute("data-active-index")).toBe("3")
+    expect(indicator.style.transform).toBe("translateX(300%)")
+
+    const mobileNav = screen.getByRole("navigation", { name: "Navegación móvil" })
+    fireEvent.click(within(mobileNav).getByRole("button", { name: "Más" }))
+    expect(indicator.getAttribute("data-active-index")).toBe("4")
+    expect(indicator.style.transform).toBe("translateX(400%)")
+  })
 })
