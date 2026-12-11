@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Mis Pesitos — imagen self-hosted única.
 #
 # Por defecto arranca la app (server.js de la build standalone de Next).
@@ -16,7 +17,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # de pnpm, el trazado de la build standalone deja afuera dependencias que Next
 # resuelve en runtime (p. ej. @swc/helpers) y server.js no arranca. Fuera de
 # Docker el proyecto sigue usando el layout normal de pnpm.
-RUN pnpm install --frozen-lockfile --node-linker=hoisted
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile --node-linker=hoisted --store-dir=/pnpm/store
 
 # Sobre `deps` y no copiando node_modules: hereda la capa tal cual en vez de
 # duplicarla (la copia sola tardaba 7–13 s en CI).
@@ -36,7 +38,8 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
 # `next build` directo y no `pnpm build`: antes de correr un script, pnpm
 # verifica las dependencias y, como el proyecto no declara node-linker
 # hoisted, reinstala node_modules con symlinks y vuelve el problema de arriba.
-RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" \
+RUN --mount=type=cache,id=next-cache,target=/app/.next/cache \
+    DATABASE_URL="postgresql://build:build@localhost:5432/build" \
     BETTER_AUTH_SECRET="build-only-secret-not-used-at-runtime-0000" \
     BETTER_AUTH_URL="http://localhost:3000" \
     ./node_modules/.bin/next build

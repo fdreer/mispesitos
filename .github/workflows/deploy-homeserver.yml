@@ -1,0 +1,33 @@
+name: Deploy to homeserver
+
+# Sólo en push a main (nunca en pull_request: el runner corre en homeserver).
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - ".env.example"
+      - "LICENSE"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-homeserver
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, homeserver]
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build & deploy locally
+        run: |
+          if [ "$(id -u)" -eq 0 ]; then
+            /usr/local/sbin/mispesitos-update --from-dir "$GITHUB_WORKSPACE"
+          else
+            sudo -n /usr/local/sbin/mispesitos-update --from-dir "$GITHUB_WORKSPACE"
+          fi
