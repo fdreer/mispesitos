@@ -7,7 +7,6 @@ import { MovementPagination } from "@/components/movement-pagination"
 import { NewMovementButton, NewMovementProvider } from "@/components/new-movement-button"
 import { MovementStatusPills, MovementTotalsBar } from "@/components/movement-status-pills"
 import { todayInAr, type IsoDate } from "@/lib/dates"
-import { groupModeFor } from "@/lib/movement-list-view"
 import {
   defaultSortForKind,
   hayFiltrosActivos,
@@ -126,12 +125,12 @@ async function ListaConPaginacion({
         hasActiveFilters={filtered}
         basePath={BASE_PATHS[kind]}
         kind={kind}
-        groupBy={groupModeFor(kind, query.sort, query.dir)}
         query={query}
         defaultSort={defaultSort}
         page={page}
         totalPages={totalPages}
         totalCount={totalCount}
+        totals={totals}
       />
 
       <MovementPagination

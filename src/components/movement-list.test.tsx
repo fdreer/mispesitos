@@ -301,7 +301,7 @@ describe("MovementList", () => {
     expect(within(c2.querySelector("table")!).getByText("2 vencidas")).toBeTruthy()
   })
 
-  it("agrupa por vencimiento en egresos y por mes en ingresos", () => {
+  it("no muestra filas de período ni agrupación, solo filas de movimientos", () => {
     const vencido: MovementWithInstallments = {
       ...MOVIMIENTO,
       id: "m-v",
@@ -333,8 +333,9 @@ describe("MovementList", () => {
     )
 
     const tabla = within(container.querySelector("table")!)
-    expect(tabla.getByText("Vencidos · 1")).toBeTruthy()
-    expect(tabla.getByText("Esta semana · 1")).toBeTruthy()
+    expect(tabla.queryByText("Vencidos · 1")).toBeNull()
+    expect(tabla.queryByText("Esta semana · 1")).toBeNull()
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(2)
 
     cleanup()
 
@@ -348,7 +349,8 @@ describe("MovementList", () => {
         groupBy="month"
       />,
     )
-    expect(within(cIng.querySelector("table")!).getByText("Agosto 2026 · 1")).toBeTruthy()
+    expect(within(cIng.querySelector("table")!).queryByText("Agosto 2026 · 1")).toBeNull()
+    expect(cIng.querySelectorAll("tbody tr")).toHaveLength(1)
   })
 
   it("en estado vacío ofrece 'Limpiar filtros' o 'Cargar primer egreso'", () => {
@@ -572,7 +574,7 @@ describe("MovementList", () => {
       ],
     }
 
-    it("muestra las etiquetas al lado de la descripción y hacer clic las agrega al filtro activo", () => {
+    it("muestra las etiquetas al lado de la descripción y hacer clic no filtra", () => {
       const query = parseMovementQuery({ search: "pro", tagId: "tag-1" }, "date")
       const { container } = render(
         <MovementList
@@ -588,19 +590,14 @@ describe("MovementList", () => {
       )
 
       const tabla = within(container.querySelector("table")!)
-      const badge = tabla.getByRole("button", { name: "Filtrar por etiqueta viaje brasil" })
+      expect(tabla.queryByRole("button", { name: /Filtrar por etiqueta/ })).toBeNull()
+
+      const badge = tabla.getByText("viaje brasil")
       expect(badge).toBeTruthy()
-      expect(
-        tabla.getByRole("button", { name: "Filtrar por etiqueta freelance" }).getAttribute("aria-pressed"),
-      ).toBe("true")
 
       fireEvent.click(badge)
 
-      expect(mocks.push).toHaveBeenCalledWith(
-        "/ingresos?search=pro&tagId=tag-1%2Ctag-2",
-      )
-      // No expande la fila al hacer clic en un badge.
-      expect(tabla.getByText("Proyecto").closest("tr")?.getAttribute("aria-expanded")).toBe("false")
+      expect(mocks.push).not.toHaveBeenCalled()
     })
 
     it("permite editar etiquetas inline desde la tabla sin expandir la fila", async () => {
@@ -630,5 +627,30 @@ describe("MovementList", () => {
       })
       expect(tabla.getByText("Proyecto").closest("tr")?.getAttribute("aria-expanded")).toBe("false")
     })
+  })
+
+  it("muestra la fila Total al pie de la tabla con la suma de todos los datos filtrados", () => {
+    const { container } = render(
+      <MovementList
+        movements={[MOVIMIENTO]}
+        categories={CATEGORIAS}
+        today="2026-08-11"
+        emptyMessage="vacío"
+        totals={{
+          pending: { arsCents: 1500_00, usdCents: 0 },
+          overdue: { arsCents: 500_00, usdCents: 20_00 },
+          paid: { arsCents: 3000_00, usdCents: 30_00 },
+        }}
+      />,
+    )
+
+    const tfoot = container.querySelector("tfoot")!
+    expect(tfoot).toBeTruthy()
+    const footerCells = celdas(tfoot.querySelector("tr")!)
+    expect(footerCells[1]).toBe("Total")
+    expect(footerCells[4]).toBe("$ 5.000,00 + US$ 50,00")
+
+    const mobileTotal = screen.getByLabelText("Total de movimientos filtrados")
+    expect(mobileTotal.textContent?.replace(/\u00a0/g, " ")).toContain("Total$ 5.000,00 + US$ 50,00")
   })
 })

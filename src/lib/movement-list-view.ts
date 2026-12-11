@@ -1,4 +1,5 @@
 import { formatMonthLabel, isValidIsoDate, monthKey, addDaysIso, type IsoDate } from "@/lib/dates"
+import { formatMoney } from "@/lib/money"
 import { assertCurrency } from "@/lib/movement-asserts"
 import { summarizeMovementStatus, type MovementStatus } from "@/lib/movement-status"
 
@@ -77,6 +78,23 @@ export function summarizeMovementTotals(
   }
 
   return totals
+}
+
+export function sumFilterTotals(totals: FilterTotals): CurrencyBucket {
+  return {
+    arsCents: totals.pending.arsCents + totals.overdue.arsCents + totals.paid.arsCents,
+    usdCents: totals.pending.usdCents + totals.overdue.usdCents + totals.paid.usdCents,
+  }
+}
+
+export function formatCurrencyBucket(bucket: CurrencyBucket): string {
+  if (bucket.arsCents === 0 && bucket.usdCents === 0) return formatMoney(0, "ARS")
+  return [
+    bucket.arsCents !== 0 ? formatMoney(bucket.arsCents, "ARS") : null,
+    bucket.usdCents !== 0 ? formatMoney(bucket.usdCents, "USD") : null,
+  ]
+    .filter(Boolean)
+    .join(" + ")
 }
 
 export function earliestUnpaidDueDate(installments: readonly InstallmentLike[]): IsoDate | null {

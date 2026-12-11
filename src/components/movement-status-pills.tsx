@@ -2,12 +2,11 @@ import Link from "next/link"
 import { AlertCircle, CheckCircle2, Clock } from "lucide-react"
 
 import { LinkPending } from "@/components/link-pending"
-import { formatMoney } from "@/lib/money"
-import type {
-  CurrencyBucket,
-  FilterTotals,
-  MovementSort,
-  StatusCounts,
+import {
+  formatCurrencyBucket,
+  type FilterTotals,
+  type MovementSort,
+  type StatusCounts,
 } from "@/lib/movement-list-view"
 import { buildMovementHref, type MovementQuery } from "@/lib/movement-query"
 import type { MovementStatus } from "@/lib/movement-status"
@@ -90,16 +89,6 @@ export function MovementStatusPills({
   )
 }
 
-function formatBucket(bucket: CurrencyBucket): string {
-  if (bucket.arsCents === 0 && bucket.usdCents === 0) return formatMoney(0, "ARS")
-  return [
-    bucket.arsCents > 0 ? formatMoney(bucket.arsCents, "ARS") : null,
-    bucket.usdCents > 0 ? formatMoney(bucket.usdCents, "USD") : null,
-  ]
-    .filter(Boolean)
-    .join(" + ")
-}
-
 /**
  * Totales del filtro arriba de la lista (§4: "Pendiente: $X · Vencido: $Y ·
  * Pagado: $Z"). Muestra cada estado con su icono además del color.
@@ -109,21 +98,21 @@ export function MovementTotalsBar({ totals }: { totals: FilterTotals }) {
     {
       key: "pending",
       label: "Pendiente",
-      value: formatBucket(totals.pending),
+      value: formatCurrencyBucket(totals.pending),
       Icon: Clock,
       color: "text-ember-orange",
     },
     {
       key: "overdue",
       label: "Vencido",
-      value: formatBucket(totals.overdue),
+      value: formatCurrencyBucket(totals.overdue),
       Icon: AlertCircle,
       color: "text-coral-red",
     },
     {
       key: "paid",
       label: "Pagado",
-      value: formatBucket(totals.paid),
+      value: formatCurrencyBucket(totals.paid),
       Icon: CheckCircle2,
       color: "text-pulse-green",
     },

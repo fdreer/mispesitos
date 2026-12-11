@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  formatCurrencyBucket,
   groupModeFor,
   groupMovements,
   pluralize,
   sortMovements,
+  sumFilterTotals,
   summarizeMovementCounts,
   summarizeMovementTotals,
   type MovementForList,
@@ -140,5 +142,21 @@ describe("pluralize", () => {
     expect(pluralize(1, "pendiente", "pendientes")).toBe("1 pendiente")
     expect(pluralize(0, "pendiente", "pendientes")).toBe("0 pendientes")
     expect(pluralize(2, "vencida", "vencidas")).toBe("2 vencidas")
+  })
+})
+
+describe("sumFilterTotals y formatCurrencyBucket", () => {
+  it("suma pendiente, vencido y pagado por moneda", () => {
+    const sum = sumFilterTotals({
+      pending: { arsCents: 100_00, usdCents: 10_00 },
+      overdue: { arsCents: 200_00, usdCents: 0 },
+      paid: { arsCents: 300_00, usdCents: 25_00 },
+    })
+    expect(sum).toEqual({ arsCents: 600_00, usdCents: 35_00 })
+    expect(formatCurrencyBucket(sum).replace(/\u00a0/g, " ")).toBe("$ 600,00 + US$ 35,00")
+  })
+
+  it("formatea $ 0,00 cuando ambas monedas son cero", () => {
+    expect(formatCurrencyBucket({ arsCents: 0, usdCents: 0 }).replace(/\u00a0/g, " ")).toBe("$ 0,00")
   })
 })

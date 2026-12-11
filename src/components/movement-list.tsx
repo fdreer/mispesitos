@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useState, useTransition } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { CreditCard } from "lucide-react"
 
 import { CategoryBadge } from "@/components/category-badge"
@@ -31,12 +30,15 @@ import { formatIsoForDisplay, type IsoDate } from "@/lib/dates"
 import { formatMoney } from "@/lib/money"
 import { assertCurrency, assertInstallmentMovementKind } from "@/lib/movement-asserts"
 import {
+  formatCurrencyBucket,
   groupMovements,
+  sumFilterTotals,
+  type FilterTotals,
   type MovementGroup,
   type MovementGroupMode,
   type MovementSort,
 } from "@/lib/movement-list-view"
-import { buildMovementHref, type MovementQuery } from "@/lib/movement-query"
+import { type MovementQuery } from "@/lib/movement-query"
 import { summarizeMovementStatus } from "@/lib/movement-status"
 import { fetchMovementListPage } from "@/server/actions/movements"
 import type { CardOption } from "@/server/card-queries"
@@ -59,6 +61,7 @@ type Props = {
   page?: number
   totalPages?: number
   totalCount?: number
+  totals?: FilterTotals
 }
 
 const SKELETON_COLUMNS = ["Fecha", "Descripción", "Categoría", "Importe", "Estado"] as const
@@ -102,6 +105,7 @@ function MovementCards({
   deletingId,
   activeTagIds,
   onTagClick,
+  totals,
 }: {
   groups: MovementGroup<MovementWithInstallments>[]
   cardNameById: Map<string, string>
@@ -114,16 +118,12 @@ function MovementCards({
   deletingId: string | null
   activeTagIds?: string[]
   onTagClick?: (tagId: string) => void
+  totals?: FilterTotals
 }) {
   return (
     <div className="space-y-4 md:hidden">
       {groups.map((group) => (
         <section key={group.key} className="space-y-2">
-          {group.label && (
-            <h2 className="text-xs font-medium text-muted-foreground">
-              {group.label} · {group.items.length}
-            </h2>
-          )}
           {group.items.map((m) => {
             const summary = summarizeMovementStatus(m.installments, today)
             const currency = assertCurrency(m.currency)
@@ -208,6 +208,17 @@ function MovementCards({
           })}
         </section>
       ))}
+      {totals && (
+        <div
+          aria-label="Total de movimientos filtrados"
+          className="flex items-center justify-between gap-3 rounded-xl border border-foreground/[0.08] bg-muted/50 px-3.5 py-2.5 text-sm font-medium"
+        >
+          <span className="text-xs font-medium text-muted-foreground">Total</span>
+          <span className="tabular-nums font-semibold text-foreground">
+            {formatCurrencyBucket(sumFilterTotals(totals))}
+          </span>
+        </div>
+      )}
     </div>
   )
 }
@@ -228,9 +239,8 @@ export function MovementList({
   page = 1,
   totalPages = 1,
   totalCount,
+  totals,
 }: Props) {
-  const { push } = useRouter()
-  const [, startTagNav] = useTransition()
   const categoryLabel = useMemo(() => categoryLabels(categories), [categories])
   const cardNameById = useMemo(() => new Map(cards.map((c) => [c.id, c.name])), [cards])
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
@@ -274,17 +284,6 @@ export function MovementList({
   const handleDelete = useCallback((movement: MovementWithInstallments) => {
     setDeleting(movement)
   }, [])
-
-  const handleTagClick = useMemo(() => {
-    if (!basePath || !query) return undefined
-    return (tagId: string) => {
-      if (query.tagIds.includes(tagId)) return
-      const nextTagIds = [...query.tagIds, tagId]
-      startTagNav(() =>
-        push(buildMovementHref(basePath, query, { tagIds: nextTagIds }, defaultSort)),
-      )
-    }
-  }, [basePath, query, defaultSort, push])
 
   function handleLoadMore() {
     if (!kind || !query || loadedPage >= totalPages) return
@@ -362,7 +361,7 @@ export function MovementList({
           query={query}
           defaultSort={defaultSort}
           availableTags={tags}
-          onTagClick={handleTagClick}
+          totals={totals}
         />
       </div>
 
@@ -377,7 +376,7 @@ export function MovementList({
         onDelete={handleDelete}
         deletingId={deletingId}
         activeTagIds={query?.tagIds}
-        onTagClick={handleTagClick}
+        totals={totals}
       />
 
       {canLoadMore && (

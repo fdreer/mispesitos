@@ -9,7 +9,7 @@ import { useColumnReorder } from "@/components/data-table/use-column-reorder"
 import { InstallmentTableRows } from "@/components/installment-rows"
 import { MovementCell } from "@/components/movement-cells"
 import { MovementRowActions, nextInstallmentText, PayNextButton } from "@/components/movement-row-actions"
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
+import { Table, TableBody, TableCell, TableFooter, TableRow } from "@/components/ui/table"
 import { useTablePrefs } from "@/hooks/use-table-prefs"
 import type { CategoryLabel } from "@/lib/category-tree"
 import type { IsoDate } from "@/lib/dates"
@@ -22,7 +22,13 @@ import {
   type ColumnId,
   type MovementKind,
 } from "@/lib/movement-columns"
-import type { MovementGroup, MovementSort } from "@/lib/movement-list-view"
+import {
+  formatCurrencyBucket,
+  sumFilterTotals,
+  type FilterTotals,
+  type MovementGroup,
+  type MovementSort,
+} from "@/lib/movement-list-view"
 import { buildMovementHref, nextHeaderSort, type MovementQuery } from "@/lib/movement-query"
 import { cn } from "@/lib/utils"
 import type { Category, MovementWithInstallments, TagSummary } from "@/server/queries"
@@ -47,6 +53,7 @@ export type MovementTableProps = {
   defaultSort?: MovementSort
   availableTags?: TagSummary[]
   onTagClick?: (tagId: string) => void
+  totals?: FilterTotals
 }
 
 /** Envuelve el contenido de una celda para poder medir su ancho natural. */
@@ -83,6 +90,7 @@ export function MovementTable({
   defaultSort = "date",
   availableTags,
   onTagClick,
+  totals,
 }: MovementTableProps) {
   const { push } = useRouter()
   const [sorting, startSorting] = useTransition()
@@ -136,8 +144,6 @@ export function MovementTable({
     [setWidth],
   )
 
-  const colSpan = visibleColumns.length + 2
-
   return (
     <div className={cn("transition-opacity", sorting && "opacity-60")} aria-busy={sorting}>
       <Table ref={tableRef} className="table-fixed" style={{ minWidth: totalWidth }}>
@@ -183,16 +189,6 @@ export function MovementTable({
         <TableBody>
           {groups.map((group) => (
             <Fragment key={group.key}>
-              {group.label && (
-                <TableRow className="bg-muted/30 hover:bg-muted/30">
-                  <TableCell
-                    colSpan={colSpan}
-                    className="py-1.5 text-xs font-medium text-muted-foreground"
-                  >
-                    {group.label} · {group.items.length}
-                  </TableCell>
-                </TableRow>
-              )}
               {group.items.map((m) => {
                 const currency = assertCurrency(m.currency)
                 const itemKind = assertInstallmentMovementKind(m.kind)
@@ -285,6 +281,35 @@ export function MovementTable({
             </Fragment>
           ))}
         </TableBody>
+        {totals && visibleIds.includes("amount") && (
+          <TableFooter>
+            <TableRow className="hover:bg-transparent">
+              <TableCell className="text-xs font-medium text-muted-foreground">
+                {visibleIds[0] === "amount" ? "Total" : null}
+              </TableCell>
+              {visibleColumns.map((c, i) => (
+                <TableCell
+                  key={c.id}
+                  data-col={c.id}
+                  className={cn(
+                    "overflow-hidden",
+                    c.align === "right" && "text-right",
+                    c.id === "amount" && "tabular-nums font-semibold",
+                  )}
+                >
+                  {c.id === "amount" ? (
+                    <CellContent align="right">
+                      {formatCurrencyBucket(sumFilterTotals(totals))}
+                    </CellContent>
+                  ) : i === 0 ? (
+                    <span className="text-xs font-medium text-muted-foreground">Total</span>
+                  ) : null}
+                </TableCell>
+              ))}
+              <TableCell />
+            </TableRow>
+          </TableFooter>
+        )}
       </Table>
     </div>
   )
