@@ -216,25 +216,26 @@ export const listCardOptions = cache(async function listCardOptions(
   today: IsoDate,
 ): Promise<CardOption[]> {
   const desde = addPeriods(monthKey(today), -13)
-  const [cards, statements] = await withUser(userId, async (tx) => {
-    const tarjetas = await tx
-      .select()
-      .from(creditCard)
-      .where(eq(creditCard.userId, userId))
-      .orderBy(asc(creditCard.name))
-    const resumenes = await tx
-      .select({
-        id: cardStatement.id,
-        cardId: cardStatement.cardId,
-        period: cardStatement.period,
-        closingDate: cardStatement.closingDate,
-        dueDate: cardStatement.dueDate,
-        paidDate: cardStatement.paidDate,
-      })
-      .from(cardStatement)
-      .where(and(eq(cardStatement.userId, userId), gte(cardStatement.period, desde)))
-    return [tarjetas, resumenes] as const
-  })
+  const [cards, statements] = await withUser(userId, (tx) =>
+    Promise.all([
+      tx
+        .select()
+        .from(creditCard)
+        .where(eq(creditCard.userId, userId))
+        .orderBy(asc(creditCard.name)),
+      tx
+        .select({
+          id: cardStatement.id,
+          cardId: cardStatement.cardId,
+          period: cardStatement.period,
+          closingDate: cardStatement.closingDate,
+          dueDate: cardStatement.dueDate,
+          paidDate: cardStatement.paidDate,
+        })
+        .from(cardStatement)
+        .where(and(eq(cardStatement.userId, userId), gte(cardStatement.period, desde))),
+    ]),
+  )
 
   return cards.map((c) => ({
     id: c.id,
@@ -308,32 +309,32 @@ export const getQuickAddCatalogs = cache(async function getQuickAddCatalogs(
 ) {
   const desde = addPeriods(monthKey(today), -13)
   return withUser(userId, async (tx) => {
-    const categories = await tx
-      .select()
-      .from(category)
-      .where(eq(category.userId, userId))
-      .orderBy(asc(category.name))
-
-    const tarjetas = await tx
-      .select()
-      .from(creditCard)
-      .where(eq(creditCard.userId, userId))
-      .orderBy(asc(creditCard.name))
-
-    const resumenes = await tx
-      .select({
-        id: cardStatement.id,
-        cardId: cardStatement.cardId,
-        period: cardStatement.period,
-        closingDate: cardStatement.closingDate,
-        dueDate: cardStatement.dueDate,
-        paidDate: cardStatement.paidDate,
-      })
-      .from(cardStatement)
-      .where(and(eq(cardStatement.userId, userId), gte(cardStatement.period, desde)))
-
-    const expenseSuggestions = await queryDescriptionSuggestions(tx, userId, "expense")
-    const incomeSuggestions = await queryDescriptionSuggestions(tx, userId, "income")
+    const [categories, tarjetas, resumenes, expenseSuggestions, incomeSuggestions] =
+      await Promise.all([
+        tx
+          .select()
+          .from(category)
+          .where(eq(category.userId, userId))
+          .orderBy(asc(category.name)),
+        tx
+          .select()
+          .from(creditCard)
+          .where(eq(creditCard.userId, userId))
+          .orderBy(asc(creditCard.name)),
+        tx
+          .select({
+            id: cardStatement.id,
+            cardId: cardStatement.cardId,
+            period: cardStatement.period,
+            closingDate: cardStatement.closingDate,
+            dueDate: cardStatement.dueDate,
+            paidDate: cardStatement.paidDate,
+          })
+          .from(cardStatement)
+          .where(and(eq(cardStatement.userId, userId), gte(cardStatement.period, desde))),
+        queryDescriptionSuggestions(tx, userId, "expense"),
+        queryDescriptionSuggestions(tx, userId, "income"),
+      ])
 
     const cards: CardOption[] = tarjetas.map((c) => ({
       id: c.id,

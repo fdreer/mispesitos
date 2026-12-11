@@ -54,7 +54,10 @@ async function MovementScreenBody({
   const [{ categories, tags }, cards, vista] = await Promise.all([
     getMovementScreenCatalogs(user.id, kind),
     kind === "income" ? Promise.resolve([]) : listCardOptions(user.id, today),
-    queryMovementsView(user.id, kind, query, today),
+    queryMovementsView(user.id, kind, query, today, {
+      includeTotals: kind !== "all",
+      includeSummaryTotals: false,
+    }),
   ])
 
   const { items, page, totalPages, totalCount, statusCounts, totals } = vista

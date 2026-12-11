@@ -32,7 +32,7 @@ import {
  */
 
 /** Todo lo que el dashboard lee de la base. */
-export async function getDashboardData(
+export const getDashboardData = cache(async function getDashboardData(
   userId: string,
   settings: Settings,
   today: IsoDate,
@@ -48,7 +48,7 @@ export async function getDashboardData(
     ])
     return { balances, paid, pending, expenseCategories, unpaidStatements }
   })
-}
+})
 
 /** El informe de flujo: el saldo de hoy y lo pendiente. */
 export async function getCashflowData(userId: string, settings: Settings, today: IsoDate) {

@@ -1,3 +1,5 @@
+import { Suspense } from "react"
+
 import { InviteForm, RevokeInvitationButton, UserAccessButton } from "@/components/access-manager"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -19,26 +21,12 @@ const STATUS_BADGE: Record<InvitationStatus, { label: string; variant: "warning"
   vencida: { label: "Vencida", variant: "secondary" },
 }
 
-export default async function UsuariosPage() {
-  const admin = await requireAdmin()
+async function UsuariosLists({ adminId }: { adminId: string }) {
   const [users, invitations] = await Promise.all([listUsers(), listInvitations()])
   const now = new Date()
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <p className="text-sm text-muted-foreground">
-        La instalación es privada: solo entra quien invitás. Cada persona ve únicamente sus propias finanzas.
-      </p>
-
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle className="text-base">Invitar a alguien</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <InviteForm />
-        </CardContent>
-      </Card>
-
+    <>
       <Card size="sm">
         <CardHeader>
           <CardTitle className="text-base">Cuentas</CardTitle>
@@ -58,7 +46,7 @@ export default async function UsuariosPage() {
                     {u.email} · desde {DATE.format(u.createdAt)}
                   </p>
                 </div>
-                {u.role !== "admin" && u.id !== admin.id && (
+                {u.role !== "admin" && u.id !== adminId && (
                   <UserAccessButton userId={u.id} name={u.name} disabled={Boolean(u.disabledAt)} />
                 )}
               </li>
@@ -101,6 +89,40 @@ export default async function UsuariosPage() {
           )}
         </CardContent>
       </Card>
+    </>
+  )
+}
+
+function UsuariosListsSkeleton() {
+  return (
+    <div className="space-y-6" aria-hidden>
+      <div className="h-[200px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+      <div className="h-[180px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+    </div>
+  )
+}
+
+export default async function UsuariosPage() {
+  const admin = await requireAdmin()
+
+  return (
+    <div className="max-w-2xl space-y-6">
+      <p className="text-sm text-muted-foreground">
+        La instalación es privada: solo entra quien invitás. Cada persona ve únicamente sus propias finanzas.
+      </p>
+
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle className="text-base">Invitar a alguien</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <InviteForm />
+        </CardContent>
+      </Card>
+
+      <Suspense fallback={<UsuariosListsSkeleton />}>
+        <UsuariosLists adminId={admin.id} />
+      </Suspense>
     </div>
   )
 }

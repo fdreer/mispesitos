@@ -431,7 +431,10 @@ export async function queryMovementsView(
   kind: MovementKindFilter,
   query: MovementQuery,
   today: IsoDate,
-  { includeTotals = true }: { includeTotals?: boolean } = {},
+  {
+    includeTotals = true,
+    includeSummaryTotals = includeTotals,
+  }: { includeTotals?: boolean; includeSummaryTotals?: boolean } = {},
 ): Promise<MovementListView> {
   return withUser(userId, async (tx) => {
     const filterParams = movementFiltersFromQuery(query)
@@ -467,7 +470,7 @@ export async function queryMovementsView(
       .where(baseWhere)
 
     const summaryPromise = (() => {
-      if (!includeTotals) return Promise.resolve(null)
+      if (!includeSummaryTotals) return Promise.resolve(null)
       if (query.status === "all") {
         return tx
           .select({
@@ -499,7 +502,7 @@ export async function queryMovementsView(
 
     const [[countsRow], summaryRows] = await Promise.all([countsPromise, summaryPromise])
     const summaryRow = summaryRows?.[0]
-    const summaryTotals: SummaryTotals = includeTotals
+    const summaryTotals: SummaryTotals = includeSummaryTotals
       ? {
           income: {
             arsCents: Number(summaryRow?.incomeArs ?? 0),
@@ -540,8 +543,8 @@ export async function queryMovementsView(
     if (statusFilter) filteredConditions.push(statusFilter)
     const filteredWhere = and(...filteredConditions)
 
-    let totals = ZERO_TOTALS
-    if (includeTotals) {
+    const totalsPromise = (() => {
+      if (!includeTotals) return Promise.resolve(null)
       let totalsQuery = tx
         .with(instStats)
         .select({
@@ -563,23 +566,8 @@ export async function queryMovementsView(
       if (query.status !== "all") {
         totalsQuery = totalsQuery.leftJoin(instStats, eq(instStats.movementId, movement.id))
       }
-      const [totalsRow] = await totalsQuery.where(filteredWhere)
-
-      totals = {
-        pending: {
-          arsCents: Number(totalsRow?.pendingArs ?? 0),
-          usdCents: Number(totalsRow?.pendingUsd ?? 0),
-        },
-        overdue: {
-          arsCents: Number(totalsRow?.overdueArs ?? 0),
-          usdCents: Number(totalsRow?.overdueUsd ?? 0),
-        },
-        paid: {
-          arsCents: Number(totalsRow?.paidArs ?? 0),
-          usdCents: Number(totalsRow?.paidUsd ?? 0),
-        },
-      }
-    }
+      return totalsQuery.where(filteredWhere)
+    })()
 
     const orderBy = movementOrderBy(query, instStats.earliestUnpaidDue)
 
@@ -591,17 +579,35 @@ export async function queryMovementsView(
       .$dynamic()
     // La categoría sólo hace falta para ordenar por su nombre.
     if (query.sort === "category") {
-      rowsQuery = rowsQuery
-        .leftJoin(
-          category,
-          and(eq(category.id, movement.categoryId), eq(category.userId, movement.userId)),
-        )
+      rowsQuery = rowsQuery.leftJoin(
+        category,
+        and(eq(category.id, movement.categoryId), eq(category.userId, movement.userId)),
+      )
     }
-    const movementRows = await rowsQuery
+    const rowsPromise = rowsQuery
       .where(filteredWhere)
       .orderBy(...orderBy)
       .limit(PAGE_SIZE)
       .offset((current - 1) * PAGE_SIZE)
+
+    const [totalsRows, movementRows] = await Promise.all([totalsPromise, rowsPromise])
+    const totalsRow = totalsRows?.[0]
+    const totals: FilterTotals = includeTotals
+      ? {
+          pending: {
+            arsCents: Number(totalsRow?.pendingArs ?? 0),
+            usdCents: Number(totalsRow?.pendingUsd ?? 0),
+          },
+          overdue: {
+            arsCents: Number(totalsRow?.overdueArs ?? 0),
+            usdCents: Number(totalsRow?.overdueUsd ?? 0),
+          },
+          paid: {
+            arsCents: Number(totalsRow?.paidArs ?? 0),
+            usdCents: Number(totalsRow?.paidUsd ?? 0),
+          },
+        }
+      : ZERO_TOTALS
 
     const items = await conCuotas(
       tx,

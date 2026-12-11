@@ -1,3 +1,4 @@
+import { Suspense } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ChevronLeft, ChevronRight, Info } from "lucide-react"
@@ -20,6 +21,7 @@ import {
   type StatementState,
 } from "@/components/cards/statement-status"
 import { CategoryBadge } from "@/components/category-badge"
+import { LinkPending } from "@/components/link-pending"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -40,7 +42,9 @@ import { convertToArs, formatMoney } from "@/lib/money"
 import { assertCurrency } from "@/lib/movement-asserts"
 import { fetchSuggestedRate, type RatePreference } from "@/lib/rate"
 import { cn } from "@/lib/utils"
+import { listStatementInstallments } from "@/server/card-queries"
 import { getCardDetailData, getStatementDetailData } from "@/server/page-data"
+import type { Category } from "@/server/queries"
 import { resolveOfficialRate } from "@/server/rate"
 import { requireSettings } from "@/server/session"
 
@@ -50,21 +54,22 @@ type Props = {
 }
 
 export default async function TarjetaPage({ params, searchParams }: Props) {
-  const { cardId } = await params
+  const [{ cardId }, rawSearch] = await Promise.all([params, searchParams])
   if (!z.uuid().safeParse(cardId).success) notFound()
 
   const { user, settings } = await requireSettings()
   const today = todayInAr()
   // La tarjeta sale junto con todo lo que no depende del resumen elegido:
-  // una sola transacción, y la cotización en paralelo.
-  const [{ card, statements, categories, unpaid }, officialRate] = await Promise.all([
+  // una sola transacción, y las cotizaciones en paralelo.
+  const [{ card, statements, categories, unpaid }, officialRate, suggested] = await Promise.all([
     getCardDetailData(user.id, cardId),
     resolveOfficialRate(user.id, settings),
+    fetchSuggestedRate(settings.preferredRate as RatePreference),
   ])
   if (!card) notFound()
   const { open, current } = cardOverview(card, statements, today)
 
-  const rawPeriod = (await searchParams).periodo
+  const rawPeriod = rawSearch.periodo
   const requested = typeof rawPeriod === "string" && isValidPeriod(rawPeriod) ? rawPeriod : null
   const period =
     requested ?? (current && current.paidDate === null && current.totals.count > 0 ? current.period : open.period)
@@ -78,16 +83,10 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
     }
 
   const needsUsdPaymentInfo = statement.totals.usdCents > 0 && statement.paidDate === null
-  const [{ installments, usdBalanceCents }, suggestedRate] = await Promise.all([
-    // El saldo en dólares se suma en la base (`getBalances`), sin traer el
-    // historial de cuotas pagadas y cambios.
-    getStatementDetailData(user.id, settings, today, statement.id, needsUsdPaymentInfo),
-    needsUsdPaymentInfo
-      ? fetchSuggestedRate(settings.preferredRate as RatePreference)
-      : Promise.resolve(null),
-  ])
-
-  const labels = categoryLabels(categories)
+  const { usdBalanceCents } = needsUsdPaymentInfo
+    ? await getStatementDetailData(user.id, settings, today, null, true)
+    : { usdBalanceCents: 0 }
+  const suggestedRate = needsUsdPaymentInfo ? suggested : null
 
   const forActions: StatementForActions = {
     id: statement.id,
@@ -164,13 +163,15 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
                       : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground",
                   )}
                 >
-                  {pState && STATE_DOT[pState] && (
-                    <span aria-hidden className={cn("size-1.5 rounded-full", STATE_DOT[pState])} />
-                  )}
-                  {formatPeriod(p)}
-                  {pState && STATE_LABEL[pState] && (
-                    <span className="sr-only"> ({STATE_LABEL[pState]})</span>
-                  )}
+                  <LinkPending className="inline-flex items-center gap-1.5">
+                    {pState && STATE_DOT[pState] && (
+                      <span aria-hidden className={cn("size-1.5 rounded-full", STATE_DOT[pState])} />
+                    )}
+                    {formatPeriod(p)}
+                    {pState && STATE_LABEL[pState] && (
+                      <span className="sr-only"> ({STATE_LABEL[pState]})</span>
+                    )}
+                  </LinkPending>
                 </Link>
               </li>
             )
@@ -275,49 +276,96 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
         </div>
 
         {/* Derecha: las compras que forman el resumen. */}
-        <Card size="sm" className="gap-0 py-0">
-          <div className="text-muted-foreground flex items-center justify-between border-b border-foreground/[0.05] px-4 py-3 text-xs">
-            <span>Compras · {installments.length}</span>
-            {installments.length > 0 && <span>Importe</span>}
-          </div>
-          {installments.length === 0 ? (
-            <p className="text-muted-foreground px-4 py-6 text-sm">
-              {isOpen ? "Todavía no hay compras en este resumen." : "No hubo compras en este resumen."}
-            </p>
-          ) : (
-            <ul className="divide-y divide-foreground/[0.05]">
-              {installments.map((i) => {
-                const label = i.categoryId ? labels.get(i.categoryId) : undefined
-                return (
-                  <li
-                    key={i.id}
-                    className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-foreground/[0.015]"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <p className="flex min-w-0 items-center gap-2 text-sm">
-                        <span className="truncate text-paper">{i.description}</span>
-                        {i.total > 1 && (
-                          <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                            Cuota {i.number}/{i.total}
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs tabular-nums">
-                        {formatIsoForDisplay(i.date)}
-                        {label && <CategoryBadge {...label} />}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-sm text-paper tabular-nums">
-                      {formatMoney(i.amountCents, assertCurrency(i.currency))}
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </Card>
+        <Suspense key={statement.id ?? period} fallback={<StatementPurchasesSkeleton />}>
+          <StatementPurchases
+            userId={user.id}
+            statementId={statement.id}
+            categories={categories}
+            isOpen={isOpen}
+          />
+        </Suspense>
       </div>
     </div>
+  )
+}
+
+async function StatementPurchases({
+  userId,
+  statementId,
+  categories,
+  isOpen,
+}: {
+  userId: string
+  statementId: string | null
+  categories: Category[]
+  isOpen: boolean
+}) {
+  const installments = statementId ? await listStatementInstallments(userId, statementId) : []
+  const labels = categoryLabels(categories)
+
+  return (
+    <Card size="sm" className="gap-0 py-0">
+      <div className="text-muted-foreground flex items-center justify-between border-b border-foreground/[0.05] px-4 py-3 text-xs">
+        <span>Compras · {installments.length}</span>
+        {installments.length > 0 && <span>Importe</span>}
+      </div>
+      {installments.length === 0 ? (
+        <p className="text-muted-foreground px-4 py-6 text-sm">
+          {isOpen ? "Todavía no hay compras en este resumen." : "No hubo compras en este resumen."}
+        </p>
+      ) : (
+        <ul className="divide-y divide-foreground/[0.05]">
+          {installments.map((i) => {
+            const label = i.categoryId ? labels.get(i.categoryId) : undefined
+            return (
+              <li
+                key={i.id}
+                className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-foreground/[0.015]"
+              >
+                <div className="min-w-0 space-y-1">
+                  <p className="flex min-w-0 items-center gap-2 text-sm">
+                    <span className="truncate text-paper">{i.description}</span>
+                    {i.total > 1 && (
+                      <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+                        Cuota {i.number}/{i.total}
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs tabular-nums">
+                    {formatIsoForDisplay(i.date)}
+                    {label && <CategoryBadge {...label} />}
+                  </p>
+                </div>
+                <span className="shrink-0 text-sm text-paper tabular-nums">
+                  {formatMoney(i.amountCents, assertCurrency(i.currency))}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
+function StatementPurchasesSkeleton() {
+  return (
+    <Card size="sm" className="gap-0 py-0" aria-hidden>
+      <div className="border-b border-foreground/[0.05] px-4 py-3">
+        <div className="h-3.5 w-24 animate-pulse rounded bg-foreground/[0.04]" />
+      </div>
+      <div className="divide-y divide-foreground/[0.05]">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="flex items-center justify-between gap-4 px-4 py-3">
+            <div className="space-y-1.5">
+              <div className="h-4 w-40 animate-pulse rounded bg-foreground/[0.04]" />
+              <div className="h-3 w-24 animate-pulse rounded bg-foreground/[0.03]" />
+            </div>
+            <div className="h-4 w-20 animate-pulse rounded bg-foreground/[0.04]" />
+          </div>
+        ))}
+      </div>
+    </Card>
   )
 }
 

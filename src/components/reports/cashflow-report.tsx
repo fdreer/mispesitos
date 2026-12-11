@@ -7,7 +7,7 @@ import {
   BalanceNote,
 } from "@/components/dashboard/balance-cards"
 import { InfoHint } from "@/components/info-hint"
-import { CashflowChart } from "@/components/reports/report-charts"
+import { DynamicCashflowChart } from "@/components/charts/dynamic-charts"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Table,
@@ -155,7 +155,7 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
                 No hay períodos para mostrar en el rango elegido.
               </p>
             ) : (
-              <CashflowChart rows={rows} />
+              <DynamicCashflowChart rows={rows} />
             )}
           </CardContent>
         </Card>

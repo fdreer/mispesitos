@@ -37,7 +37,7 @@ afterEach(cleanup)
 
 describe("MovementForm", () => {
 
-  it("regenera el plan cuando la fecha cambia", () => {
+  it("regenera el plan cuando la fecha cambia", async () => {
     const { container } = render(
       <MovementForm kind="expense" categories={CATEGORIAS} today="2026-08-10" />,
     )
@@ -48,7 +48,7 @@ describe("MovementForm", () => {
     expect(screen.getByLabelText("Importe de la cuota 1")).toBeTruthy()
 
     fireEvent.click(screen.getByRole("button", { name: /^Fecha:/ }))
-    fireEvent.click(screen.getByRole("button", { name: "jueves, 20 de agosto de 2026" }))
+    fireEvent.click(await screen.findByRole("button", { name: "jueves, 20 de agosto de 2026" }))
 
     const vencimiento = container.querySelector<HTMLInputElement>(
       'input[type="hidden"][name="installmentDueDate"]',

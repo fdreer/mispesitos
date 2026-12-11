@@ -75,20 +75,22 @@ afterEach(() => {
 })
 
 describe("QuickAddSheet", () => {
-  it("se abre con el evento global en modo Egreso y permite alternar a Ingreso", () => {
+  it("se abre con el evento global en modo Egreso y permite alternar a Ingreso", async () => {
     loadQuickAddData.mockResolvedValue(data)
     render(<QuickAddSheet />)
 
     expect(screen.queryByRole("dialog")).toBeNull()
 
     fireEvent(window, new CustomEvent("mis-pesitos:quick-add"))
-    expect(screen.getByRole("heading", { name: "Nuevo egreso" })).toBeTruthy()
+    expect(
+      await screen.findByRole("heading", { name: "Nuevo egreso" }, { timeout: 3000 }),
+    ).toBeTruthy()
 
     fireEvent.click(screen.getByRole("radio", { name: "Ingreso" }))
     expect(screen.getByRole("heading", { name: "Nuevo ingreso" })).toBeTruthy()
   })
 
-  it("arranca en modo Ingreso cuando se dispara desde /movimientos?tipo=income", () => {
+  it("arranca en modo Ingreso cuando se dispara desde /movimientos?tipo=income", async () => {
     loadQuickAddData.mockResolvedValue(data)
     mockPathname = "/movimientos"
     mockSearch = "tipo=income"
@@ -97,10 +99,10 @@ describe("QuickAddSheet", () => {
     act(() => {
       openQuickAddSheet()
     })
-    expect(screen.getByRole("heading", { name: "Nuevo ingreso" })).toBeTruthy()
+    expect(await screen.findByRole("heading", { name: "Nuevo ingreso" })).toBeTruthy()
   })
 
-  it("arranca en modo Egreso cuando se dispara desde /movimientos sin tipo=income", () => {
+  it("arranca en modo Egreso cuando se dispara desde /movimientos sin tipo=income", async () => {
     loadQuickAddData.mockResolvedValue(data)
     mockPathname = "/movimientos"
     mockSearch = ""
@@ -109,18 +111,27 @@ describe("QuickAddSheet", () => {
     act(() => {
       openQuickAddSheet()
     })
-    expect(screen.getByRole("heading", { name: "Nuevo egreso" })).toBeTruthy()
+    expect(await screen.findByRole("heading", { name: "Nuevo egreso" })).toBeTruthy()
   })
 
   it("no pide los catálogos hasta abrirse, y los vuelve a pedir en cada apertura", async () => {
-    loadQuickAddData.mockResolvedValue(data)
+    let resolveFirst!: (value: typeof data) => void
+    loadQuickAddData
+      .mockImplementationOnce(
+        () =>
+          new Promise<typeof data>((resolve) => {
+            resolveFirst = resolve
+          }),
+      )
+      .mockResolvedValue(data)
     render(<QuickAddSheet />)
     expect(loadQuickAddData).not.toHaveBeenCalled()
 
     act(() => {
       openQuickAddSheet()
     })
-    expect(screen.getByLabelText("Cargando formulario")).toBeTruthy()
+    expect(await screen.findByLabelText("Cargando formulario")).toBeTruthy()
+    resolveFirst(data)
     await waitFor(() => expect(screen.getByLabelText(/Descripción/i)).toBeTruthy())
     expect(loadQuickAddData).toHaveBeenCalledTimes(1)
 

@@ -15,7 +15,7 @@ import {
 } from "@/lib/report-query"
 import { buildCashflowReport } from "@/lib/reports-cashflow"
 import { buildPnlReport, monthsInRange } from "@/lib/reports-pnl"
-import { listCardOptions } from "@/server/card-queries"
+import { listCards } from "@/server/card-queries"
 import { getCashflowData } from "@/server/page-data"
 import { listCategories, listPaidInstallmentsForReport } from "@/server/queries"
 import { resolveOfficialRate } from "@/server/rate"
@@ -35,27 +35,22 @@ async function BarraDeFiltros({
   const { user } = await requireSettings()
   const isFlow = reportQuery.tab === "flujo"
 
-  if (isFlow && reportQuery.granularity === "semanal") {
-    const range = effectiveCashflowRange(
-      reportQuery.filters.from,
-      reportQuery.filters.to,
-      reportQuery.granularity,
-      today,
-    )
-    return (
-      <p className="text-muted-foreground text-sm">
-        Vista semanal proyectada para los próximos 3 meses ({formatIsoForDisplay(range.from)} –{" "}
-        {formatIsoForDisplay(range.to)}).
-      </p>
-    )
-  }
-
-  const [categories, cards] = isFlow
+  const [categories, rawCards] = isFlow
     ? [[], []]
     : await Promise.all([
         listCategories(user.id, undefined, true),
-        listCardOptions(user.id, today),
+        listCards(user.id, true),
       ])
+
+  const cards = rawCards.map((c) => ({
+    id: c.id,
+    name: c.name,
+    closingDay: c.closingDay,
+    dueDay: c.dueDay,
+    color: c.color,
+    archived: c.archived,
+    statements: [],
+  }))
 
   return (
     <MovementFilters
@@ -195,7 +190,20 @@ export default async function InformesPage({ searchParams }: Props) {
           <BarraDeFiltros reportQuery={reportQuery} today={today} />
         </Suspense>
       ) : (
-        <BarraDeFiltros reportQuery={reportQuery} today={today} />
+        (() => {
+          const range = effectiveCashflowRange(
+            reportQuery.filters.from,
+            reportQuery.filters.to,
+            reportQuery.granularity,
+            today,
+          )
+          return (
+            <p className="text-muted-foreground text-sm">
+              Vista semanal proyectada para los próximos 3 meses ({formatIsoForDisplay(range.from)}{" "}
+              – {formatIsoForDisplay(range.to)}).
+            </p>
+          )
+        })()
       )}
 
       <Suspense fallback={<InformeSkeleton isFlow={isFlow} />}>

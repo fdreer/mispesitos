@@ -1,8 +1,8 @@
 import { Suspense } from "react"
 import Link from "next/link"
 
+import { DynamicCategoryPie, DynamicMonthlyBars } from "@/components/charts/dynamic-charts"
 import { KeyFigures } from "@/components/dashboard/balance-cards"
-import { CategoryPie, MonthlyBars } from "@/components/dashboard/charts"
 import { FundsFlow } from "@/components/dashboard/funds-flow"
 import { QuickPay } from "@/components/dashboard/quick-pay"
 import { InfoHint } from "@/components/info-hint"
@@ -41,13 +41,8 @@ function ChartCardHeader({
   )
 }
 
-async function DashboardBody() {
+async function DashboardMain({ today, historyFrom }: { today: string; historyFrom: string }) {
   const { user, settings } = await requireSettings()
-  const today = todayInAr()
-
-  // El saldo se suma en la base; de las cuotas pagadas sólo hace falta la
-  // ventana de los gráficos (los últimos HISTORY_MONTHS, con el actual).
-  const historyFrom = `${monthKey(addMonthsClamped(today, -(HISTORY_MONTHS - 1)))}-01`
 
   const [data, officialRate, suggested] = await Promise.all([
     getDashboardData(user.id, settings, today, historyFrom),
@@ -137,59 +132,83 @@ async function DashboardBody() {
           </CardContent>
         </Card>
       </div>
-
-      <section aria-labelledby="analisis" className="space-y-3 pt-2">
-        <h2 id="analisis" className="text-muted-foreground text-xs font-medium">
-          Análisis
-        </h2>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card size="sm">
-            <ChartCardHeader title="Gastos de este mes, por categoría">
-              Suma lo que pagaste este mes, por la fecha de pago de cada cuota, separado por moneda.
-              Un resumen de tarjeta pagado con pesos cuenta en pesos; pagado con dólares, en dólares.
-            </ChartCardHeader>
-            <CardContent>
-              <CategoryPie data={view.pie} />
-            </CardContent>
-          </Card>
-
-          <Card size="sm">
-            <ChartCardHeader
-              title={`Cobrado y pagado · últimos ${HISTORY_MONTHS} meses`}
-              action={
-                <Link href="/informes?tab=ingresos-gastos" className={LINK_CLASS}>
-                  Ver informe
-                </Link>
-              }
-            >
-              Con el mismo criterio que la torta: cada cuota cobrada o pagada, en el mes de su fecha
-              de pago, sin mezclar monedas. Lo pendiente no entra hasta que lo marcás pagado.
-            </ChartCardHeader>
-            <CardContent className="space-y-3">
-              <p className="text-xs text-muted-foreground tabular-nums">
-                Este mes · Ingresos:{" "}
-                <span className="font-medium text-foreground">
-                  {formatMoney(view.monthIncomeArsCents, "ARS", 0)}
-                  {view.monthIncomeUsdCents > 0 &&
-                    ` · ${formatMoney(view.monthIncomeUsdCents, "USD")}`}
-                </span>
-                {" · "}Gastos:{" "}
-                <span className="font-medium text-foreground">
-                  {formatMoney(view.monthExpenseArsCents, "ARS", 0)}
-                  {view.monthExpenseUsdCents > 0 &&
-                    ` · ${formatMoney(view.monthExpenseUsdCents, "USD")}`}
-                </span>
-              </p>
-              <MonthlyBars data={view.bars} />
-            </CardContent>
-          </Card>
-        </div>
-      </section>
     </>
   )
 }
 
-function DashboardSkeleton() {
+async function DashboardAnalysis({ today, historyFrom }: { today: string; historyFrom: string }) {
+  const { user, settings } = await requireSettings()
+  const data = await getDashboardData(user.id, settings, today, historyFrom)
+
+  const view = buildDashboardView({
+    today,
+    settings: {
+      initialBalanceArsCents: settings.initialBalanceArsCents,
+      initialBalanceUsdCents: settings.initialBalanceUsdCents,
+      initialBalanceDate: settings.initialBalanceDate,
+    },
+    officialRate: null,
+    balances: data.balances,
+    paid: data.paid,
+    pending: data.pending,
+    statements: data.unpaidStatements,
+    expenseCategories: data.expenseCategories,
+    horizonMonths: HORIZON_MONTHS,
+    historyMonths: HISTORY_MONTHS,
+  })
+
+  return (
+    <section aria-labelledby="analisis" className="space-y-3 pt-2">
+      <h2 id="analisis" className="text-muted-foreground text-xs font-medium">
+        Análisis
+      </h2>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card size="sm">
+          <ChartCardHeader title="Gastos de este mes, por categoría">
+            Suma lo que pagaste este mes, por la fecha de pago de cada cuota, separado por moneda.
+            Un resumen de tarjeta pagado con pesos cuenta en pesos; pagado con dólares, en dólares.
+          </ChartCardHeader>
+          <CardContent>
+            <DynamicCategoryPie data={view.pie} />
+          </CardContent>
+        </Card>
+
+        <Card size="sm">
+          <ChartCardHeader
+            title={`Cobrado y pagado · últimos ${HISTORY_MONTHS} meses`}
+            action={
+              <Link href="/informes?tab=ingresos-gastos" className={LINK_CLASS}>
+                Ver informe
+              </Link>
+            }
+          >
+            Con el mismo criterio que la torta: cada cuota cobrada o pagada, en el mes de su fecha
+            de pago, sin mezclar monedas. Lo pendiente no entra hasta que lo marcás pagado.
+          </ChartCardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Este mes · Ingresos:{" "}
+              <span className="font-medium text-foreground">
+                {formatMoney(view.monthIncomeArsCents, "ARS", 0)}
+                {view.monthIncomeUsdCents > 0 &&
+                  ` · ${formatMoney(view.monthIncomeUsdCents, "USD")}`}
+              </span>
+              {" · "}Gastos:{" "}
+              <span className="font-medium text-foreground">
+                {formatMoney(view.monthExpenseArsCents, "ARS", 0)}
+                {view.monthExpenseUsdCents > 0 &&
+                  ` · ${formatMoney(view.monthExpenseUsdCents, "USD")}`}
+              </span>
+            </p>
+            <DynamicMonthlyBars data={view.bars} />
+          </CardContent>
+        </Card>
+      </div>
+    </section>
+  )
+}
+
+function DashboardMainSkeleton() {
   return (
     <div className="space-y-6" aria-hidden>
       <div className="flex flex-wrap gap-2.5">
@@ -201,20 +220,31 @@ function DashboardSkeleton() {
         <div className="h-[520px] animate-pulse rounded-xl bg-foreground/[0.03]" />
         <div className="h-[520px] animate-pulse rounded-xl bg-foreground/[0.03]" />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        {[0, 1].map((i) => (
-          <div key={i} className="h-[320px] animate-pulse rounded-xl bg-foreground/[0.03]" />
-        ))}
-      </div>
+    </div>
+  )
+}
+
+function DashboardAnalysisSkeleton() {
+  return (
+    <div className="grid gap-4 pt-2 lg:grid-cols-2" aria-hidden>
+      {[0, 1].map((i) => (
+        <div key={i} className="h-[320px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+      ))}
     </div>
   )
 }
 
 export default function DashboardPage() {
+  const today = todayInAr()
+  const historyFrom = `${monthKey(addMonthsClamped(today, -(HISTORY_MONTHS - 1)))}-01`
+
   return (
     <div className="space-y-6">
-      <Suspense fallback={<DashboardSkeleton />}>
-        <DashboardBody />
+      <Suspense fallback={<DashboardMainSkeleton />}>
+        <DashboardMain today={today} historyFrom={historyFrom} />
+      </Suspense>
+      <Suspense fallback={<DashboardAnalysisSkeleton />}>
+        <DashboardAnalysis today={today} historyFrom={historyFrom} />
       </Suspense>
     </div>
   )

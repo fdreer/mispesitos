@@ -1,22 +1,19 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import dynamic from "next/dynamic"
 import { usePathname, useSearchParams } from "next/navigation"
 
-import { MovementForm } from "@/components/movement-form"
-import { MovementSheetContent } from "@/components/movement-form-dialog"
-import { Segmented } from "@/components/segmented"
-import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import type { IsoDate } from "@/lib/dates"
 import { defaultQuickAddKind, QUICK_ADD_EVENT } from "@/lib/mobile-nav"
 import { loadQuickAddData } from "@/server/actions/quick-add"
 import type { CardOption, DescriptionSuggestion } from "@/server/card-queries"
 import type { Category } from "@/server/queries"
+
+const QuickAddSheetContent = dynamic(
+  () => import("@/components/quick-add-sheet-content").then((m) => m.QuickAddSheetContent),
+  { ssr: false },
+)
 
 export type QuickAddData = {
   expenseCategories: Category[]
@@ -29,9 +26,10 @@ export type QuickAddData = {
 
 /**
  * El alta rápida del botón "+" móvil. Se abre con el evento global
- * (`openQuickAddSheet`) y recién ahí pide sus catálogos: la primera vez
- * muestra un esqueleto; las siguientes, lo que ya tenía mientras lo refresca
- * (así una categoría o tarjeta nueva aparece sin recargar la página).
+ * (`openQuickAddSheet`) y recién ahí carga el chunk del formulario y pide sus
+ * catálogos: la primera vez muestra un esqueleto; las siguientes, lo que ya
+ * tenía mientras lo refresca (así una categoría o tarjeta nueva aparece sin
+ * recargar la página).
  */
 export function QuickAddSheet() {
   const pathname = usePathname()
@@ -68,59 +66,17 @@ export function QuickAddSheet() {
     return () => window.removeEventListener(QUICK_ADD_EVENT, handleOpen)
   }, [pathname, search, refresh])
 
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <MovementSheetContent>
-        <div data-sheet-handle="" className="shrink-0 touch-none select-none px-5 pt-3 sm:px-6 sm:pt-5">
-          <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-foreground/15 sm:hidden" />
-          <DialogHeader className="gap-3">
-            <DialogTitle className="text-[15px] font-medium text-paper">{kind === "income" ? "Nuevo ingreso" : "Nuevo egreso"}</DialogTitle>
-            <Segmented
-              label="Tipo de movimiento"
-              value={kind}
-              onChange={setKind}
-              size="sm"
-              options={[
-                { value: "expense", label: "Egreso" },
-                { value: "income", label: "Ingreso" },
-              ]}
-            />
-          </DialogHeader>
-        </div>
-        {data ? (
-          <MovementForm
-            key={kind}
-            kind={kind}
-            categories={kind === "income" ? data.incomeCategories : data.expenseCategories}
-            cards={kind === "expense" ? data.cards : []}
-            suggestions={kind === "income" ? data.incomeSuggestions : data.expenseSuggestions}
-            today={data.today}
-            onSaved={() => setOpen(false)}
-          />
-        ) : failed ? (
-          <div className="space-y-3 px-5 py-6 text-center sm:px-6">
-            <p className="text-muted-foreground text-sm">No pudimos cargar el formulario.</p>
-            <Button variant="outline" size="sm" onClick={() => void refresh()}>
-              Reintentar
-            </Button>
-          </div>
-        ) : (
-          <QuickAddSkeleton />
-        )}
-      </MovementSheetContent>
-    </Dialog>
-  )
-}
+  if (!open) return null
 
-function QuickAddSkeleton() {
   return (
-    <div className="space-y-4 px-5 py-5 sm:px-6" aria-busy aria-label="Cargando formulario">
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="space-y-1.5">
-          <div className="h-4 w-1/3 animate-pulse rounded bg-graphite" />
-          <div className="h-9 w-full animate-pulse rounded-lg bg-foreground/[0.03]" />
-        </div>
-      ))}
-    </div>
+    <QuickAddSheetContent
+      open={open}
+      onOpenChange={setOpen}
+      kind={kind}
+      onKindChange={setKind}
+      data={data}
+      failed={failed}
+      onRetry={() => void refresh()}
+    />
   )
 }

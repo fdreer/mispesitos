@@ -135,26 +135,28 @@ export function MovementFormDialog({
           {triggerLabel}
         </DialogTrigger>
       )}
-      <MovementSheetContent>
-        <div data-sheet-handle="" className="shrink-0 touch-none select-none px-5 pt-3 sm:px-6 sm:pt-5">
-          <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-foreground/15 sm:hidden" />
-          <DialogHeader>
-            <DialogTitle className="text-[15px] font-medium text-paper">
-              {(movement ? EDIT_TITLES : TITLES)[kind]}
-            </DialogTitle>
-          </DialogHeader>
-        </div>
-        <MovementForm
-          kind={kind}
-          categories={categories}
-          today={today}
-          movement={movement}
-          cards={cards}
-          suggestions={suggestions}
-          availableTags={availableTags}
-          onSaved={() => setOpen(false)}
-        />
-      </MovementSheetContent>
+      {open && (
+        <MovementSheetContent>
+          <div data-sheet-handle="" className="shrink-0 touch-none select-none px-5 pt-3 sm:px-6 sm:pt-5">
+            <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-foreground/15 sm:hidden" />
+            <DialogHeader>
+              <DialogTitle className="text-[15px] font-medium text-paper">
+                {(movement ? EDIT_TITLES : TITLES)[kind]}
+              </DialogTitle>
+            </DialogHeader>
+          </div>
+          <MovementForm
+            kind={kind}
+            categories={categories}
+            today={today}
+            movement={movement}
+            cards={cards}
+            suggestions={suggestions}
+            availableTags={availableTags}
+            onSaved={() => setOpen(false)}
+          />
+        </MovementSheetContent>
+      )}
     </Dialog>
   )
 }

@@ -70,7 +70,7 @@ describe("SettingsForm", () => {
     await guardar()
 
     fireEvent.click(screen.getByRole("button", { name: /^Desde qué fecha:/ }))
-    fireEvent.click(screen.getByRole("button", { name: "jueves, 20 de agosto de 2026" }))
+    fireEvent.click(await screen.findByRole("button", { name: "jueves, 20 de agosto de 2026" }))
 
     expect(screen.queryByRole("status")).toBeNull()
     expect(

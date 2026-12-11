@@ -18,6 +18,7 @@ import {
 
 import { signOut } from "@/auth-client"
 import { BrandMark } from "@/components/brand-mark"
+import { LinkPending } from "@/components/link-pending"
 import { Button } from "@/components/ui/button"
 import {
   Sheet,
@@ -99,22 +100,24 @@ function DesktopNavLinks({
                     : "text-fog hover:text-paper",
                 )}
               >
-                <Icon
-                  className={cn(
-                    "size-4 shrink-0 transition-colors",
-                    active
-                      ? "text-acid-lime dark:text-primary"
-                      : "text-fog group-hover:text-acid-lime dark:group-hover:text-primary",
-                  )}
-                />
-                <span
-                  className={cn(
-                    "truncate transition-opacity duration-200 ease-out",
-                    expanded ? "opacity-100 delay-75" : "opacity-0",
-                  )}
-                >
-                  {link.label}
-                </span>
+                <LinkPending className="flex min-w-0 items-center gap-2.5">
+                  <Icon
+                    className={cn(
+                      "size-4 shrink-0 transition-colors",
+                      active
+                        ? "text-acid-lime dark:text-primary"
+                        : "text-fog group-hover:text-acid-lime dark:group-hover:text-primary",
+                    )}
+                  />
+                  <span
+                    className={cn(
+                      "truncate transition-opacity duration-200 ease-out",
+                      expanded ? "opacity-100 delay-75" : "opacity-0",
+                    )}
+                  >
+                    {link.label}
+                  </span>
+                </LinkPending>
               </Link>
             )
           })}
@@ -226,8 +229,10 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
                 : "font-medium text-fog hover:text-mist",
             )}
           >
-            <LayoutDashboard className={cn("size-5 shrink-0 transition-transform duration-200", dashboardActive && "scale-105")} />
-            <span>Inicio</span>
+            <LinkPending className="flex flex-col items-center justify-center gap-0.5">
+              <LayoutDashboard className={cn("size-5 shrink-0 transition-transform duration-200", dashboardActive && "scale-105")} />
+              <span>Inicio</span>
+            </LinkPending>
           </Link>
 
           <Link
@@ -240,8 +245,10 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
                 : "font-medium text-fog hover:text-mist",
             )}
           >
-            <List className={cn("size-5 shrink-0 transition-transform duration-200", movementsActive && "scale-105")} />
-            <span>Movs</span>
+            <LinkPending className="flex flex-col items-center justify-center gap-0.5">
+              <List className={cn("size-5 shrink-0 transition-transform duration-200", movementsActive && "scale-105")} />
+              <span>Movs</span>
+            </LinkPending>
           </Link>
 
           <div className="relative z-10 flex items-center justify-center">
@@ -265,8 +272,10 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
                 : "font-medium text-fog hover:text-mist",
             )}
           >
-            <BarChart3 className={cn("size-5 shrink-0 transition-transform duration-200", reportsActive && "scale-105")} />
-            <span>Informes</span>
+            <LinkPending className="flex flex-col items-center justify-center gap-0.5">
+              <BarChart3 className={cn("size-5 shrink-0 transition-transform duration-200", reportsActive && "scale-105")} />
+              <span>Informes</span>
+            </LinkPending>
           </Link>
 
           <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
@@ -291,58 +300,62 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
               side="bottom"
               className="gap-0 rounded-t-2xl border-t border-graphite bg-carbon p-0 pb-[calc(1rem+env(safe-area-inset-bottom))]"
             >
-              <div data-sheet-handle="" className="shrink-0 touch-none select-none">
-                <div aria-hidden className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-smoke" />
-                <SheetHeader className="border-b border-graphite px-4 py-3">
-                  <SheetTitle className="flex items-center gap-2 text-sm">
-                    <MobileBrand />
-                  </SheetTitle>
-                  <SheetDescription className="sr-only">
-                    Otras secciones y opciones de cuenta
-                  </SheetDescription>
-                </SheetHeader>
-              </div>
-              <div className="flex flex-col gap-0.5 p-2">
-                {MORE_LINKS.map((link) => {
-                  const active = isRouteActive(pathname, link.href)
-                  const Icon = link.icon
-                  return (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      onClick={() => setMoreOpen(false)}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "group flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors",
-                        active
-                          ? "bg-accent text-paper"
-                          : "text-mist hover:bg-primary/20 hover:text-paper dark:hover:bg-primary/12",
-                      )}
+              {moreOpen && (
+                <>
+                  <div data-sheet-handle="" className="shrink-0 touch-none select-none">
+                    <div aria-hidden className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-smoke" />
+                    <SheetHeader className="border-b border-graphite px-4 py-3">
+                      <SheetTitle className="flex items-center gap-2 text-sm">
+                        <MobileBrand />
+                      </SheetTitle>
+                      <SheetDescription className="sr-only">
+                        Otras secciones y opciones de cuenta
+                      </SheetDescription>
+                    </SheetHeader>
+                  </div>
+                  <div className="flex flex-col gap-0.5 p-2">
+                    {MORE_LINKS.map((link) => {
+                      const active = isRouteActive(pathname, link.href)
+                      const Icon = link.icon
+                      return (
+                        <Link
+                          key={link.href}
+                          href={link.href}
+                          onClick={() => setMoreOpen(false)}
+                          aria-current={active ? "page" : undefined}
+                          className={cn(
+                            "group flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors",
+                            active
+                              ? "bg-accent text-paper"
+                              : "text-mist hover:bg-primary/20 hover:text-paper dark:hover:bg-primary/12",
+                          )}
+                        >
+                          <Icon
+                            className={cn(
+                              "size-4 shrink-0 transition-colors",
+                              active
+                                ? "text-acid-lime dark:text-primary"
+                                : "text-fog group-hover:text-acid-lime dark:group-hover:text-primary",
+                            )}
+                          />
+                          <span>{link.label}</span>
+                        </Link>
+                      )
+                    })}
+                    <div className="my-1.5 border-t border-graphite" />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={handleSignOut}
+                      disabled={pending}
+                      className="h-11 w-full justify-start gap-3 px-3 text-sm text-fog hover:text-paper"
                     >
-                      <Icon
-                        className={cn(
-                          "size-4 shrink-0 transition-colors",
-                          active
-                            ? "text-acid-lime dark:text-primary"
-                            : "text-fog group-hover:text-acid-lime dark:group-hover:text-primary",
-                        )}
-                      />
-                      <span>{link.label}</span>
-                    </Link>
-                  )
-                })}
-                <div className="my-1.5 border-t border-graphite" />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={handleSignOut}
-                  disabled={pending}
-                  className="h-11 w-full justify-start gap-3 px-3 text-sm text-fog hover:text-paper"
-                >
-                  <LogOut className="size-4 shrink-0" />
-                  {salir}
-                </Button>
-              </div>
+                      <LogOut className="size-4 shrink-0" />
+                      {salir}
+                    </Button>
+                  </div>
+                </>
+              )}
             </SheetContent>
           </Sheet>
         </div>

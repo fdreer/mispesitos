@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { AlertCircle, AlertTriangle } from "lucide-react"
 
-import { CashflowChart } from "@/components/reports/report-charts"
+import { DynamicCashflowChart } from "@/components/charts/dynamic-charts"
 import { formatMoney } from "@/lib/money"
 import type { CashflowReportView } from "@/lib/reports-cashflow"
 import { cn } from "@/lib/utils"
@@ -51,7 +51,7 @@ export function FundsFlow({ view }: { view: CashflowReportView }) {
         </div>
       )}
 
-      {rows.length > 0 && <CashflowChart rows={rows} height={240} />}
+      {rows.length > 0 && <DynamicCashflowChart rows={rows} height={240} />}
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm tabular-nums">

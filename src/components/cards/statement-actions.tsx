@@ -99,9 +99,9 @@ export function PayStatementButton({
       >
         {label}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
-          {open && (
+      {open && (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
             <PayStatementForm
               statement={statement}
               today={today}
@@ -110,9 +110,9 @@ export function PayStatementButton({
               usdBalanceCents={usdBalanceCents}
               onClose={() => setOpen(false)}
             />
-          )}
-        </DialogContent>
-      </Dialog>
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   )
 }

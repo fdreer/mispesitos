@@ -1,8 +1,9 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useMemo, useState, useTransition } from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
-import { es } from "date-fns/locale"
+import { es } from "date-fns/locale/es"
 import { CalendarIcon, Check, CheckCircle2, CreditCard } from "lucide-react"
 
 import { PayStatementButton } from "@/components/cards/statement-actions"
@@ -10,7 +11,6 @@ import { shortDate } from "@/components/cards/statement-status"
 import { markInstallmentPaid } from "@/components/installment-toasts"
 import { Segmented } from "@/components/segmented"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { formatPeriod } from "@/lib/cards"
 import {
@@ -22,6 +22,11 @@ import {
 import { dateToIso, formatRelativeDue, isoToDate, monthKey, type IsoDate } from "@/lib/dates"
 import { formatMoney } from "@/lib/money"
 import { cn } from "@/lib/utils"
+
+const DynamicCalendar = dynamic(
+  () => import("@/components/ui/calendar").then((m) => m.Calendar),
+  { ssr: false },
+)
 
 export type StatementPayContext = {
   officialSellRate: number | null
@@ -106,7 +111,8 @@ export function QuickPay({
 }) {
   const [tab, setTab] = useState<Tab>("pagos")
   const items = tab === "pagos" ? payments : receivables
-  const groups = groupByDue(items, today)
+  const groups = useMemo(() => groupByDue(items, today), [items, today])
+  const todayDate = useMemo(() => isoToDate(today), [today])
 
   return (
     <div className="flex min-h-0 flex-col gap-3">
@@ -160,7 +166,7 @@ export function QuickPay({
                         context={statementContext}
                       />
                     ) : (
-                      <InstallmentRow key={item.id} item={item} today={today} />
+                      <InstallmentRow key={item.id} item={item} today={today} todayDate={todayDate} />
                     ),
                   )}
                 </ul>
@@ -189,7 +195,15 @@ function DueLine({ dueDate, today }: { dueDate: IsoDate; today: IsoDate }) {
   )
 }
 
-function InstallmentRow({ item, today }: { item: UpcomingItem; today: IsoDate }) {
+function InstallmentRow({
+  item,
+  today,
+  todayDate,
+}: {
+  item: UpcomingItem
+  today: IsoDate
+  todayDate: Date
+}) {
   const [pending, startTransition] = useTransition()
   const [done, setDone] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -267,20 +281,24 @@ function InstallmentRow({ item, today }: { item: UpcomingItem; today: IsoDate })
           <CalendarIcon />
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="end">
-          <p className="text-muted-foreground px-3 pt-3 text-xs">
-            ¿Qué día {isIncome ? "la cobraste" : "la pagaste"}?
-          </p>
-          <Calendar
-            mode="single"
-            locale={es}
-            defaultMonth={isoToDate(today)}
-            disabled={{ after: isoToDate(today) }}
-            onSelect={(d) => {
-              if (!d) return
-              setDateOpen(false)
-              mark(dateToIso(d))
-            }}
-          />
+          {dateOpen && (
+            <>
+              <p className="text-muted-foreground px-3 pt-3 text-xs">
+                ¿Qué día {isIncome ? "la cobraste" : "la pagaste"}?
+              </p>
+              <DynamicCalendar
+                mode="single"
+                locale={es}
+                defaultMonth={todayDate}
+                disabled={{ after: todayDate }}
+                onSelect={(d) => {
+                  if (!d) return
+                  setDateOpen(false)
+                  mark(dateToIso(d))
+                }}
+              />
+            </>
+          )}
         </PopoverContent>
       </Popover>
     </li>

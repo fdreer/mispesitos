@@ -1,6 +1,6 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { revalidateCategoryRoutes } from "@/server/actions/revalidate"
 import { and, eq, isNull, or } from "drizzle-orm"
 import { z } from "zod"
 
@@ -66,7 +66,7 @@ export async function createCategory(
     return failure(known?.message ?? "No pudimos crear la categoría. Probá de nuevo.")
   }
 
-  revalidatePath("/", "layout")
+  revalidateCategoryRoutes()
   return success()
 }
 
@@ -105,7 +105,7 @@ export async function updateCategory(
     return failure(known?.message ?? "No pudimos guardar la categoría. Probá de nuevo.")
   }
 
-  revalidatePath("/", "layout")
+  revalidateCategoryRoutes()
   return success()
 }
 
@@ -200,7 +200,7 @@ export async function moveCategory(
     return failure(known?.message ?? "No pudimos mover la categoría. Probá de nuevo.")
   }
 
-  revalidatePath("/", "layout")
+  revalidateCategoryRoutes()
   return success()
 }
 
@@ -241,7 +241,7 @@ export async function archiveCategory(id: string): Promise<ActionResult> {
     return failure("No pudimos archivar la categoría.")
   }
 
-  revalidatePath("/", "layout")
+  revalidateCategoryRoutes()
   return success()
 }
 
@@ -306,6 +306,6 @@ export async function unarchiveCategory(id: string): Promise<ActionResult> {
     return failure("No pudimos desarchivar la categoría.")
   }
 
-  revalidatePath("/", "layout")
+  revalidateCategoryRoutes()
   return success()
 }

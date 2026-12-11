@@ -11,6 +11,7 @@ import {
   statementState,
 } from "@/components/cards/statement-status"
 import { BalanceAmount, BalanceHeader, BalanceNote } from "@/components/dashboard/balance-cards"
+import { LinkPending } from "@/components/link-pending"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   availableCredit,
@@ -125,7 +126,7 @@ function CardTile({
               href={`/tarjetas/${card.id}`}
               className="block truncate text-sm font-medium text-paper outline-none after:absolute after:inset-0"
             >
-              {card.name}
+              <LinkPending className="block truncate">{card.name}</LinkPending>
             </Link>
             <p className="text-muted-foreground text-xs">
               Cierra el {card.closingDay} · vence el {card.dueDay}

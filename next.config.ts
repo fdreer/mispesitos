@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
   ...(devOrigins.length > 0 ? { allowedDevOrigins: devOrigins } : {}),
   experimental: {
     optimizePackageImports: ["@base-ui/react"],
+    staleTimes: {
+      dynamic: 30,
+    },
   },
   typescript: {
     ignoreBuildErrors: process.env.SKIP_TYPECHECK === "1",

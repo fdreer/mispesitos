@@ -10,7 +10,7 @@ import {
   BalanceNote,
 } from "@/components/dashboard/balance-cards"
 import { InfoHint } from "@/components/info-hint"
-import { PnlChart } from "@/components/reports/report-charts"
+import { DynamicPnlChart } from "@/components/charts/dynamic-charts"
 import { Segmented } from "@/components/segmented"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -620,7 +620,7 @@ export function PnlReport({
               No hay movimientos pagados en este período.
             </p>
           ) : (
-            <PnlChart
+            <DynamicPnlChart
               data={chartCurrency === "USD" ? chart.usd : chart.ars}
               currency={chartCurrency}
             />

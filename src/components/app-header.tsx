@@ -55,7 +55,7 @@ function getNavigation(): NavigationLike | undefined {
   return (window as unknown as { navigation?: NavigationLike }).navigation
 }
 
-function useHistoryAvailability(pathname: string) {
+function useHistoryAvailability() {
   const [state, setState] = useState({ back: true, forward: true })
 
   useEffect(() => {
@@ -76,7 +76,7 @@ function useHistoryAvailability(pathname: string) {
       cancelled = true
       nav.removeEventListener("currententrychange", onEntryChange)
     }
-  }, [pathname])
+  }, [])
 
   return state
 }
@@ -92,7 +92,7 @@ export function AppHeader() {
   const pathname = usePathname()
   const router = useRouter()
   const expanded = useSidebarExpanded()
-  const history = useHistoryAvailability(pathname)
+  const history = useHistoryAvailability()
   const titleEntry = useSyncExternalStore(
     subscribePageTitle,
     () => pageTitle,

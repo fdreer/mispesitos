@@ -1,7 +1,7 @@
 "use server"
 
 import { randomUUID } from "node:crypto"
-import { revalidatePath } from "next/cache"
+import { revalidateExchangeRoutes, revalidateMovementRoutes } from "@/server/actions/revalidate"
 import { and, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 
@@ -97,7 +97,7 @@ export async function createMovement(
     return failure("No pudimos guardar el movimiento. Probá de nuevo.")
   }
 
-  revalidatePath("/", "layout")
+  revalidateMovementRoutes()
   return success()
 }
 
@@ -353,7 +353,7 @@ export async function updateMovement(
     return failure("No pudimos guardar los cambios. Probá de nuevo.")
   }
 
-  revalidatePath("/", "layout")
+  revalidateMovementRoutes()
   return success()
 }
 
@@ -474,7 +474,7 @@ export async function patchMovement(id: string, patch: MovementPatch): Promise<A
     return failure("No pudimos guardar el cambio. Probá de nuevo.")
   }
 
-  revalidatePath("/", "layout")
+  revalidateMovementRoutes()
   return success()
 }
 
@@ -524,7 +524,7 @@ export async function createExchange(
     return failure("No pudimos registrar la operación.")
   }
 
-  revalidatePath("/", "layout")
+  revalidateExchangeRoutes()
   return success()
 }
 
@@ -551,7 +551,7 @@ export async function deleteMovement(id: string): Promise<ActionResult> {
     return failure("No pudimos borrar el movimiento.")
   }
 
-  revalidatePath("/", "layout")
+  revalidateMovementRoutes()
   return success()
 }
 
@@ -614,7 +614,7 @@ export async function setInstallmentPaid(
     return failure("No pudimos actualizar la cuota.")
   }
 
-  revalidatePath("/", "layout")
+  revalidateMovementRoutes()
   return success()
 }
 

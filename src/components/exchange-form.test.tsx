@@ -65,13 +65,13 @@ describe("ExchangeForm", () => {
     expect(screen.getByText("No pudimos traer la cotización. Escribila a mano.")).toBeTruthy()
   })
 
-  it("la fecha sale del calendario y viaja en el campo oculto", () => {
+  it("la fecha sale del calendario y viaja en el campo oculto", async () => {
     montar()
 
     expect(campo("date")?.value).toBe("2026-08-10")
 
     fireEvent.click(screen.getByRole("button", { name: /^Fecha:/ }))
-    fireEvent.click(screen.getByRole("button", { name: "jueves, 20 de agosto de 2026" }))
+    fireEvent.click(await screen.findByRole("button", { name: "jueves, 20 de agosto de 2026" }))
 
     expect(campo("date")?.value).toBe("2026-08-20")
   })

@@ -1,7 +1,7 @@
 "use server"
 
 import { randomUUID } from "node:crypto"
-import { revalidatePath } from "next/cache"
+import { revalidateSettingsRoutes } from "@/server/actions/revalidate"
 import { eq } from "drizzle-orm"
 import { z } from "zod"
 
@@ -82,6 +82,6 @@ export async function saveSettings(
     return failure("No pudimos guardar los ajustes. Probá de nuevo.")
   }
 
-  revalidatePath("/", "layout")
+  revalidateSettingsRoutes()
   return success()
 }

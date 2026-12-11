@@ -1,7 +1,7 @@
 "use server"
 
 import { randomUUID } from "node:crypto"
-import { revalidatePath } from "next/cache"
+import { revalidateCardRoutes } from "@/server/actions/revalidate"
 import { and, eq } from "drizzle-orm"
 import { z } from "zod"
 
@@ -45,7 +45,7 @@ function parseCard(formData: FormData) {
 }
 
 function revalidateAll() {
-  revalidatePath("/", "layout")
+  revalidateCardRoutes()
 }
 
 export async function createCard(
