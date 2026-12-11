@@ -35,7 +35,6 @@ global.ResizeObserver ??= class {
 const expenseCategories: Category[] = [
   {
     id: "cat-exp-1",
-    userId: "u1",
     name: "Supermercado",
     kind: "expense",
     parentId: null,
@@ -48,7 +47,6 @@ const expenseCategories: Category[] = [
 const incomeCategories: Category[] = [
   {
     id: "cat-inc-1",
-    userId: "u1",
     name: "Sueldo",
     kind: "income",
     parentId: null,

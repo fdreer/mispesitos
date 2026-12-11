@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import type { IsoDate } from "@/lib/dates"
 import { describeNextInstallment, nextUnpaidInstallment } from "@/lib/installments"
-import type { MovementWithInstallments } from "@/server/queries"
+import type { MovementListItem } from "@/server/queries"
 
 type Kind = "income" | "expense"
 
@@ -25,10 +25,10 @@ export function MovementRowActions({
   onDelete,
   deleting = false,
 }: {
-  movement: MovementWithInstallments
+  movement: MovementListItem
   kind: Kind
-  onEdit: (movement: MovementWithInstallments, kind: Kind) => void
-  onDelete: (movement: MovementWithInstallments) => void
+  onEdit: (movement: MovementListItem, kind: Kind) => void
+  onDelete: (movement: MovementListItem) => void
   deleting?: boolean
 }) {
   return (
@@ -75,7 +75,7 @@ export function PayNextButton({
   kind,
   label,
 }: {
-  movement: MovementWithInstallments
+  movement: MovementListItem
   kind: Kind
   label?: string
 }) {
@@ -139,7 +139,7 @@ export function PayNextButton({
 
 /** "Cuota 3/12 · vence 15/12" de la próxima impaga, o null si está todo pago. */
 export function nextInstallmentText(
-  movement: MovementWithInstallments,
+  movement: MovementListItem,
   today: IsoDate,
 ): string | null {
   const next = nextUnpaidInstallment(movement.installments)

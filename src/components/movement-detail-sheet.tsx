@@ -26,18 +26,18 @@ import { formatSignedMoney } from "@/lib/money"
 import { assertCurrency, assertInstallmentMovementKind } from "@/lib/movement-asserts"
 import { summarizeMovementStatus } from "@/lib/movement-status"
 import { cn } from "@/lib/utils"
-import type { Category, MovementWithInstallments } from "@/server/queries"
+import type { Category, MovementListItem } from "@/server/queries"
 
 type Props = {
-  movement: MovementWithInstallments | null
+  movement: MovementListItem | null
   open: boolean
   onOpenChange: (open: boolean) => void
   categoryLabel: Map<string, CategoryLabel>
   categoryById: Map<string, Category>
   cardNameById: Map<string, string>
   today: IsoDate
-  onEdit: (movement: MovementWithInstallments, kind: "income" | "expense") => void
-  onDelete: (movement: MovementWithInstallments) => void
+  onEdit: (movement: MovementListItem, kind: "income" | "expense") => void
+  onDelete: (movement: MovementListItem) => void
   deleting?: boolean
 }
 

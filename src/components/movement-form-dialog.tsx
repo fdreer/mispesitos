@@ -18,7 +18,7 @@ import { isNarrowViewport, useVisualViewport } from "@/hooks/use-visual-viewport
 import type { IsoDate } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import type { CardOption, DescriptionSuggestion } from "@/server/card-queries"
-import type { Category, MovementWithInstallments, TagSummary } from "@/server/queries"
+import type { Category, MovementListItem, TagSummary } from "@/server/queries"
 
 /**
  * El contenedor de los formularios de movimiento: hoja desde abajo en el
@@ -101,13 +101,27 @@ type Props = {
   kind: "income" | "expense"
   categories: Category[]
   today: IsoDate
-  movement?: MovementWithInstallments
+  movement?: MovementListItem
   cards?: CardOption[]
   suggestions?: DescriptionSuggestion[]
   availableTags?: TagSummary[]
   open?: boolean
   onOpenChange?: (open: boolean) => void
   triggerLabel?: string
+  loading?: boolean
+}
+
+function MovementFormSkeleton() {
+  return (
+    <div className="space-y-4 px-5 py-5 sm:px-6" aria-busy aria-label="Cargando formulario">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="space-y-1.5">
+          <div className="h-4 w-1/3 animate-pulse rounded bg-graphite" />
+          <div className="h-9 w-full animate-pulse rounded-lg bg-foreground/[0.03]" />
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export function MovementFormDialog({
@@ -121,6 +135,7 @@ export function MovementFormDialog({
   open: controlledOpen,
   onOpenChange,
   triggerLabel = "Nuevo",
+  loading = false,
 }: Props) {
   const [ownOpen, setOwnOpen] = useState(false)
   const controlled = controlledOpen !== undefined
@@ -145,16 +160,20 @@ export function MovementFormDialog({
               </DialogTitle>
             </DialogHeader>
           </div>
-          <MovementForm
-            kind={kind}
-            categories={categories}
-            today={today}
-            movement={movement}
-            cards={cards}
-            suggestions={suggestions}
-            availableTags={availableTags}
-            onSaved={() => setOpen(false)}
-          />
+          {loading ? (
+            <MovementFormSkeleton />
+          ) : (
+            <MovementForm
+              kind={kind}
+              categories={categories}
+              today={today}
+              movement={movement}
+              cards={cards}
+              suggestions={suggestions}
+              availableTags={availableTags}
+              onSaved={() => setOpen(false)}
+            />
+          )}
         </MovementSheetContent>
       )}
     </Dialog>

@@ -29,13 +29,13 @@ import { assertCurrency } from "@/lib/movement-asserts"
 import { cn } from "@/lib/utils"
 import { createMovement, updateMovement } from "@/server/actions/movements"
 import type { CardOption, DescriptionSuggestion } from "@/server/card-queries"
-import type { Category, MovementWithInstallments, TagSummary } from "@/server/queries"
+import type { Category, MovementListItem, TagSummary } from "@/server/queries"
 
 type Props = {
   kind: "income" | "expense"
   categories: Category[]
   today: IsoDate
-  movement?: MovementWithInstallments
+  movement?: MovementListItem
   cards?: CardOption[]
   suggestions?: DescriptionSuggestion[]
   availableTags?: TagSummary[]

@@ -6,6 +6,7 @@ const devOrigins = (process.env.ALLOWED_DEV_ORIGINS ?? "")
   .filter(Boolean);
 
 const nextConfig: NextConfig = {
+  reactCompiler: true,
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   ...(devOrigins.length > 0 ? { allowedDevOrigins: devOrigins } : {}),
   experimental: {

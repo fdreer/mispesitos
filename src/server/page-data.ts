@@ -4,21 +4,29 @@ import { cache } from "react"
 
 import { withUser } from "@/db/client"
 import type { IsoDate } from "@/lib/dates"
-import type { MovementKindFilter } from "@/lib/movement-query"
+import type { MovementKindFilter, MovementQuery } from "@/lib/movement-query"
 import {
+  queryDescriptionSuggestions,
   selectCard,
+  selectCardOptions,
   selectCards,
+  selectCardSummaries,
   selectStatementInstallments,
   selectStatementSummaries,
   selectUnpaidCardInstallments,
+  type CardSummary,
 } from "@/server/card-queries"
 import {
   balanceStart,
   selectBalances,
   selectCategories,
+  selectCategoryMovementCounts,
+  selectMovementsView,
   selectPaidInstallments,
+  selectPaidInstallmentsForReport,
   selectPendingInstallments,
   selectUserTags,
+  type ReportPaidFilters,
   type Settings,
 } from "@/server/queries"
 
@@ -58,6 +66,39 @@ export async function getCashflowData(userId: string, settings: Settings, today:
       selectPendingInstallments(tx, userId),
     ])
     return { balances, pending }
+  })
+}
+
+/** /informes (tab P&L), barra de filtros: categorías y tarjetas livianas en una transacción. */
+export const getPnlFilterCatalogs = cache(async function getPnlFilterCatalogs(userId: string) {
+  return withUser(userId, async (tx) => {
+    const [categories, cards] = await Promise.all([
+      selectCategories(tx, userId, undefined, true),
+      selectCardSummaries(tx, userId),
+    ])
+    return { categories, cards }
+  })
+})
+
+/** /informes (tab P&L): categorías y cuotas pagadas en una sola transacción. */
+export async function getPnlReportData(userId: string, filters: ReportPaidFilters) {
+  return withUser(userId, async (tx) => {
+    const [categories, paid] = await Promise.all([
+      selectCategories(tx, userId, undefined, true),
+      selectPaidInstallmentsForReport(tx, userId, filters),
+    ])
+    return { categories, paid }
+  })
+}
+
+/** /categorias: todas las categorías y el conteo de movimientos en una sola transacción. */
+export async function getCategoriesPageData(userId: string) {
+  return withUser(userId, async (tx) => {
+    const [categories, counts] = await Promise.all([
+      selectCategories(tx, userId, undefined, true),
+      selectCategoryMovementCounts(tx, userId),
+    ])
+    return { categories, movementCounts: Object.fromEntries(counts) }
   })
 }
 
@@ -114,16 +155,34 @@ export async function getStatementDetailData(
   })
 }
 
-/** Catálogos de categorías y etiquetas para /movimientos en una sola transacción. */
-export const getMovementScreenCatalogs = cache(async function getMovementScreenCatalogs(
+/**
+ * /movimientos: todas las lecturas de la pantalla (catálogos, tarjetas,
+ * sugerencias y listado paginado) en UNA sola transacción `withUser`.
+ */
+export async function getMovementScreenData(
   userId: string,
   kind: MovementKindFilter,
+  query: MovementQuery,
+  today: IsoDate,
 ) {
   return withUser(userId, async (tx) => {
-    const [categories, tags] = await Promise.all([
+    const [categories, tags, cardOptions, cardSummaries, vista, suggestions] = await Promise.all([
       selectCategories(tx, userId, kind === "all" ? undefined : kind, true),
       selectUserTags(tx, userId),
+      kind === "expense" ? selectCardOptions(tx, userId, today) : Promise.resolve([]),
+      kind === "all" ? selectCardSummaries(tx, userId) : Promise.resolve([]),
+      selectMovementsView(tx, userId, kind, query, today, {
+        includeTotals: kind !== "all",
+        includeSummaryTotals: false,
+      }),
+      kind === "all" ? Promise.resolve(null) : queryDescriptionSuggestions(tx, userId, kind),
     ])
-    return { categories, tags }
+
+    const cards: CardSummary[] =
+      kind === "expense"
+        ? cardOptions.map(({ id, name, archived }) => ({ id, name, archived }))
+        : cardSummaries
+
+    return { categories, tags, cards, cardOptions, vista, suggestions }
   })
-})
+}

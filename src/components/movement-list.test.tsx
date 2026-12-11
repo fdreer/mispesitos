@@ -5,12 +5,14 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 
 import { MovementList } from "@/components/movement-list"
 import { parseMovementQuery } from "@/lib/movement-query"
+import type { CardOption } from "@/server/card-queries"
 import type { MovementWithInstallments } from "@/server/queries"
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   patchMovement: vi.fn(async () => ({ ok: true })),
   setInstallmentPaid: vi.fn(async () => ({ ok: true })),
+  fetchCardOptions: vi.fn(async (): Promise<CardOption[]> => []),
   fetchMovementListPage: vi.fn(async () => ({
     items: [] as MovementWithInstallments[],
     page: 2,
@@ -21,6 +23,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/server/actions/movements", () => ({
   setInstallmentPaid: mocks.setInstallmentPaid,
+  fetchCardOptions: mocks.fetchCardOptions,
   fetchMovementListPage: mocks.fetchMovementListPage,
   deleteMovement: async () => ({ ok: true }),
   createMovement: async () => ({ ok: true }),
@@ -49,11 +52,12 @@ afterEach(() => {
   window.localStorage.clear()
   mocks.push.mockClear()
   mocks.setInstallmentPaid.mockClear()
+  mocks.fetchCardOptions.mockClear()
   mocks.fetchMovementListPage.mockClear()
 })
 
 const CATEGORIAS = [
-  { id: "cat-1", userId: "u", name: "Freelance", kind: "income" as const, archived: false, parentId: null, color: null, icon: null },
+  { id: "cat-1", name: "Freelance", kind: "income" as const, archived: false, parentId: null, color: null, icon: null },
 ]
 
 const SELLOS = { createdAt: new Date(0), updatedAt: new Date(0) }
@@ -368,10 +372,10 @@ describe("MovementList", () => {
         movements={[vencidoUsd, compraArs]}
         categories={[
           ...CATEGORIAS,
-          { id: "cat-1", userId: "u", name: "Viajes", kind: "expense", archived: false, parentId: null, color: null, icon: null },
+          { id: "cat-1", name: "Viajes", kind: "expense", archived: false, parentId: null, color: null, icon: null },
         ]}
         cards={[
-          { id: "card-1", name: "Visa Galicia", closingDay: 20, dueDay: 5, color: null, archived: false, statements: [] },
+          { id: "card-1", name: "Visa Galicia", archived: false },
         ]}
         today="2026-08-11"
         emptyMessage="vacío"
@@ -409,7 +413,7 @@ describe("MovementList", () => {
         movements={[MOVIMIENTO, gasto]}
         categories={[
           ...CATEGORIAS,
-          { id: "cat-exp", userId: "u", name: "Comida", kind: "expense", archived: false, parentId: null, color: null, icon: null },
+          { id: "cat-exp", name: "Comida", kind: "expense", archived: false, parentId: null, color: null, icon: null },
         ]}
         today="2026-08-11"
         emptyMessage="vacío"
@@ -811,5 +815,61 @@ describe("MovementList", () => {
 
     const mobileTotal = screen.getByLabelText("Total de movimientos filtrados")
     expect(mobileTotal.textContent?.replace(/\u00a0/g, " ")).toContain("Total$ 5.000,00 + US$ 50,00")
+  })
+
+  it("al editar un egreso con tarjetas livianas pide los vencimientos bajo demanda una sola vez", async () => {
+    mocks.fetchCardOptions.mockResolvedValue([
+      {
+        id: "card-1",
+        name: "Visa Galicia",
+        closingDay: 20,
+        dueDay: 5,
+        color: null,
+        archived: false,
+        statements: [],
+      },
+    ])
+    const gastoConTarjeta: MovementWithInstallments = {
+      ...MOVIMIENTO,
+      id: "mov-card",
+      kind: "expense",
+      description: "Pasaje",
+      categoryId: "cat-exp",
+      creditCardId: "card-1",
+      installments: [
+        {
+          ...MOVIMIENTO.installments[0],
+          id: "cuo-card",
+          movementId: "mov-card",
+          dueDate: "2026-09-05",
+          statementId: "st-1",
+          statementPeriod: "2026-08",
+        },
+      ],
+    }
+
+    render(
+      <MovementList
+        movements={[gastoConTarjeta]}
+        categories={[
+          { id: "cat-exp", name: "Viajes", kind: "expense", archived: false, parentId: null, color: null, icon: null },
+        ]}
+        cards={[{ id: "card-1", name: "Visa Galicia", archived: false }]}
+        today="2026-08-11"
+        emptyMessage="vacío"
+        kind="all"
+      />,
+    )
+
+    expect(mocks.fetchCardOptions).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: "Acciones de Pasaje" }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Editar" }))
+    })
+
+    expect(mocks.fetchCardOptions).toHaveBeenCalledTimes(1)
+    const dialog = await screen.findByRole("dialog")
+    expect(dialog.textContent).toContain("Editar egreso")
+    expect(within(dialog).getByRole("radio", { name: "Visa Galicia" })).toBeTruthy()
   })
 })

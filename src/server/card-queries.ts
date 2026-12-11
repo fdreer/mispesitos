@@ -5,11 +5,35 @@ import { cache } from "react"
 import { aliasedTable, and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm"
 
 import { withUser, type Tx } from "@/db/client"
-import { cardStatement, category, creditCard, installment, movement } from "@/db/schema"
+import { cardStatement, creditCard, installment, movement } from "@/db/schema"
 import { addPeriods, type KnownStatement, type StatementSummary } from "@/lib/cards"
 import { monthKey, type IsoDate } from "@/lib/dates"
+import { selectCategories } from "@/server/queries"
 
-export type CreditCard = typeof creditCard.$inferSelect
+export type CreditCard = Omit<typeof creditCard.$inferSelect, "userId">
+export type CardSummary = { id: string; name: string; archived: boolean }
+
+const CARD_COLS = {
+  id: creditCard.id,
+  name: creditCard.name,
+  closingDay: creditCard.closingDay,
+  dueDay: creditCard.dueDay,
+  creditLimitCents: creditCard.creditLimitCents,
+  color: creditCard.color,
+  archived: creditCard.archived,
+} as const
+
+export function selectCardSummaries(tx: Tx, userId: string): Promise<CardSummary[]> {
+  return tx
+    .select({
+      id: creditCard.id,
+      name: creditCard.name,
+      archived: creditCard.archived,
+    })
+    .from(creditCard)
+    .where(eq(creditCard.userId, userId))
+    .orderBy(asc(creditCard.name))
+}
 
 export function selectCards(
   tx: Tx,
@@ -19,7 +43,7 @@ export function selectCards(
   const conditions = [eq(creditCard.userId, userId)]
   if (!includeArchived) conditions.push(eq(creditCard.archived, false))
   return tx
-    .select()
+    .select(CARD_COLS)
     .from(creditCard)
     .where(and(...conditions))
     .orderBy(asc(creditCard.name))
@@ -38,7 +62,7 @@ export async function selectCard(
   cardId: string,
 ): Promise<CreditCard | null> {
   const rows = await tx
-    .select()
+    .select(CARD_COLS)
     .from(creditCard)
     .where(and(eq(creditCard.userId, userId), eq(creditCard.id, cardId)))
     .limit(1)
@@ -104,15 +128,20 @@ export async function listStatementSummaries(
 }
 
 /**
- * Las cuotas impagas de compras con tarjeta, para el disponible de cada una
- * (`availableCredit` en @/lib/cards). Con `cardId`, sólo las de esa tarjeta.
+ * Totales impagos de compras con tarjeta agrupados por tarjeta y moneda, para
+ * el disponible de cada una (`availableCredit` en @/lib/cards). Con `cardId`,
+ * sólo los de esa tarjeta.
  */
-export function selectUnpaidCardInstallments(tx: Tx, userId: string, cardId?: string) {
-  return tx
+export async function selectUnpaidCardInstallments(
+  tx: Tx,
+  userId: string,
+  cardId?: string,
+): Promise<{ cardId: string | null; currency: string; amountCents: number }[]> {
+  const rows = await tx
     .select({
       cardId: movement.creditCardId,
-      amountCents: installment.amountCents,
       currency: movement.currency,
+      amountCents: sql<string>`coalesce(sum(${installment.amountCents}), 0)`,
     })
     .from(installment)
     .innerJoin(movement, eq(installment.movementId, movement.id))
@@ -123,6 +152,13 @@ export function selectUnpaidCardInstallments(tx: Tx, userId: string, cardId?: st
         cardId ? eq(movement.creditCardId, cardId) : isNotNull(movement.creditCardId),
       ),
     )
+    .groupBy(movement.creditCardId, movement.currency)
+
+  return rows.map((r) => ({
+    cardId: r.cardId,
+    currency: r.currency,
+    amountCents: Number(r.amountCents),
+  }))
 }
 
 export async function listUnpaidCardInstallments(userId: string, cardId?: string) {
@@ -211,49 +247,74 @@ export type CardOption = {
  * ya está pagado— antes de guardar. Más atrás la acción igual decide bien,
  * porque vuelve a mirar la base.
  */
-export const listCardOptions = cache(async function listCardOptions(
+const CARD_OPTION_COLS = {
+  id: creditCard.id,
+  name: creditCard.name,
+  closingDay: creditCard.closingDay,
+  dueDay: creditCard.dueDay,
+  color: creditCard.color,
+  archived: creditCard.archived,
+} as const
+
+function buildCardOptions(
+  cards: Omit<CardOption, "statements">[],
+  statements: {
+    id: string
+    cardId: string
+    period: string
+    closingDate: IsoDate
+    dueDate: IsoDate
+    paidDate: IsoDate | null
+  }[],
+): CardOption[] {
+  const statementsByCard = new Map<string, KnownStatement[]>()
+  for (const s of statements) {
+    const list = statementsByCard.get(s.cardId) ?? []
+    list.push({
+      id: s.id,
+      period: s.period,
+      closingDate: s.closingDate,
+      dueDate: s.dueDate,
+      paid: s.paidDate !== null,
+    })
+    statementsByCard.set(s.cardId, list)
+  }
+
+  return cards.map((c) => ({
+    ...c,
+    statements: statementsByCard.get(c.id) ?? [],
+  }))
+}
+
+export async function selectCardOptions(
+  tx: Tx,
   userId: string,
   today: IsoDate,
 ): Promise<CardOption[]> {
   const desde = addPeriods(monthKey(today), -13)
-  const [cards, statements] = await withUser(userId, (tx) =>
-    Promise.all([
-      tx
-        .select()
-        .from(creditCard)
-        .where(eq(creditCard.userId, userId))
-        .orderBy(asc(creditCard.name)),
-      tx
-        .select({
-          id: cardStatement.id,
-          cardId: cardStatement.cardId,
-          period: cardStatement.period,
-          closingDate: cardStatement.closingDate,
-          dueDate: cardStatement.dueDate,
-          paidDate: cardStatement.paidDate,
-        })
-        .from(cardStatement)
-        .where(and(eq(cardStatement.userId, userId), gte(cardStatement.period, desde))),
-    ]),
-  )
+  const [cards, statements] = await Promise.all([
+    tx.select(CARD_OPTION_COLS).from(creditCard).where(eq(creditCard.userId, userId)).orderBy(asc(creditCard.name)),
+    tx
+      .select({
+        id: cardStatement.id,
+        cardId: cardStatement.cardId,
+        period: cardStatement.period,
+        closingDate: cardStatement.closingDate,
+        dueDate: cardStatement.dueDate,
+        paidDate: cardStatement.paidDate,
+      })
+      .from(cardStatement)
+      .where(and(eq(cardStatement.userId, userId), gte(cardStatement.period, desde))),
+  ])
 
-  return cards.map((c) => ({
-    id: c.id,
-    name: c.name,
-    closingDay: c.closingDay,
-    dueDay: c.dueDay,
-    color: c.color,
-    archived: c.archived,
-    statements: statements
-      .filter((s) => s.cardId === c.id)
-      .map((s) => ({
-        id: s.id,
-        period: s.period,
-        closingDate: s.closingDate,
-        dueDate: s.dueDate,
-        paid: s.paidDate !== null,
-      })),
-  }))
+  return buildCardOptions(cards, statements)
+}
+
+export const listCardOptions = cache(async function listCardOptions(
+  userId: string,
+  today: IsoDate,
+): Promise<CardOption[]> {
+  return withUser(userId, (tx) => selectCardOptions(tx, userId, today))
 })
 
 export type DescriptionSuggestion = { description: string; categoryId: string | null }
@@ -311,13 +372,9 @@ export const getQuickAddCatalogs = cache(async function getQuickAddCatalogs(
   return withUser(userId, async (tx) => {
     const [categories, tarjetas, resumenes, expenseSuggestions, incomeSuggestions] =
       await Promise.all([
+        selectCategories(tx, userId, undefined, true),
         tx
-          .select()
-          .from(category)
-          .where(eq(category.userId, userId))
-          .orderBy(asc(category.name)),
-        tx
-          .select()
+          .select(CARD_OPTION_COLS)
           .from(creditCard)
           .where(eq(creditCard.userId, userId))
           .orderBy(asc(creditCard.name)),
@@ -336,23 +393,7 @@ export const getQuickAddCatalogs = cache(async function getQuickAddCatalogs(
         queryDescriptionSuggestions(tx, userId, "income"),
       ])
 
-    const cards: CardOption[] = tarjetas.map((c) => ({
-      id: c.id,
-      name: c.name,
-      closingDay: c.closingDay,
-      dueDay: c.dueDay,
-      color: c.color,
-      archived: c.archived,
-      statements: resumenes
-        .filter((s) => s.cardId === c.id)
-        .map((s) => ({
-          id: s.id,
-          period: s.period,
-          closingDate: s.closingDate,
-          dueDate: s.dueDate,
-          paid: s.paidDate !== null,
-        })),
-    }))
+    const cards = buildCardOptions(tarjetas, resumenes)
 
     return {
       expenseCategories: categories.filter((c) => c.kind === "expense"),

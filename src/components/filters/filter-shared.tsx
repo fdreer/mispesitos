@@ -12,7 +12,7 @@ import {
 } from "@/lib/category-tree"
 import { centsToAmountInput, formatMoney } from "@/lib/money"
 import { CARD_FILTER_CASH, CURRENCY_VALUES, type QueryCurrency } from "@/lib/movement-query"
-import type { CardOption } from "@/server/card-queries"
+import type { CardSummary } from "@/server/card-queries"
 import type { Category, TagSummary } from "@/server/queries"
 
 /** Piezas compartidas entre la barra clásica, el panel de reglas y los chips. */
@@ -37,7 +37,7 @@ export function formatAmountRangeLabel(minCents: number | null, maxCents: number
   return "Importe"
 }
 
-export function cardLabel(cardId: string, cards: CardOption[]): string {
+export function cardLabel(cardId: string, cards: CardSummary[]): string {
   if (cardId === CARD_FILTER_CASH) return "Efectivo / débito"
   const found = cards.find((c) => c.id === cardId)
   if (!found) return cardId

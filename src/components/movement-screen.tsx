@@ -22,12 +22,7 @@ import {
   type MovementQuery,
 } from "@/lib/movement-query"
 import { MOVEMENTS_PATH } from "@/lib/movement-routes"
-import {
-  listCardOptions,
-  listDescriptionSuggestions,
-} from "@/server/card-queries"
-import { getMovementScreenCatalogs } from "@/server/page-data"
-import { queryMovementsView } from "@/server/queries"
+import { getMovementScreenData } from "@/server/page-data"
 import { requireSettings } from "@/server/session"
 
 type Props = {
@@ -48,17 +43,8 @@ async function MovementScreenBody({
   const defaultSort = defaultSortForKind(kind)
   const extraParams = kind === "all" ? undefined : { tipo: kind }
 
-  // Sin `await`: el diálogo las espera solo cuando se abre.
-  const suggestions = kind === "all" ? null : listDescriptionSuggestions(user.id, kind)
-
-  const [{ categories, tags }, cards, vista] = await Promise.all([
-    getMovementScreenCatalogs(user.id, kind),
-    kind === "income" ? Promise.resolve([]) : listCardOptions(user.id, today),
-    queryMovementsView(user.id, kind, query, today, {
-      includeTotals: kind !== "all",
-      includeSummaryTotals: false,
-    }),
-  ])
+  const { categories, tags, cards, cardOptions, vista, suggestions } =
+    await getMovementScreenData(user.id, kind, query, today)
 
   const { items, page, totalPages, totalCount, statusCounts, totals } = vista
   const filtered = hayFiltrosActivos(query)
@@ -165,7 +151,7 @@ async function MovementScreenBody({
     <NewMovementProvider
       kind={kind}
       categories={categories}
-      cards={cards}
+      cards={cardOptions}
       tags={tags}
       today={today}
       suggestions={suggestions!}

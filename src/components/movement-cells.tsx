@@ -30,7 +30,7 @@ import {
   setInstallmentPaid,
   type MovementPatch,
 } from "@/server/actions/movements"
-import type { Category, MovementWithInstallments, TagSummary } from "@/server/queries"
+import type { Category, MovementListItem, TagSummary } from "@/server/queries"
 
 const VARIAS_CUOTAS_HINT = "Editá desde el detalle para recalcular cuotas"
 
@@ -91,7 +91,7 @@ function StopRowToggle({ children }: { children: ReactNode }) {
  * toast, con el valor previo. Mismo patrón que `installment-toasts`.
  */
 async function savePatch(
-  movement: MovementWithInstallments,
+  movement: MovementListItem,
   patch: MovementPatch,
   undo: MovementPatch,
   label: string,
@@ -208,7 +208,7 @@ function CategoryCell({
   categories,
   categoryLabel,
 }: {
-  movement: MovementWithInstallments
+  movement: MovementListItem
   categories: Category[]
   categoryLabel: Map<string, CategoryLabel>
 }) {
@@ -276,7 +276,7 @@ function CategoryCell({
 
 // --- Fecha -------------------------------------------------------------------
 
-function DateCell({ movement }: { movement: MovementWithInstallments }) {
+function DateCell({ movement }: { movement: MovementListItem }) {
   const [open, setOpen] = useState(false)
   const [pending, startTransition] = useTransition()
   const [date, setOptimistic] = useOptimistic(movement.date)
@@ -340,7 +340,7 @@ function AmountCell({
   kind,
   showSign = false,
 }: {
-  movement: MovementWithInstallments
+  movement: MovementListItem
   kind: "income" | "expense"
   showSign?: boolean
 }) {
@@ -482,10 +482,10 @@ function StatusPopoverBody({
   onMark,
   onUnmark,
 }: {
-  movement: MovementWithInstallments
+  movement: MovementListItem
   kind: "income" | "expense"
   today: IsoDate
-  single: MovementWithInstallments["installments"][number] | null
+  single: MovementListItem["installments"][number] | null
   singlePaid: boolean
   singlePaidDate: IsoDate | null
   view: "menu" | "calendar"
@@ -601,7 +601,7 @@ function StatusCell({
   kind,
   today,
 }: {
-  movement: MovementWithInstallments
+  movement: MovementListItem
   kind: "income" | "expense"
   today: IsoDate
 }) {
@@ -845,7 +845,7 @@ function DescriptionCell({
   activeTagIds,
   onTagClick,
 }: {
-  movement: MovementWithInstallments
+  movement: MovementListItem
   availableTags?: TagSummary[]
   activeTagIds?: string[]
   onTagClick?: (tagId: string) => void
@@ -922,7 +922,7 @@ function DescriptionCell({
 // --- Celda -------------------------------------------------------------------
 
 export type MovementCellContext = {
-  movement: MovementWithInstallments
+  movement: MovementListItem
   kind: "income" | "expense"
   showSign?: boolean
   today: IsoDate

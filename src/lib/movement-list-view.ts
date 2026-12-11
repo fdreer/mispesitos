@@ -14,7 +14,7 @@ export type MovementForList = {
   date: IsoDate
   amountCents: number
   currency: string
-  createdAt: Date | number | string
+  createdAt?: Date | number | string
   installments: InstallmentLike[]
 }
 
@@ -123,7 +123,8 @@ export function naturalDir(sort: MovementSort): SortDir {
   return sort === "date" || sort === "amount" ? "desc" : "asc"
 }
 
-function createdAtMs(value: Date | number | string): number {
+function createdAtMs(value?: Date | number | string): number {
+  if (value === undefined) return 0
   if (value instanceof Date) return value.getTime()
   if (typeof value === "number") return value
   const parsed = Date.parse(value)

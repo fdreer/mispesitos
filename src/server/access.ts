@@ -1,5 +1,7 @@
 import "server-only"
 
+import { cache } from "react"
+
 import { and, asc, desc, eq, gt, isNull, or, sql } from "drizzle-orm"
 
 import { db } from "@/db/client"
@@ -60,11 +62,13 @@ export async function isUserDisabled(userId: string): Promise<boolean> {
   return Boolean(row?.disabledAt)
 }
 
-export async function getUserRole(userId: string): Promise<"admin" | "member" | null> {
+export const getUserRole = cache(async function getUserRole(
+  userId: string,
+): Promise<"admin" | "member" | null> {
   const [row] = await db.select({ role: user.role }).from(user).where(eq(user.id, userId)).limit(1)
   if (!row) return null
   return row.role === "admin" ? "admin" : "member"
-}
+})
 
 // ---------------------------------------------------------------------------
 // Pantalla del admin

@@ -10,6 +10,7 @@ import { DeleteMovementDialog } from "@/components/delete-movement-button"
 import { MovementDetailSheet } from "@/components/movement-detail-sheet"
 import { MovementFormDialog } from "@/components/movement-form-dialog"
 import { MovementTable } from "@/components/movement-table"
+import { useNewMovementCardOptions } from "@/components/new-movement-button"
 import { TagBadge } from "@/components/tag-badges"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -48,14 +49,15 @@ import {
 } from "@/lib/movement-query"
 import { summarizeMovementStatus } from "@/lib/movement-status"
 import { cn } from "@/lib/utils"
-import { deleteMovement, fetchMovementListPage } from "@/server/actions/movements"
-import type { CardOption } from "@/server/card-queries"
-import type { Category, MovementWithInstallments, TagSummary } from "@/server/queries"
+import { deleteMovement, fetchCardOptions, fetchMovementListPage } from "@/server/actions/movements"
+import type { CardOption, CardSummary } from "@/server/card-queries"
+import type { Category, MovementListItem, TagSummary } from "@/server/queries"
 
 type Props = {
-  movements: MovementWithInstallments[]
+  movements: MovementListItem[]
   categories: Category[]
-  cards?: CardOption[]
+  cards?: CardSummary[]
+  cardOptions?: CardOption[]
   tags?: TagSummary[]
   today: IsoDate
   emptyMessage: string
@@ -75,9 +77,13 @@ type Props = {
 }
 
 const EMPTY_DELETED_IDS: string[] = []
-const EMPTY_MOVEMENTS: MovementWithInstallments[] = []
-const EMPTY_DESKTOP_GROUPS: MovementGroup<MovementWithInstallments>[] = []
-const EMPTY_DAY_GROUPS: DayMovementGroup<MovementWithInstallments>[] = []
+const EMPTY_MOVEMENTS: MovementListItem[] = []
+const EMPTY_DESKTOP_GROUPS: MovementGroup<MovementListItem>[] = []
+const EMPTY_DAY_GROUPS: DayMovementGroup<MovementListItem>[] = []
+
+function isCardOptionList(cards: readonly (CardSummary | CardOption)[]): cards is CardOption[] {
+  return cards.length > 0 && "statements" in cards[0]
+}
 
 const SKELETON_COLUMNS = ["Fecha", "Descripción", "Categoría", "Importe", "Estado"] as const
 
@@ -103,7 +109,7 @@ function CardPrimaryBadge({
   movement,
   today,
 }: {
-  movement: MovementWithInstallments
+  movement: MovementListItem
   today: IsoDate
 }) {
   if (movement.tags.length > 0) {
@@ -145,7 +151,7 @@ function MovementCards({
   totals,
   showTotalsFooter,
 }: {
-  dayGroups: DayMovementGroup<MovementWithInstallments>[]
+  dayGroups: DayMovementGroup<MovementListItem>[]
   cardNameById: Map<string, string>
   categoryLabel: Map<string, CategoryLabel>
   categoryById: Map<string, Category>
@@ -270,6 +276,7 @@ export function MovementList({
   movements,
   categories,
   cards = [],
+  cardOptions: cardOptionsProp,
   tags,
   today,
   emptyMessage,
@@ -289,22 +296,32 @@ export function MovementList({
   const isDesktop = useMediaQuery("(min-width: 1024px)")
   const showDesktop = isDesktop !== false
   const showMobile = isDesktop !== true
+  const contextCardOptions = useNewMovementCardOptions()
+  const [fetchedCardOptions, setFetchedCardOptions] = useState<CardOption[] | null>(null)
+
+  const resolvedCardOptions = useMemo<CardOption[] | null>(() => {
+    if (cards.length === 0) return []
+    if (cardOptionsProp) return cardOptionsProp
+    if (contextCardOptions) return contextCardOptions
+    if (isCardOptionList(cards)) return cards
+    return fetchedCardOptions
+  }, [cards, cardOptionsProp, contextCardOptions, fetchedCardOptions])
 
   const categoryLabel = useMemo(() => categoryLabels(categories), [categories])
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
   const cardNameById = useMemo(() => new Map(cards.map((c) => [c.id, c.name])), [cards])
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  const [extraMovements, setExtraMovements] = useState<MovementWithInstallments[]>([])
+  const [extraMovements, setExtraMovements] = useState<MovementListItem[]>([])
   const [loadedPage, setLoadedPage] = useState(page)
   const [lastInitialMovements, setLastInitialMovements] = useState(movements)
   const [lastPage, setLastPage] = useState(page)
   const [loadingMore, startLoadMore] = useTransition()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [editing, setEditing] = useState<{
-    movement: MovementWithInstallments
+    movement: MovementListItem
     kind: "income" | "expense"
   } | null>(null)
-  const [deleting, setDeleting] = useState<MovementWithInstallments | null>(null)
+  const [deleting, setDeleting] = useState<MovementListItem | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [optimisticDeletedIds, markOptimisticDeleted] = useOptimistic<string[], string>(
     EMPTY_DELETED_IDS,
@@ -331,17 +348,25 @@ export function MovementList({
   }, [])
 
   const handleEdit = useCallback(
-    (movement: MovementWithInstallments, itemKind: "income" | "expense") => {
+    (movement: MovementListItem, itemKind: "income" | "expense") => {
       setEditing({ movement, kind: itemKind })
+      if (itemKind === "expense" && resolvedCardOptions === null) {
+        void fetchCardOptions()
+          .then((loaded) => setFetchedCardOptions(loaded))
+          .catch(() => {
+            toast.error("No pudimos cargar las tarjetas. Probá de nuevo.")
+            setEditing((curr) => (curr?.movement.id === movement.id ? null : curr))
+          })
+      }
     },
-    [],
+    [resolvedCardOptions],
   )
 
-  const handleDelete = useCallback((movement: MovementWithInstallments) => {
+  const handleDelete = useCallback((movement: MovementListItem) => {
     setDeleting(movement)
   }, [])
 
-  function confirmDelete(target: MovementWithInstallments) {
+  function confirmDelete(target: MovementListItem) {
     setDeleting(null)
     if (selectedId === target.id) setSelectedId(null)
     startDeleteTransition(async () => {
@@ -433,7 +458,7 @@ export function MovementList({
             <MovementFormDialog
               kind={kind}
               categories={categories.filter((c) => c.kind === kind)}
-              cards={cards}
+              cards={kind === "expense" ? (resolvedCardOptions ?? []) : []}
               availableTags={tags}
               today={today}
               triggerLabel={kind === "income" ? "Cargar primer ingreso" : "Cargar primer egreso"}
@@ -527,7 +552,8 @@ export function MovementList({
           categories={categories.filter((c) => c.kind === editing.kind)}
           today={today}
           movement={editing.movement}
-          cards={editing.kind === "expense" ? cards : []}
+          cards={editing.kind === "expense" ? (resolvedCardOptions ?? []) : []}
+          loading={editing.kind === "expense" && resolvedCardOptions === null}
           availableTags={tags}
           open={true}
           onOpenChange={(open) => {

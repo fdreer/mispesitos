@@ -11,6 +11,11 @@ import type { CardOption, DescriptionSuggestion } from "@/server/card-queries"
 import type { Category, TagSummary } from "@/server/queries"
 
 const OpenNewMovement = createContext<(() => void) | null>(null)
+const NewMovementCardOptions = createContext<CardOption[] | null>(null)
+
+export function useNewMovementCardOptions(): CardOption[] | null {
+  return use(NewMovementCardOptions)
+}
 
 type Props = {
   kind: "income" | "expense"
@@ -18,11 +23,7 @@ type Props = {
   cards: CardOption[]
   tags?: TagSummary[]
   today: IsoDate
-  /**
-   * Sin esperar: la barra de filtros no tiene por qué frenarse por las
-   * sugerencias del autocompletado, que sólo hacen falta al abrir el diálogo.
-   */
-  suggestions: Promise<DescriptionSuggestion[]>
+  suggestions: DescriptionSuggestion[] | Promise<DescriptionSuggestion[]>
   children: React.ReactNode
 }
 
@@ -45,21 +46,23 @@ export function NewMovementProvider({
   const openNewMovement = useCallback(() => setOpen(true), [])
 
   return (
-    <OpenNewMovement value={openNewMovement}>
-      {children}
-      <Suspense fallback={null}>
-        <SharedDialog
-          kind={kind}
-          categories={categories}
-          cards={cards}
-          availableTags={tags}
-          today={today}
-          suggestions={suggestions}
-          open={open}
-          onOpenChange={setOpen}
-        />
-      </Suspense>
-    </OpenNewMovement>
+    <NewMovementCardOptions value={kind === "expense" ? cards : null}>
+      <OpenNewMovement value={openNewMovement}>
+        {children}
+        <Suspense fallback={null}>
+          <SharedDialog
+            kind={kind}
+            categories={categories}
+            cards={cards}
+            availableTags={tags}
+            today={today}
+            suggestions={suggestions}
+            open={open}
+            onOpenChange={setOpen}
+          />
+        </Suspense>
+      </OpenNewMovement>
+    </NewMovementCardOptions>
   )
 }
 
@@ -72,7 +75,14 @@ function SharedDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  return <MovementFormDialog {...props} availableTags={availableTags} suggestions={use(suggestions)} />
+  const resolvedSuggestions = Array.isArray(suggestions) ? suggestions : use(suggestions)
+  return (
+    <MovementFormDialog
+      {...props}
+      availableTags={availableTags}
+      suggestions={resolvedSuggestions}
+    />
+  )
 }
 
 export function NewMovementButton({

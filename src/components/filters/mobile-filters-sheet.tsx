@@ -46,7 +46,7 @@ import {
 } from "@/lib/movement-query"
 import type { MovementStatus } from "@/lib/movement-status"
 import { cn } from "@/lib/utils"
-import type { CardOption } from "@/server/card-queries"
+import type { CardSummary } from "@/server/card-queries"
 import type { Category, TagSummary } from "@/server/queries"
 
 const LABEL_CLASS = "text-xs font-normal text-muted-foreground"
@@ -93,7 +93,7 @@ export function MobileFiltersSheet({
   calendarStartMonth: Date
   calendarEndMonth: Date
   categories: Category[]
-  cards: CardOption[]
+  cards: CardSummary[]
   tags?: TagSummary[]
   showPeriod: boolean
   showStatus: boolean

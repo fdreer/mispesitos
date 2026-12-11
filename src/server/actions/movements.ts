@@ -35,7 +35,8 @@ import {
   SOLO_EGRESOS,
   syncMovementTags,
 } from "@/server/movement-writes"
-import { queryMovementsView, type MovementWithInstallments } from "@/server/queries"
+import { listCardOptions, type CardOption } from "@/server/card-queries"
+import { queryMovementsView, type MovementListItem } from "@/server/queries"
 import { requireUser } from "@/server/session"
 
 function readCardId(formData: FormData): string | null | undefined {
@@ -651,7 +652,7 @@ export async function fetchMovementListPage(
   kind: MovementKindFilter,
   query: MovementQuery,
   page: number,
-): Promise<{ items: MovementWithInstallments[]; page: number; totalPages: number; totalCount: number }> {
+): Promise<{ items: MovementListItem[]; page: number; totalPages: number; totalCount: number }> {
   const user = await requireUser()
   const parsed = fetchMovementListPageSchema.safeParse({ kind, query, page })
   if (!parsed.success) {
@@ -673,4 +674,9 @@ export async function fetchMovementListPage(
     totalPages: view.totalPages,
     totalCount: view.totalCount,
   }
+}
+
+export async function fetchCardOptions(): Promise<CardOption[]> {
+  const user = await requireUser()
+  return listCardOptions(user.id, todayInAr())
 }

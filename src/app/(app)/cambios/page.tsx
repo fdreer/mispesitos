@@ -7,10 +7,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { formatIsoForDisplay, todayInAr } from "@/lib/dates"
 import { formatMoney } from "@/lib/money"
 import { fetchSuggestedRate, type RatePreference } from "@/lib/rate"
-import { listExchanges, type Movement } from "@/server/queries"
+import { listExchanges, type ExchangeRow } from "@/server/queries"
 import { requireSettings } from "@/server/session"
 
-function FilaDeCambio({ exchange }: { exchange: Movement }) {
+function FilaDeCambio({ exchange }: { exchange: ExchangeRow }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5">
       <div className="flex min-w-0 items-center gap-2">

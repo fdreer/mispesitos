@@ -21,7 +21,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { MovementQuery } from "@/lib/movement-query"
 import { cn } from "@/lib/utils"
-import type { CardOption } from "@/server/card-queries"
+import type { CardSummary } from "@/server/card-queries"
 import type { Category, TagSummary } from "@/server/queries"
 
 /**
@@ -41,7 +41,7 @@ export function FilterPanel({
   fields: readonly RuleField[]
   query: MovementQuery
   categories: Category[]
-  cards: CardOption[]
+  cards: CardSummary[]
   tags?: TagSummary[]
   onChange: (patch: Partial<MovementQuery>) => void
   pending?: boolean

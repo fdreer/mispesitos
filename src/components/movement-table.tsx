@@ -33,22 +33,22 @@ import {
 import { formatMoney, formatSignedMoney } from "@/lib/money"
 import { buildMovementHref, nextHeaderSort, type MovementQuery } from "@/lib/movement-query"
 import { cn } from "@/lib/utils"
-import type { Category, MovementWithInstallments, TagSummary } from "@/server/queries"
+import type { Category, MovementListItem, TagSummary } from "@/server/queries"
 
 /** Padding horizontal de una celda (`px-2`) más un respiro, para autoajustar. */
 const CELL_CHROME = 20
 
 export type MovementTableProps = {
   kind: MovementKind
-  groups: MovementGroup<MovementWithInstallments>[]
+  groups: MovementGroup<MovementListItem>[]
   categories: Category[]
   categoryLabel: Map<string, CategoryLabel>
   cardNameById: Map<string, string>
   today: IsoDate
   expanded: Set<string>
   toggle: (id: string) => void
-  onEdit: (movement: MovementWithInstallments, kind: "income" | "expense") => void
-  onDelete: (movement: MovementWithInstallments) => void
+  onEdit: (movement: MovementListItem, kind: "income" | "expense") => void
+  onDelete: (movement: MovementListItem) => void
   deletingId: string | null
   basePath?: string
   query?: MovementQuery
@@ -73,7 +73,7 @@ function CellContent({ align, children }: { align: "left" | "right"; children: R
 }
 
 type MovementTableRowProps = {
-  movement: MovementWithInstallments
+  movement: MovementListItem
   kind: "income" | "expense"
   showSign: boolean
   today: IsoDate
@@ -89,8 +89,8 @@ type MovementTableRowProps = {
   isOpen: boolean
   deleting: boolean
   toggle: (id: string) => void
-  onEdit: (movement: MovementWithInstallments, kind: "income" | "expense") => void
-  onDelete: (movement: MovementWithInstallments) => void
+  onEdit: (movement: MovementListItem, kind: "income" | "expense") => void
+  onDelete: (movement: MovementListItem) => void
 }
 
 const MovementTableRow = memo(function MovementTableRow({

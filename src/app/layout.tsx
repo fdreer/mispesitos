@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import { Inter } from "next/font/google"
 
-import { ThemeProvider } from "@/components/theme-provider"
+import { ThemeSync } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { THEME_INIT_SCRIPT } from "@/lib/theme"
 
@@ -41,10 +41,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="antialiased">
-        <ThemeProvider>
-          {children}
-          <Toaster position="bottom-center" />
-        </ThemeProvider>
+        <ThemeSync />
+        {children}
+        <Toaster position="bottom-center" />
       </body>
     </html>
   )

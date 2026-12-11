@@ -25,7 +25,7 @@ import {
   type QueryCurrency,
 } from "@/lib/movement-query"
 import { cn } from "@/lib/utils"
-import type { CardOption } from "@/server/card-queries"
+import type { CardSummary } from "@/server/card-queries"
 import type { Category, TagSummary } from "@/server/queries"
 
 /** Campos que se filtran como reglas del panel "Filtrar" (estilo ClickUp). */
@@ -90,7 +90,7 @@ export function ruleValueText(
   field: RuleField,
   query: MovementQuery,
   categories: Category[],
-  cards: CardOption[],
+  cards: CardSummary[],
   tags: TagSummary[] = [],
 ): string {
   switch (field) {
@@ -111,7 +111,7 @@ type EditorProps = {
   field: RuleField
   query: MovementQuery
   categories: Category[]
-  cards: CardOption[]
+  cards: CardSummary[]
   tags?: TagSummary[]
   onChange: (patch: Partial<MovementQuery>) => void
   /** En una fila del panel: un disparador compacto. En un chip: el editor a la vista. */

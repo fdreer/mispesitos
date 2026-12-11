@@ -32,7 +32,6 @@ const categoria = (
   parentId: string | null = null,
 ): Category => ({
   id,
-  userId: "u",
   name,
   kind: "expense",
   archived,

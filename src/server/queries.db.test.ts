@@ -524,7 +524,6 @@ describe("listCategories", () => {
     const cats = await listCategories(USUARIO_A, undefined, true)
 
     // B también tiene "Comida" y "Sueldo": el largo por sí solo no alcanzaría.
-    expect(cats.every((c) => c.userId === USUARIO_A)).toBe(true)
     expect([...ids(cats)].sort()).toEqual(
       [CAT.alquiler, CAT.bonos, CAT.comida, CAT.ocio, CAT.sueldo].sort(),
     )
@@ -1190,7 +1189,8 @@ describe("listExchanges", () => {
   it("no trae ingresos ni egresos", async () => {
     const cambios = await listExchanges(USUARIO_A)
 
-    expect(cambios.every((c) => c.kind === "exchange")).toBe(true)
+    expect(ids(cambios)).not.toContain(MOV.sueldo)
+    expect(ids(cambios)).not.toContain(MOV.comida)
     expect(cambios.map((c) => c.direction)).toEqual(["buy", "buy", "sell"])
   })
 
@@ -1208,7 +1208,7 @@ describe("listExchanges", () => {
     const cambios = await listExchanges(USUARIO_A)
 
     // B tiene un cambio del 2026-03-15 por 444_00, el mismo día que el de A.
-    expect(cambios.every((c) => c.userId === USUARIO_A)).toBe(true)
+    expect(ids(cambios)).toEqual([MOV.cambioViejo, MOV.cambioBorde, MOV.cambioVenta])
     expect(cambios.map((c) => c.amountCents)).not.toContain(444_00)
   })
 
@@ -1498,13 +1498,22 @@ describe("tarjetas: filtros de resúmenes y cuotas", () => {
     expect(visaImpagos.map((s) => s.id)).toEqual([RES_IMPAGO])
   })
 
-  it("listUnpaidCardInstallments con cardId trae sólo lo impago de esa tarjeta", async () => {
+  it("listUnpaidCardInstallments agrupa por tarjeta y moneda, y con cardId acota a esa tarjeta", async () => {
     const visa = await listUnpaidCardInstallments(USUARIO, VISA)
-    expect(visa).toHaveLength(2)
-    expect(visa.every((i) => i.cardId === VISA)).toBe(true)
+    expect(visa).toEqual([{ cardId: VISA, currency: "ARS", amountCents: 200_00 }])
 
     const todas = await listUnpaidCardInstallments(USUARIO)
-    expect(todas).toHaveLength(3)
+    expect(todas).toHaveLength(2)
+    expect(todas.find((i) => i.cardId === VISA)).toEqual({
+      cardId: VISA,
+      currency: "ARS",
+      amountCents: 200_00,
+    })
+    expect(todas.find((i) => i.cardId === MASTER)).toEqual({
+      cardId: MASTER,
+      currency: "ARS",
+      amountCents: 5_00,
+    })
   })
 
   it("listStatementInstallments cuenta el total de cuotas de cada compra, no las del resumen", async () => {

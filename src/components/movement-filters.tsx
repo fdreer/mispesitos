@@ -44,7 +44,7 @@ import {
 } from "@/lib/movement-query"
 import type { MovementStatus } from "@/lib/movement-status"
 import { cn } from "@/lib/utils"
-import type { CardOption } from "@/server/card-queries"
+import type { CardSummary } from "@/server/card-queries"
 import type { Category, TagSummary } from "@/server/queries"
 
 const STATUS_LABELS: Record<MovementStatus, string> = {
@@ -74,7 +74,7 @@ type Props = {
   /** Hoy según el reloj de Buenos Aires, calculado en el servidor. */
   today: IsoDate
   categories: Category[]
-  cards?: CardOption[]
+  cards?: CardSummary[]
   tags?: TagSummary[]
   /** Si mostrar el filtro de etiquetas. Por defecto true cuando se pasan `tags`. */
   showTags?: boolean

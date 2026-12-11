@@ -14,7 +14,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { MovementQuery } from "@/lib/movement-query"
-import type { CardOption } from "@/server/card-queries"
+import type { CardSummary } from "@/server/card-queries"
 import type { Category, TagSummary } from "@/server/queries"
 
 function FilterChip({
@@ -28,7 +28,7 @@ function FilterChip({
   field: RuleField
   query: MovementQuery
   categories: Category[]
-  cards: CardOption[]
+  cards: CardSummary[]
   tags: TagSummary[]
   onChange: (patch: Partial<MovementQuery>) => void
 }) {
@@ -95,7 +95,7 @@ export function FilterChips({
   fields: readonly RuleField[]
   query: MovementQuery
   categories: Category[]
-  cards: CardOption[]
+  cards: CardSummary[]
   tags?: TagSummary[]
   onChange: (patch: Partial<MovementQuery>) => void
   onClearAll: () => void

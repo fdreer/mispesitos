@@ -15,9 +15,7 @@ import {
 } from "@/lib/report-query"
 import { buildCashflowReport } from "@/lib/reports-cashflow"
 import { buildPnlReport, monthsInRange } from "@/lib/reports-pnl"
-import { listCards } from "@/server/card-queries"
-import { getCashflowData } from "@/server/page-data"
-import { listCategories, listPaidInstallmentsForReport } from "@/server/queries"
+import { getCashflowData, getPnlFilterCatalogs, getPnlReportData } from "@/server/page-data"
 import { resolveOfficialRate } from "@/server/rate"
 import { requireSettings } from "@/server/session"
 
@@ -35,22 +33,9 @@ async function BarraDeFiltros({
   const { user } = await requireSettings()
   const isFlow = reportQuery.tab === "flujo"
 
-  const [categories, rawCards] = isFlow
-    ? [[], []]
-    : await Promise.all([
-        listCategories(user.id, undefined, true),
-        listCards(user.id, true),
-      ])
-
-  const cards = rawCards.map((c) => ({
-    id: c.id,
-    name: c.name,
-    closingDay: c.closingDay,
-    dueDay: c.dueDay,
-    color: c.color,
-    archived: c.archived,
-    statements: [],
-  }))
+  const { categories, cards } = isFlow
+    ? { categories: [], cards: [] }
+    : await getPnlFilterCatalogs(user.id)
 
   return (
     <MovementFilters
@@ -115,22 +100,19 @@ async function InformeBody({
   const firstMonth = monthsInRange(range.from, range.to)[0] ?? monthKey(range.from)
   const prevMonthStart = `${monthKey(addMonthsClamped(`${firstMonth}-01`, -1))}-01`
 
-  const [categories, paid] = await Promise.all([
-    listCategories(user.id, undefined, true),
-    listPaidInstallmentsForReport(user.id, {
-      from: prevMonthStart,
-      to: range.to,
-      categoryIds:
-        reportQuery.filters.categoryIds.length > 0
-          ? reportQuery.filters.categoryIds
-          : undefined,
-      cardId:
-        reportQuery.filters.cardId !== "all" ? reportQuery.filters.cardId : undefined,
-      minCents: reportQuery.filters.minCents ?? undefined,
-      maxCents: reportQuery.filters.maxCents ?? undefined,
-      search: reportQuery.filters.search || undefined,
-    }),
-  ])
+  const { categories, paid } = await getPnlReportData(user.id, {
+    from: prevMonthStart,
+    to: range.to,
+    categoryIds:
+      reportQuery.filters.categoryIds.length > 0
+        ? reportQuery.filters.categoryIds
+        : undefined,
+    cardId:
+      reportQuery.filters.cardId !== "all" ? reportQuery.filters.cardId : undefined,
+    minCents: reportQuery.filters.minCents ?? undefined,
+    maxCents: reportQuery.filters.maxCents ?? undefined,
+    search: reportQuery.filters.search || undefined,
+  })
 
   const view = buildPnlReport({
     from: range.from,

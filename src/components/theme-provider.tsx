@@ -4,7 +4,7 @@ import { useEffect } from "react"
 
 import { applyThemeToDocument, useTheme } from "@/lib/theme"
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
+export function ThemeSync() {
   const theme = useTheme()
 
   useEffect(() => {
@@ -19,5 +19,5 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return () => media.removeEventListener("change", onChange)
   }, [theme])
 
-  return <>{children}</>
+  return null
 }

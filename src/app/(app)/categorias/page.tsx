@@ -1,17 +1,14 @@
 import { Suspense } from "react"
 
 import { CategoryManager } from "@/components/category-manager"
-import { countMovementsByCategory, listCategories } from "@/server/queries"
+import { getCategoriesPageData } from "@/server/page-data"
 import { requireSettings } from "@/server/session"
 
 async function CategoriasBody() {
   const { user } = await requireSettings()
-  const [categories, counts] = await Promise.all([
-    listCategories(user.id, undefined, true),
-    countMovementsByCategory(user.id),
-  ])
+  const { categories, movementCounts } = await getCategoriesPageData(user.id)
 
-  return <CategoryManager categories={categories} movementCounts={Object.fromEntries(counts)} />
+  return <CategoryManager categories={categories} movementCounts={movementCounts} />
 }
 
 function CategoriasSkeleton() {
