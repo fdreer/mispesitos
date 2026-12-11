@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect, useState, type MouseEvent } from "react"
 import {
   ArrowLeftRight,
   BarChart3,
@@ -136,7 +136,29 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [optimisticPath, setOptimisticPath] = useState<{
+    from: string
+    to: string
+  } | null>(null)
   const expanded = useSidebarExpanded()
+
+  const displayPathname =
+    optimisticPath && optimisticPath.from === pathname ? optimisticPath.to : pathname
+
+  function handleNavClick(e: MouseEvent<HTMLAnchorElement>, href: string) {
+    if (
+      isRouteActive(displayPathname, href) ||
+      e.defaultPrevented ||
+      e.button !== 0 ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.altKey
+    ) {
+      return
+    }
+    setOptimisticPath({ from: pathname, to: href })
+  }
 
   const [lastPathname, setLastPathname] = useState(pathname)
   if (pathname !== lastPathname) {
@@ -172,10 +194,10 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
 
   const salir = pending ? "Saliendo…" : "Salir"
   const cerrarSesion = pending ? "Saliendo…" : "Cerrar sesión"
-  const dashboardActive = isRouteActive(pathname, "/dashboard")
-  const movementsActive = isRouteActive(pathname, "/movimientos")
-  const reportsActive = isRouteActive(pathname, "/informes")
-  const moreActive = isMoreMenuActive(pathname)
+  const dashboardActive = isRouteActive(displayPathname, "/dashboard")
+  const movementsActive = isRouteActive(displayPathname, "/movimientos")
+  const reportsActive = isRouteActive(displayPathname, "/informes")
+  const moreActive = isMoreMenuActive(displayPathname)
 
   const activeMobileIndex = moreOpen
     ? 4
@@ -222,6 +244,7 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
           <Link
             href="/dashboard"
             aria-current={dashboardActive ? "page" : undefined}
+            onClick={(e) => handleNavClick(e, "/dashboard")}
             className={cn(
               "relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors",
               dashboardActive
@@ -238,6 +261,7 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
           <Link
             href="/movimientos"
             aria-current={movementsActive ? "page" : undefined}
+            onClick={(e) => handleNavClick(e, "/movimientos")}
             className={cn(
               "relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors",
               movementsActive
@@ -265,6 +289,7 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
           <Link
             href="/informes"
             aria-current={reportsActive ? "page" : undefined}
+            onClick={(e) => handleNavClick(e, "/informes")}
             className={cn(
               "relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors",
               reportsActive
@@ -321,7 +346,10 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
                         <Link
                           key={link.href}
                           href={link.href}
-                          onClick={() => setMoreOpen(false)}
+                          onClick={(e) => {
+                            handleNavClick(e, link.href)
+                            setMoreOpen(false)
+                          }}
                           aria-current={active ? "page" : undefined}
                           className={cn(
                             "group flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors",

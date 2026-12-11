@@ -7,6 +7,7 @@ import { MovementFormDialog } from "@/components/movement-form-dialog"
 import { Button } from "@/components/ui/button"
 import type { IsoDate } from "@/lib/dates"
 import { openQuickAddSheet } from "@/lib/mobile-nav"
+import type { MovementKindFilter } from "@/lib/movement-query"
 import type { CardOption, DescriptionSuggestion } from "@/server/card-queries"
 import type { Category, TagSummary } from "@/server/queries"
 
@@ -18,12 +19,12 @@ export function useNewMovementCardOptions(): CardOption[] | null {
 }
 
 type Props = {
-  kind: "income" | "expense"
+  kind: MovementKindFilter
   categories: Category[]
   cards: CardOption[]
   tags?: TagSummary[]
   today: IsoDate
-  suggestions: DescriptionSuggestion[] | Promise<DescriptionSuggestion[]>
+  suggestions?: DescriptionSuggestion[] | Promise<DescriptionSuggestion[]> | null
   children: React.ReactNode
 }
 
@@ -47,20 +48,22 @@ export function NewMovementProvider({
 
   return (
     <NewMovementCardOptions value={kind === "expense" ? cards : null}>
-      <OpenNewMovement value={openNewMovement}>
+      <OpenNewMovement value={kind === "all" ? null : openNewMovement}>
         {children}
-        <Suspense fallback={null}>
-          <SharedDialog
-            kind={kind}
-            categories={categories}
-            cards={cards}
-            availableTags={tags}
-            today={today}
-            suggestions={suggestions}
-            open={open}
-            onOpenChange={setOpen}
-          />
-        </Suspense>
+        {kind !== "all" && suggestions && (
+          <Suspense fallback={null}>
+            <SharedDialog
+              kind={kind}
+              categories={categories}
+              cards={cards}
+              availableTags={tags}
+              today={today}
+              suggestions={suggestions}
+              open={open}
+              onOpenChange={setOpen}
+            />
+          </Suspense>
+        )}
       </OpenNewMovement>
     </NewMovementCardOptions>
   )
@@ -70,7 +73,9 @@ function SharedDialog({
   suggestions,
   availableTags,
   ...props
-}: Omit<Props, "children" | "tags"> & {
+}: Omit<Props, "children" | "tags" | "kind" | "suggestions"> & {
+  kind: "income" | "expense"
+  suggestions: DescriptionSuggestion[] | Promise<DescriptionSuggestion[]>
   availableTags?: TagSummary[]
   open: boolean
   onOpenChange: (open: boolean) => void

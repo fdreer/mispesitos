@@ -131,4 +131,27 @@ describe("AppSidebar", () => {
     expect(indicator.getAttribute("data-active-index")).toBe("4")
     expect(indicator.style.transform).toBe("translateX(400%)")
   })
+
+  it("desliza inmediatamente de forma optimista al tocar un ítem de la barra inferior", () => {
+    const { rerender } = render(<AppSidebar />)
+
+    const mobileNav = screen.getByRole("navigation", { name: "Navegación móvil" })
+    const indicator = screen.getByTestId("mobile-nav-indicator")
+    expect(indicator.style.transform).toBe("translateX(0%)")
+
+    // Ctrl+click no debe mover el indicador
+    fireEvent.click(within(mobileNav).getByRole("link", { name: "Informes" }), { ctrlKey: true })
+    expect(indicator.style.transform).toBe("translateX(0%)")
+
+    // Click normal mueve el indicador inmediatamente antes de que cambie pathname
+    fireEvent.click(within(mobileNav).getByRole("link", { name: "Informes" }))
+    expect(indicator.getAttribute("data-active-index")).toBe("3")
+    expect(indicator.style.transform).toBe("translateX(300%)")
+
+    // Al completar la navegación, permanece sincronizado
+    mockPathname = "/informes"
+    rerender(<AppSidebar />)
+    expect(indicator.getAttribute("data-active-index")).toBe("3")
+    expect(indicator.style.transform).toBe("translateX(300%)")
+  })
 })

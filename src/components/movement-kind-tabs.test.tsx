@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it } from "vitest"
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 
 import { MovementKindTabs } from "@/components/movement-kind-tabs"
 import { FILTER_DEFAULTS, type MovementQuery } from "@/lib/movement-query"
@@ -44,5 +44,28 @@ describe("MovementKindTabs", () => {
     expect(indicator.getAttribute("data-active-index")).toBe("2")
     expect(indicator.style.transform).toBe("translateX(200%)")
     expect(screen.getByRole("link", { name: "Ingresos" }).getAttribute("aria-current")).toBe("page")
+  })
+
+  it("desliza inmediatamente de forma optimista al hacer click y se sincroniza con kind", () => {
+    const { rerender } = render(
+      <MovementKindTabs kind="all" query={baseQuery} categories={[]} />,
+    )
+
+    const indicator = screen.getByTestId("movement-kind-indicator")
+    expect(indicator.style.transform).toBe("translateX(0%)")
+
+    // Ctrl+click no debe mover el indicador
+    fireEvent.click(screen.getByRole("link", { name: "Gastos" }), { ctrlKey: true })
+    expect(indicator.style.transform).toBe("translateX(0%)")
+
+    // Click normal mueve el indicador inmediatamente antes de que cambie la prop kind
+    fireEvent.click(screen.getByRole("link", { name: "Ingresos" }))
+    expect(indicator.getAttribute("data-active-index")).toBe("2")
+    expect(indicator.style.transform).toBe("translateX(200%)")
+
+    // Al llegar la navegación del servidor, permanece sincronizado
+    rerender(<MovementKindTabs kind="income" query={baseQuery} categories={[]} />)
+    expect(indicator.getAttribute("data-active-index")).toBe("2")
+    expect(indicator.style.transform).toBe("translateX(200%)")
   })
 })

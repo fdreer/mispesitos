@@ -1,5 +1,6 @@
 "use client"
 
+import { useState, type MouseEvent } from "react"
 import Link from "next/link"
 
 import { LinkPending } from "@/components/link-pending"
@@ -33,13 +34,35 @@ type Props = {
  * incompatibles con el tipo destino.
  */
 export function MovementKindTabs({ kind, query, categories, className }: Props) {
+  const [optimistic, setOptimistic] = useState<{
+    from: MovementKindFilter
+    to: MovementKindFilter
+  } | null>(null)
+
+  const displayKind = optimistic && optimistic.from === kind ? optimistic.to : kind
+
   const usingCurrentDefaultSort =
     query.sort === defaultSortForKind(kind) && query.dir === naturalDir(query.sort)
 
   const activeIndex = Math.max(
-    TABS.findIndex((tab) => tab.value === kind),
+    TABS.findIndex((tab) => tab.value === displayKind),
     0,
   )
+
+  function handleTabClick(e: MouseEvent<HTMLAnchorElement>, target: MovementKindFilter) {
+    if (
+      target === displayKind ||
+      e.defaultPrevented ||
+      e.button !== 0 ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.altKey
+    ) {
+      return
+    }
+    setOptimistic({ from: kind, to: target })
+  }
 
   return (
     <nav
@@ -59,7 +82,7 @@ export function MovementKindTabs({ kind, query, categories, className }: Props) 
         }}
       />
       {TABS.map((tab) => {
-        const active = kind === tab.value
+        const active = displayKind === tab.value
         const sanitized = sanitizeQueryForKind(query, tab.value, categories)
         const targetDefaultSort = defaultSortForKind(tab.value)
         const targetSort = usingCurrentDefaultSort ? targetDefaultSort : sanitized.sort
@@ -80,6 +103,7 @@ export function MovementKindTabs({ kind, query, categories, className }: Props) 
             key={tab.value}
             href={href}
             aria-current={active ? "page" : undefined}
+            onClick={(e) => handleTabClick(e, tab.value)}
             className={cn(
               "relative z-10 flex h-9 items-center justify-center rounded-full px-3 text-sm transition-colors",
               active

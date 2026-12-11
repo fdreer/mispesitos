@@ -145,8 +145,6 @@ async function MovementScreenBody({
     </div>
   )
 
-  if (kind === "all") return content
-
   return (
     <NewMovementProvider
       kind={kind}
@@ -154,7 +152,7 @@ async function MovementScreenBody({
       cards={cardOptions}
       tags={tags}
       today={today}
-      suggestions={suggestions!}
+      suggestions={suggestions}
     >
       {content}
     </NewMovementProvider>
