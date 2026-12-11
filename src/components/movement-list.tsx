@@ -2,20 +2,15 @@
 
 import { useCallback, useMemo, useState, useTransition } from "react"
 import Link from "next/link"
-import { CreditCard } from "lucide-react"
+import { ChevronRight, CreditCard, Plus } from "lucide-react"
 
-import { CategoryBadge } from "@/components/category-badge"
+import { CategoryIconTile } from "@/components/category-icon-tile"
 import { DeleteMovementDialog } from "@/components/delete-movement-button"
-import { InstallmentRows } from "@/components/installment-rows"
+import { MovementDetailSheet } from "@/components/movement-detail-sheet"
 import { MovementFormDialog } from "@/components/movement-form-dialog"
-import {
-  MovementRowActions,
-  nextInstallmentText,
-  PayNextButton,
-} from "@/components/movement-row-actions"
-import { MovementStatusBadge } from "@/components/movement-cells"
 import { MovementTable } from "@/components/movement-table"
-import { TagBadges } from "@/components/tag-badges"
+import { TagBadge } from "@/components/tag-badges"
+import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Table,
@@ -26,20 +21,30 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { categoryLabels, type CategoryLabel } from "@/lib/category-tree"
-import { formatIsoForDisplay, type IsoDate } from "@/lib/dates"
-import { formatMoney } from "@/lib/money"
+import { type IsoDate } from "@/lib/dates"
+import { nextUnpaidInstallment } from "@/lib/installments"
+import { openQuickAddSheet } from "@/lib/mobile-nav"
+import { formatSignedMoney } from "@/lib/money"
 import { assertCurrency, assertInstallmentMovementKind } from "@/lib/movement-asserts"
 import {
   formatCurrencyBucket,
   groupMovements,
+  groupMovementsByDay,
   sumFilterTotals,
+  type DayMovementGroup,
   type FilterTotals,
-  type MovementGroup,
   type MovementGroupMode,
   type MovementSort,
+  type SummaryTotals,
 } from "@/lib/movement-list-view"
-import { type MovementQuery } from "@/lib/movement-query"
+import {
+  buildMovementHref,
+  FILTER_DEFAULTS,
+  type MovementKindFilter,
+  type MovementQuery,
+} from "@/lib/movement-query"
 import { summarizeMovementStatus } from "@/lib/movement-status"
+import { cn } from "@/lib/utils"
 import { fetchMovementListPage } from "@/server/actions/movements"
 import type { CardOption } from "@/server/card-queries"
 import type { Category, MovementWithInstallments, TagSummary } from "@/server/queries"
@@ -53,7 +58,8 @@ type Props = {
   emptyMessage: string
   hasActiveFilters?: boolean
   basePath?: string
-  kind?: "income" | "expense"
+  kind?: MovementKindFilter
+  extraParams?: Record<string, string | undefined>
   groupBy?: MovementGroupMode
   query?: MovementQuery
   /** Orden por defecto de la pantalla: el tercer click en un encabezado vuelve acá. */
@@ -62,6 +68,7 @@ type Props = {
   totalPages?: number
   totalCount?: number
   totals?: FilterTotals
+  summaryTotals?: SummaryTotals
 }
 
 const SKELETON_COLUMNS = ["Fecha", "Descripción", "Categoría", "Importe", "Estado"] as const
@@ -84,131 +91,159 @@ function SkeletonTableHeader() {
   )
 }
 
-function CardName({ name }: { name: string }) {
-  return (
-    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-      <CreditCard className="size-3.5" aria-hidden />
-      {name}
-    </span>
-  )
+function CardPrimaryBadge({
+  movement,
+  today,
+}: {
+  movement: MovementWithInstallments
+  today: IsoDate
+}) {
+  if (movement.tags.length > 0) {
+    const tag = movement.tags[0]
+    return <TagBadge name={tag.name} color={tag.color} className="h-5 shrink-0 px-2 text-[11px]" />
+  }
+
+  const summary = summarizeMovementStatus(movement.installments, today)
+  if (summary.status === "overdue") {
+    return (
+      <Badge variant="destructive" className="h-5 shrink-0 rounded-full px-2 text-[11px]">
+        Vencido
+      </Badge>
+    )
+  }
+
+  if (movement.installments.length > 1) {
+    const next = nextUnpaidInstallment(movement.installments)
+    const label = next
+      ? `Cuota ${next.number}/${movement.installments.length}`
+      : `${movement.installments.length} cuotas`
+    return (
+      <Badge variant="secondary" className="h-5 shrink-0 rounded-full px-2 text-[11px] tabular-nums">
+        {label}
+      </Badge>
+    )
+  }
+
+  return null
 }
 
 function MovementCards({
-  groups,
+  dayGroups,
   cardNameById,
   categoryLabel,
+  categoryById,
   today,
-  expanded,
-  toggle,
-  onEdit,
-  onDelete,
-  deletingId,
-  activeTagIds,
-  onTagClick,
+  onSelect,
   totals,
+  showTotalsFooter,
 }: {
-  groups: MovementGroup<MovementWithInstallments>[]
+  dayGroups: DayMovementGroup<MovementWithInstallments>[]
   cardNameById: Map<string, string>
   categoryLabel: Map<string, CategoryLabel>
+  categoryById: Map<string, Category>
   today: IsoDate
-  expanded: Set<string>
-  toggle: (id: string) => void
-  onEdit: (movement: MovementWithInstallments, kind: "income" | "expense") => void
-  onDelete: (movement: MovementWithInstallments) => void
-  deletingId: string | null
-  activeTagIds?: string[]
-  onTagClick?: (tagId: string) => void
+  onSelect: (id: string) => void
   totals?: FilterTotals
+  showTotalsFooter: boolean
 }) {
   return (
-    <div className="space-y-4 md:hidden">
-      {groups.map((group) => (
-        <section key={group.key} className="space-y-2">
-          {group.items.map((m) => {
-            const summary = summarizeMovementStatus(m.installments, today)
-            const currency = assertCurrency(m.currency)
-            const kind = assertInstallmentMovementKind(m.kind)
-            const isOpen = expanded.has(m.id)
-            const categoria = m.categoryId ? categoryLabel.get(m.categoryId) : undefined
-            const detailsId = `cuotas-${m.id}`
-            const nextText = nextInstallmentText(m, today)
-            const cardName = m.creditCardId ? cardNameById.get(m.creditCardId) : undefined
+    <div className="space-y-4 lg:hidden">
+      {dayGroups.map((group) => (
+        <section key={group.key} aria-label={group.label} className="space-y-2">
+          <header className="flex items-baseline justify-between gap-2 px-1">
+            <h2 className="text-xs font-medium text-muted-foreground">{group.label}</h2>
+            <div className="flex flex-col items-end text-xs font-medium tabular-nums">
+              {(group.hasArs || !group.hasUsd) && (
+                <span className={group.arsCents > 0 ? "text-pulse-green" : "text-muted-foreground"}>
+                  {formatSignedMoney(group.arsCents, "ARS")}
+                </span>
+              )}
+              {group.hasUsd && (
+                <span className={group.usdCents > 0 ? "text-pulse-green/90" : "text-muted-foreground"}>
+                  {formatSignedMoney(group.usdCents, "USD")}
+                </span>
+              )}
+            </div>
+          </header>
 
-            return (
-              <article
-                key={m.id}
-                aria-label={m.description}
-                className="rounded-xl border border-foreground/[0.06] bg-foreground/[0.02] p-3.5"
-              >
-                <button
-                  type="button"
-                  className="flex min-h-11 w-full items-start justify-between gap-3 text-left"
-                  aria-label={`${isOpen ? "Ocultar" : "Ver"} cuotas de ${m.description}`}
-                  aria-expanded={isOpen}
-                  aria-controls={detailsId}
-                  onClick={() => toggle(m.id)}
+          <div className="space-y-2">
+            {group.items.map((m) => {
+              const currency = assertCurrency(m.currency)
+              const kind = assertInstallmentMovementKind(m.kind)
+              const categoria = m.categoryId ? categoryLabel.get(m.categoryId) : undefined
+              const cat = m.categoryId ? categoryById.get(m.categoryId) : undefined
+              const parentCat = cat?.parentId ? categoryById.get(cat.parentId) : undefined
+              const cardName = m.creditCardId ? cardNameById.get(m.creditCardId) : undefined
+              const categoryText = categoria
+                ? categoria.parentName
+                  ? `${categoria.parentName} › ${categoria.name}`
+                  : categoria.name
+                : "Sin categoría"
+
+              return (
+                <article
+                  key={m.id}
+                  aria-label={m.description}
+                  className="overflow-hidden rounded-2xl border border-border bg-card transition-colors hover:bg-foreground/[0.02]"
                 >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium text-foreground">
-                      {m.description}
-                    </span>
-                    <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                      {formatIsoForDisplay(m.date)}
-                      {m.installments.length > 1 && <span>· {m.installments.length} cuotas</span>}
-                    </span>
-                    {cardName && <CardName name={cardName} />}
-                  </span>
-                  <span className="shrink-0 text-right tabular-nums font-medium text-foreground">
-                    {formatMoney(m.amountCents, currency)}
-                  </span>
-                </button>
-
-                {m.tags.length > 0 && (
-                  <TagBadges
-                    tags={m.tags}
-                    activeTagIds={activeTagIds}
-                    onTagClick={onTagClick}
-                    className="mt-1.5"
-                  />
-                )}
-
-                <div className="mt-2 flex items-center justify-between gap-2">
-                  <span>{categoria ? <CategoryBadge name={categoria.name} hue={categoria.hue} /> : "—"}</span>
-                  <MovementStatusBadge {...summary} />
-                </div>
-
-                <div className="mt-2 flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate text-xs text-muted-foreground">{nextText}</span>
-                  <span className="flex shrink-0 items-center gap-1">
-                    <PayNextButton movement={m} kind={kind} />
-                    <MovementRowActions
-                      movement={m}
+                  <button
+                    type="button"
+                    onClick={() => onSelect(m.id)}
+                    aria-label={`Ver detalle de ${m.description}`}
+                    className="flex min-h-[64px] w-full cursor-pointer items-center gap-3 p-3.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <CategoryIconTile
+                      icon={cat?.icon ?? parentCat?.icon}
+                      hue={categoria?.hue}
                       kind={kind}
-                      onEdit={onEdit}
-                      onDelete={onDelete}
-                      deleting={deletingId === m.id}
                     />
-                  </span>
-                </div>
 
-                {isOpen && (
-                  <div id={detailsId} className="mt-3">
-                    <InstallmentRows
-                      rows={m.installments}
-                      currency={currency}
-                      today={today}
-                      description={m.description}
-                      kind={kind}
-                      cardId={m.creditCardId}
-                    />
-                  </div>
-                )}
-              </article>
-            )
-          })}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-medium text-foreground">
+                          {m.description}
+                        </span>
+                        <CardPrimaryBadge movement={m} today={today} />
+                      </div>
+                      <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                        <span className="truncate">{categoryText}</span>
+                        {cardName && (
+                          <>
+                            <span aria-hidden className="shrink-0">
+                              ·
+                            </span>
+                            <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                              <CreditCard className="size-3 shrink-0" aria-hidden />
+                              <span className="truncate">{cardName}</span>
+                            </span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "text-sm font-semibold tabular-nums",
+                          kind === "income" ? "text-pulse-green" : "text-foreground",
+                        )}
+                      >
+                        {formatSignedMoney(
+                          m.amountCents,
+                          currency,
+                          kind === "income" ? "+" : "-",
+                        )}
+                      </span>
+                      <ChevronRight className="size-4 text-muted-foreground/70" aria-hidden />
+                    </div>
+                  </button>
+                </article>
+              )
+            })}
+          </div>
         </section>
       ))}
-      {totals && (
+      {showTotalsFooter && totals && (
         <div
           aria-label="Total de movimientos filtrados"
           className="flex items-center justify-between gap-3 rounded-xl border border-foreground/[0.08] bg-muted/50 px-3.5 py-2.5 text-sm font-medium"
@@ -233,6 +268,7 @@ export function MovementList({
   hasActiveFilters = false,
   basePath,
   kind,
+  extraParams,
   groupBy = "none",
   query,
   defaultSort,
@@ -240,8 +276,10 @@ export function MovementList({
   totalPages = 1,
   totalCount,
   totals,
+  summaryTotals,
 }: Props) {
   const categoryLabel = useMemo(() => categoryLabels(categories), [categories])
+  const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
   const cardNameById = useMemo(() => new Map(cards.map((c) => [c.id, c.name])), [cards])
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [extraMovements, setExtraMovements] = useState<MovementWithInstallments[]>([])
@@ -249,6 +287,7 @@ export function MovementList({
   const [lastInitialMovements, setLastInitialMovements] = useState(movements)
   const [lastPage, setLastPage] = useState(page)
   const [loadingMore, startLoadMore] = useTransition()
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [editing, setEditing] = useState<{
     movement: MovementWithInstallments
     kind: "income" | "expense"
@@ -307,27 +346,44 @@ export function MovementList({
     () => (extraMovements.length === 0 ? movements : [...movements, ...extraMovements]),
     [movements, extraMovements],
   )
-  const mobileGroups = useMemo(
-    () =>
-      extraMovements.length === 0
-        ? desktopGroups
-        : groupMovements(mobileMovements, groupBy, today, paidGroupLabel),
-    [extraMovements.length, desktopGroups, mobileMovements, groupBy, today, paidGroupLabel],
+  const mobileDayGroups = useMemo(
+    () => groupMovementsByDay(mobileMovements, today),
+    [mobileMovements, today],
+  )
+  const selectedMovement = useMemo(
+    () => (selectedId ? mobileMovements.find((m) => m.id === selectedId) ?? null : null),
+    [mobileMovements, selectedId],
   )
 
   if (movements.length === 0) {
+    const clearHref =
+      basePath && query
+        ? buildMovementHref(
+            basePath,
+            query,
+            { ...FILTER_DEFAULTS, page: 1 },
+            defaultSort,
+            extraParams,
+          )
+        : basePath
+
     return (
       <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-foreground/[0.08] px-4 py-12 text-center">
         <p className="text-muted-foreground text-sm">{emptyMessage}</p>
-        {hasActiveFilters && basePath ? (
-          <Link href={basePath} className={buttonVariants({ variant: "outline" })}>
+        {hasActiveFilters && clearHref ? (
+          <Link href={clearHref} className={buttonVariants({ variant: "outline" })}>
             Limpiar filtros
           </Link>
+        ) : kind === "all" ? (
+          <Button type="button" onClick={() => openQuickAddSheet()}>
+            <Plus />
+            Cargar primer movimiento
+          </Button>
         ) : (
           kind && (
             <MovementFormDialog
               kind={kind}
-              categories={categories}
+              categories={categories.filter((c) => c.kind === kind)}
               cards={cards}
               availableTags={tags}
               today={today}
@@ -344,7 +400,7 @@ export function MovementList({
 
   return (
     <>
-      <div className="hidden md:block">
+      <div className="hidden lg:block">
         <MovementTable
           kind={tableKind}
           groups={desktopGroups}
@@ -360,27 +416,26 @@ export function MovementList({
           basePath={basePath}
           query={query}
           defaultSort={defaultSort}
+          extraParams={extraParams}
           availableTags={tags}
           totals={totals}
+          summaryTotals={summaryTotals}
         />
       </div>
 
       <MovementCards
-        groups={mobileGroups}
+        dayGroups={mobileDayGroups}
         cardNameById={cardNameById}
         categoryLabel={categoryLabel}
+        categoryById={categoryById}
         today={today}
-        expanded={expanded}
-        toggle={toggle}
-        onEdit={handleEdit}
-        onDelete={handleDelete}
-        deletingId={deletingId}
-        activeTagIds={query?.tagIds}
+        onSelect={setSelectedId}
         totals={totals}
+        showTotalsFooter={kind !== "all"}
       />
 
       {canLoadMore && (
-        <div className="flex flex-col items-center gap-2 md:hidden">
+        <div className="flex flex-col items-center gap-2 lg:hidden">
           {totalCount !== undefined && (
             <p className="text-muted-foreground text-xs tabular-nums">
               Mostrando {mobileMovements.length} de {totalCount}
@@ -398,13 +453,28 @@ export function MovementList({
         </div>
       )}
 
+      <MovementDetailSheet
+        movement={selectedMovement}
+        open={selectedMovement !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedId(null)
+        }}
+        categoryLabel={categoryLabel}
+        categoryById={categoryById}
+        cardNameById={cardNameById}
+        today={today}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
+        deleting={selectedMovement !== null && deletingId === selectedMovement.id}
+      />
+
       {editing && (
         <MovementFormDialog
           kind={editing.kind}
-          categories={categories}
+          categories={categories.filter((c) => c.kind === editing.kind)}
           today={today}
           movement={editing.movement}
-          cards={cards}
+          cards={editing.kind === "expense" ? cards : []}
           availableTags={tags}
           open={true}
           onOpenChange={(open) => {
@@ -431,7 +501,7 @@ export function MovementList({
 export function MovementListSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <>
-      <div className="hidden md:block">
+      <div className="hidden lg:block">
         <Table>
           <SkeletonTableHeader />
           <TableBody>
@@ -449,17 +519,22 @@ export function MovementListSkeleton({ rows = 5 }: { rows?: number }) {
           </TableBody>
         </Table>
       </div>
-      <div className="space-y-2 md:hidden" aria-hidden>
+      <div className="space-y-3 lg:hidden" aria-hidden>
+        <div className="flex items-center justify-between px-1">
+          <div className="h-3.5 w-12 animate-pulse rounded bg-graphite" />
+          <div className="h-3.5 w-16 animate-pulse rounded bg-graphite" />
+        </div>
         {Array.from({ length: 3 }, (_, i) => (
-          <div key={i} className="space-y-3 rounded-xl border border-foreground/[0.06] bg-foreground/[0.02] p-3.5">
-            <div className="flex items-start justify-between gap-3">
+          <div
+            key={i}
+            className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5"
+          >
+            <div className="size-10 shrink-0 animate-pulse rounded-xl bg-graphite" />
+            <div className="min-w-0 flex-1 space-y-2">
               <div className="h-4 w-40 animate-pulse rounded bg-graphite" />
-              <div className="h-4 w-20 animate-pulse rounded bg-graphite" />
+              <div className="h-3 w-24 animate-pulse rounded bg-graphite" />
             </div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="h-5 w-24 animate-pulse rounded bg-graphite" />
-              <div className="h-5 w-20 animate-pulse rounded bg-graphite" />
-            </div>
+            <div className="h-4 w-20 shrink-0 animate-pulse rounded bg-graphite" />
           </div>
         ))}
       </div>

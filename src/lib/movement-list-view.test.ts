@@ -4,6 +4,7 @@ import {
   formatCurrencyBucket,
   groupModeFor,
   groupMovements,
+  groupMovementsByDay,
   pluralize,
   sortMovements,
   sumFilterTotals,
@@ -158,5 +159,57 @@ describe("sumFilterTotals y formatCurrencyBucket", () => {
 
   it("formatea $ 0,00 cuando ambas monedas son cero", () => {
     expect(formatCurrencyBucket({ arsCents: 0, usdCents: 0 }).replace(/\u00a0/g, " ")).toBe("$ 0,00")
+  })
+})
+
+describe("groupMovementsByDay", () => {
+  it("agrupa por día con etiquetas Hoy, Ayer y fecha y calcula el neto por moneda", () => {
+    const items = [
+      { ...mov("1", { date: "2026-11-05", amountCents: 100_000 }), kind: "income" },
+      { ...mov("2", { date: "2026-11-05", amountCents: 35_000 }), kind: "expense" },
+      { ...mov("3", { date: "2026-11-04", amountCents: 50_00, currency: "USD" }), kind: "expense" },
+      { ...mov("4", { date: "2025-12-20", amountCents: 20_000 }), kind: "expense" },
+    ]
+
+    const groups = groupMovementsByDay(items, HOY)
+    expect(
+      groups.map((g) => ({
+        key: g.key,
+        label: g.label,
+        arsCents: g.arsCents,
+        usdCents: g.usdCents,
+        hasArs: g.hasArs,
+        hasUsd: g.hasUsd,
+        ids: g.items.map((i) => i.id),
+      })),
+    ).toEqual([
+      {
+        key: "2026-11-05",
+        label: "Hoy",
+        arsCents: 65_000,
+        usdCents: 0,
+        hasArs: true,
+        hasUsd: false,
+        ids: ["1", "2"],
+      },
+      {
+        key: "2026-11-04",
+        label: "Ayer",
+        arsCents: 0,
+        usdCents: -50_00,
+        hasArs: false,
+        hasUsd: true,
+        ids: ["3"],
+      },
+      {
+        key: "2025-12-20",
+        label: "20/12/2025",
+        arsCents: -20_000,
+        usdCents: 0,
+        hasArs: true,
+        hasUsd: false,
+        ids: ["4"],
+      },
+    ])
   })
 })

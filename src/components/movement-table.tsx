@@ -28,7 +28,9 @@ import {
   type FilterTotals,
   type MovementGroup,
   type MovementSort,
+  type SummaryTotals,
 } from "@/lib/movement-list-view"
+import { formatMoney, formatSignedMoney } from "@/lib/money"
 import { buildMovementHref, nextHeaderSort, type MovementQuery } from "@/lib/movement-query"
 import { cn } from "@/lib/utils"
 import type { Category, MovementWithInstallments, TagSummary } from "@/server/queries"
@@ -51,9 +53,11 @@ export type MovementTableProps = {
   basePath?: string
   query?: MovementQuery
   defaultSort?: MovementSort
+  extraParams?: Record<string, string | undefined>
   availableTags?: TagSummary[]
   onTagClick?: (tagId: string) => void
   totals?: FilterTotals
+  summaryTotals?: SummaryTotals
 }
 
 /** Envuelve el contenido de una celda para poder medir su ancho natural. */
@@ -88,9 +92,11 @@ export function MovementTable({
   basePath,
   query,
   defaultSort = "date",
+  extraParams,
   availableTags,
   onTagClick,
   totals,
+  summaryTotals,
 }: MovementTableProps) {
   const { push } = useRouter()
   const [sorting, startSorting] = useTransition()
@@ -108,7 +114,7 @@ export function MovementTable({
   function handleSort(column: MovementSort) {
     if (!basePath || !query) return
     const patch = nextHeaderSort(query, column, defaultSort)
-    startSorting(() => push(buildMovementHref(basePath, query, patch, defaultSort)))
+    startSorting(() => push(buildMovementHref(basePath, query, patch, defaultSort, extraParams)))
   }
 
   /**
@@ -197,6 +203,7 @@ export function MovementTable({
                 const ctx = {
                   movement: m,
                   kind: itemKind,
+                  showSign: kind === "all",
                   today,
                   categories,
                   categoryLabel,
@@ -281,11 +288,11 @@ export function MovementTable({
             </Fragment>
           ))}
         </TableBody>
-        {totals && visibleIds.includes("amount") && (
+        {(totals || (kind === "all" && summaryTotals)) && visibleIds.includes("amount") && (
           <TableFooter>
             <TableRow className="hover:bg-transparent">
               <TableCell className="text-xs font-medium text-muted-foreground">
-                {visibleIds[0] === "amount" ? "Total" : null}
+                {visibleIds[0] === "amount" ? (kind === "all" ? "Balance" : "Total") : null}
               </TableCell>
               {visibleColumns.map((c, i) => (
                 <TableCell
@@ -299,10 +306,24 @@ export function MovementTable({
                 >
                   {c.id === "amount" ? (
                     <CellContent align="right">
-                      {formatCurrencyBucket(sumFilterTotals(totals))}
+                      {kind === "all" && summaryTotals
+                        ? (() => {
+                            const netArs = summaryTotals.income.arsCents - summaryTotals.expense.arsCents
+                            const netUsd = summaryTotals.income.usdCents - summaryTotals.expense.usdCents
+                            if (netArs === 0 && netUsd === 0) return formatMoney(0, "ARS")
+                            return [
+                              netArs !== 0 ? formatSignedMoney(netArs, "ARS", undefined, 2) : null,
+                              netUsd !== 0 ? formatSignedMoney(netUsd, "USD", undefined, 2) : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" + ")
+                          })()
+                        : formatCurrencyBucket(sumFilterTotals(totals!))}
                     </CellContent>
                   ) : i === 0 ? (
-                    <span className="text-xs font-medium text-muted-foreground">Total</span>
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {kind === "all" ? "Balance" : "Total"}
+                    </span>
                   ) : null}
                 </TableCell>
               ))}

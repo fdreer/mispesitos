@@ -1027,7 +1027,25 @@ describe("queryMovementsView", () => {
         overdue: { arsCents: 0, usdCents: 0 },
         paid: { arsCents: 0, usdCents: 0 },
       },
+      summaryTotals: {
+        income: { arsCents: 0, usdCents: 0 },
+        expense: { arsCents: 0, usdCents: 0 },
+      },
     })
+  })
+
+  it("con kind='all' incluye ingresos y egresos sin exchanges y calcula summaryTotals", async () => {
+    const view = await queryMovementsView(
+      USUARIO_A,
+      "all",
+      parseMovementQuery({}, "date"),
+      "2026-04-20",
+    )
+
+    expect(view.items.every((m) => m.kind === "income" || m.kind === "expense")).toBe(true)
+    expect(view.summaryTotals.income.arsCents).toBeGreaterThan(0)
+    expect(view.summaryTotals.expense.arsCents).toBeGreaterThan(0)
+    expect(view.summaryTotals.expense.usdCents).toBe(300_00)
   })
 })
 

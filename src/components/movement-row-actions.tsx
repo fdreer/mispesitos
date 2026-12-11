@@ -73,9 +73,11 @@ export function MovementRowActions({
 export function PayNextButton({
   movement,
   kind,
+  label,
 }: {
   movement: MovementWithInstallments
   kind: Kind
+  label?: string
 }) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -113,7 +115,7 @@ export function PayNextButton({
         onClick={handleClick}
         onKeyDown={(e) => e.stopPropagation()}
       >
-        {verb}
+        {label ?? verb}
       </Button>
       {error && <p className="text-destructive text-xs">{error}</p>}
     </span>

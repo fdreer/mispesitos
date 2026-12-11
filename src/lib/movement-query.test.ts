@@ -7,7 +7,9 @@ import {
   hayFiltrosActivos,
   movementFiltersFromQuery,
   nextHeaderSort,
+  parseMovementKind,
   parseMovementQuery,
+  sanitizeQueryForKind,
 } from "@/lib/movement-query"
 
 describe("parseMovementQuery", () => {
@@ -30,9 +32,10 @@ describe("parseMovementQuery", () => {
     })
   })
 
-  it("usa vencimiento por defecto en egresos y fecha en ingresos", () => {
+  it("usa vencimiento por defecto en egresos y fecha en ingresos y todos", () => {
     expect(parseMovementQuery({}, defaultSortForKind("expense")).sort).toBe("due")
     expect(parseMovementQuery({}, defaultSortForKind("income")).sort).toBe("date")
+    expect(parseMovementQuery({}, defaultSortForKind("all")).sort).toBe("date")
   })
 
   it("lee los filtros que vienen bien, incluyendo múltiples categorías, tarjeta, importes y orden", () => {
@@ -304,5 +307,67 @@ describe("orden por encabezado (dir)", () => {
     expect(dos).toEqual({ sort: "amount", dir: "asc" })
     expect(nextHeaderSort(dos, "amount", "due")).toEqual({ sort: "due", dir: "asc" })
     expect(nextHeaderSort(q, "description", "due")).toEqual({ sort: "description", dir: "asc" })
+  })
+})
+
+describe("parseMovementKind / sanitizeQueryForKind", () => {
+  const categorias = [
+    { id: "cat-exp-1", kind: "expense" },
+    { id: "cat-exp-2", kind: "expense" },
+    { id: "cat-inc-1", kind: "income" },
+  ]
+
+  it("parsea tipo y cae en 'all' cuando falta o es desconocido", () => {
+    expect(parseMovementKind({})).toBe("all")
+    expect(parseMovementKind({ tipo: "income" })).toBe("income")
+    expect(parseMovementKind({ tipo: "expense" })).toBe("expense")
+    expect(parseMovementKind({ tipo: "otra" })).toBe("all")
+  })
+
+  it("al pasar a income limpia cardId y categorías de egreso, conservando el resto", () => {
+    const query = parseMovementQuery({
+      search: "almuerzo",
+      cardId: "card-1",
+      categoryId: "cat-exp-1,cat-inc-1",
+      tagId: "tag-1",
+      currency: "USD",
+      status: "paid",
+      page: "3",
+    })
+
+    expect(sanitizeQueryForKind(query, "income", categorias)).toEqual({
+      ...query,
+      cardId: "all",
+      categoryIds: ["cat-inc-1"],
+      page: 1,
+    })
+  })
+
+  it("al pasar a expense filtra categorías de ingreso y conserva cardId", () => {
+    const query = parseMovementQuery({
+      cardId: "card-1",
+      categoryId: "cat-exp-1,cat-inc-1",
+      page: "2",
+    })
+
+    expect(sanitizeQueryForKind(query, "expense", categorias)).toEqual({
+      ...query,
+      cardId: "card-1",
+      categoryIds: ["cat-exp-1"],
+      page: 1,
+    })
+  })
+
+  it("al pasar a all conserva cardId y todas las categorías", () => {
+    const query = parseMovementQuery({
+      cardId: "cash",
+      categoryId: "cat-exp-1,cat-inc-1",
+      page: "4",
+    })
+
+    expect(sanitizeQueryForKind(query, "all", categorias)).toEqual({
+      ...query,
+      page: 1,
+    })
   })
 })

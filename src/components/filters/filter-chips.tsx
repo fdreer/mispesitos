@@ -29,6 +29,8 @@ export function FilterChips({
   onChange,
   onClearAll,
   showClearAll,
+  periodChipLabel,
+  statusChipLabel,
 }: {
   fields: readonly RuleField[]
   query: MovementQuery
@@ -38,12 +40,40 @@ export function FilterChips({
   onChange: (patch: Partial<MovementQuery>) => void
   onClearAll: () => void
   showClearAll: boolean
+  periodChipLabel?: string
+  statusChipLabel?: string
 }) {
   const active = fields.filter((f) => isRuleActive(f, query))
-  if (active.length === 0 && !showClearAll) return null
+  if (active.length === 0 && !periodChipLabel && !statusChipLabel && !showClearAll) return null
 
   return (
     <div aria-label="Filtros activos" className="flex flex-wrap items-center gap-1.5">
+      {periodChipLabel && (
+        <span className="inline-flex h-7 items-center gap-1 rounded-full bg-foreground/[0.06] pr-1.5 pl-2.5 text-xs text-foreground lg:hidden">
+          <span>{periodChipLabel}</span>
+          <button
+            type="button"
+            aria-label={`Quitar filtro ${periodChipLabel}`}
+            onClick={() => onChange({ from: "", to: "", dateField: "date" })}
+            className="inline-flex size-4 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-paper"
+          >
+            <XIcon className="size-3" />
+          </button>
+        </span>
+      )}
+      {statusChipLabel && (
+        <span className="inline-flex h-7 items-center gap-1 rounded-full bg-foreground/[0.06] pr-1.5 pl-2.5 text-xs text-foreground lg:hidden">
+          <span>{statusChipLabel}</span>
+          <button
+            type="button"
+            aria-label={`Quitar filtro ${statusChipLabel}`}
+            onClick={() => onChange({ status: "all" })}
+            className="inline-flex size-4 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-paper"
+          >
+            <XIcon className="size-3" />
+          </button>
+        </span>
+      )}
       {active.map((field) => {
         const value = ruleValueText(field, query, categories, cards, tags)
         const label = `${RULE_LABELS[field]}: ${value}`

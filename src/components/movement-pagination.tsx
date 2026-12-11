@@ -16,6 +16,7 @@ type Props = {
   basePath: string
   query: MovementQuery
   defaultSort?: MovementSort
+  extraParams?: Record<string, string | undefined>
   page: number
   totalPages: number
   totalCount?: number
@@ -25,6 +26,7 @@ export function MovementPagination({
   basePath,
   query,
   defaultSort = "date",
+  extraParams,
   page,
   totalPages,
   totalCount,
@@ -44,7 +46,7 @@ export function MovementPagination({
     <div
       className={
         totalCount !== undefined
-          ? "hidden items-center justify-between gap-4 md:flex"
+          ? "hidden items-center justify-between gap-4 lg:flex"
           : "flex items-center justify-center"
       }
     >
@@ -59,7 +61,7 @@ export function MovementPagination({
             {page > 1 && (
               <PaginationItem>
                 <PaginationPrevious
-                  href={buildMovementHref(basePath, query, { page: page - 1 }, defaultSort)}
+                  href={buildMovementHref(basePath, query, { page: page - 1 }, defaultSort, extraParams)}
                   text={<LinkPending>Anterior</LinkPending>}
                   aria-label="Ir a la página anterior"
                 />
@@ -69,7 +71,7 @@ export function MovementPagination({
             {pages.map((p) => (
               <PaginationItem key={p}>
                 <PaginationLink
-                  href={buildMovementHref(basePath, query, { page: p }, defaultSort)}
+                  href={buildMovementHref(basePath, query, { page: p }, defaultSort, extraParams)}
                   isActive={p === page}
                 >
                   <LinkPending>{p}</LinkPending>
@@ -80,7 +82,7 @@ export function MovementPagination({
             {page < totalPages && (
               <PaginationItem>
                 <PaginationNext
-                  href={buildMovementHref(basePath, query, { page: page + 1 }, defaultSort)}
+                  href={buildMovementHref(basePath, query, { page: page + 1 }, defaultSort, extraParams)}
                   text={<LinkPending>Siguiente</LinkPending>}
                   aria-label="Ir a la página siguiente"
                 />

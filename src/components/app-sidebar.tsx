@@ -8,13 +8,12 @@ import {
   BarChart3,
   CreditCard,
   LayoutDashboard,
+  List,
   LogOut,
   MoreHorizontal,
   Plus,
   Settings,
   Tags,
-  TrendingDown,
-  TrendingUp,
 } from "lucide-react"
 
 import { signOut } from "@/auth-client"
@@ -37,8 +36,7 @@ const NAV_GROUPS = [
     label: "Principal",
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/ingresos", label: "Ingresos", icon: TrendingUp },
-      { href: "/egresos", label: "Egresos", icon: TrendingDown },
+      { href: "/movimientos", label: "Movimientos", icon: List },
     ],
   },
   {
@@ -60,7 +58,6 @@ const NAV_GROUPS = [
 
 const MORE_LINKS = [
   { href: "/tarjetas", label: "Tarjetas", icon: CreditCard },
-  { href: "/informes", label: "Informes", icon: BarChart3 },
   { href: "/cambios", label: "Cambios", icon: ArrowLeftRight },
   { href: "/categorias", label: "Categorías", icon: Tags },
   { href: "/ajustes", label: "Ajustes", icon: Settings },
@@ -193,8 +190,10 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
             href="/dashboard"
             aria-current={isRouteActive(pathname, "/dashboard") ? "page" : undefined}
             className={cn(
-              "flex flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition-colors",
-              isRouteActive(pathname, "/dashboard") ? "text-paper" : "text-fog hover:text-mist",
+              "flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 text-[11px] font-medium transition-colors",
+              isRouteActive(pathname, "/dashboard")
+                ? "bg-primary/15 text-acid-lime dark:text-primary"
+                : "text-fog hover:text-mist",
             )}
           >
             <LayoutDashboard className="size-5 shrink-0" />
@@ -202,15 +201,17 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
           </Link>
 
           <Link
-            href="/egresos"
-            aria-current={isRouteActive(pathname, "/egresos") ? "page" : undefined}
+            href="/movimientos"
+            aria-current={isRouteActive(pathname, "/movimientos") ? "page" : undefined}
             className={cn(
-              "flex flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition-colors",
-              isRouteActive(pathname, "/egresos") ? "text-paper" : "text-fog hover:text-mist",
+              "flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 text-[11px] font-medium transition-colors",
+              isRouteActive(pathname, "/movimientos")
+                ? "bg-primary/15 text-acid-lime dark:text-primary"
+                : "text-fog hover:text-mist",
             )}
           >
-            <TrendingDown className="size-5 shrink-0" />
-            <span>Egresos</span>
+            <List className="size-5 shrink-0" />
+            <span>Movs</span>
           </Link>
 
           <div className="flex items-center justify-center">
@@ -225,15 +226,17 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
           </div>
 
           <Link
-            href="/ingresos"
-            aria-current={isRouteActive(pathname, "/ingresos") ? "page" : undefined}
+            href="/informes"
+            aria-current={isRouteActive(pathname, "/informes") ? "page" : undefined}
             className={cn(
-              "flex flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition-colors",
-              isRouteActive(pathname, "/ingresos") ? "text-paper" : "text-fog hover:text-mist",
+              "flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 text-[11px] font-medium transition-colors",
+              isRouteActive(pathname, "/informes")
+                ? "bg-primary/15 text-acid-lime dark:text-primary"
+                : "text-fog hover:text-mist",
             )}
           >
-            <TrendingUp className="size-5 shrink-0" />
-            <span>Ingresos</span>
+            <BarChart3 className="size-5 shrink-0" />
+            <span>Informes</span>
           </Link>
 
           <Sheet open={moreOpen} onOpenChange={setMoreOpen}>

@@ -25,11 +25,13 @@ export function MovementStatusPills({
   query,
   defaultSort,
   counts,
+  extraParams,
 }: {
   basePath: string
   query: MovementQuery
   defaultSort: MovementSort
   counts: StatusCounts
+  extraParams?: Record<string, string | undefined>
 }) {
   const options: StatusOption[] = [
     { value: "all", label: "Todos" },
@@ -66,7 +68,7 @@ export function MovementStatusPills({
         return (
           <Link
             key={opt.value}
-            href={buildMovementHref(basePath, query, { status: opt.value }, defaultSort)}
+            href={buildMovementHref(basePath, query, { status: opt.value }, defaultSort, extraParams)}
             aria-current={active ? "page" : undefined}
             className={cn(
               "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors",

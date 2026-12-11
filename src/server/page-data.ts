@@ -4,6 +4,7 @@ import { cache } from "react"
 
 import { withUser } from "@/db/client"
 import type { IsoDate } from "@/lib/dates"
+import type { MovementKindFilter } from "@/lib/movement-query"
 import {
   selectCard,
   selectCards,
@@ -113,14 +114,14 @@ export async function getStatementDetailData(
   })
 }
 
-/** Catálogos de categorías y etiquetas para /ingresos y /egresos en una sola transacción. */
+/** Catálogos de categorías y etiquetas para /movimientos en una sola transacción. */
 export const getMovementScreenCatalogs = cache(async function getMovementScreenCatalogs(
   userId: string,
-  kind: "income" | "expense",
+  kind: MovementKindFilter,
 ) {
   return withUser(userId, async (tx) => {
     const [categories, tags] = await Promise.all([
-      selectCategories(tx, userId, kind, true),
+      selectCategories(tx, userId, kind === "all" ? undefined : kind, true),
       selectUserTags(tx, userId),
     ])
     return { categories, tags }

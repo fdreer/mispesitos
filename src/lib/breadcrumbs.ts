@@ -2,6 +2,7 @@ export type Breadcrumb = { href: string; label: string }
 
 const SEGMENT_LABELS: Record<string, string> = {
   dashboard: "Dashboard",
+  movimientos: "Movimientos",
   ingresos: "Ingresos",
   egresos: "Egresos",
   tarjetas: "Tarjetas",

@@ -1,6 +1,7 @@
 import type { MovementSort } from "@/lib/movement-list-view"
+import type { MovementKindFilter } from "@/lib/movement-query"
 
-export type MovementKind = "income" | "expense"
+export type MovementKind = MovementKindFilter
 
 export type ColumnId =
   | "date"
@@ -24,7 +25,7 @@ export type ColumnDef = {
   defaultVisible: boolean
 }
 
-const BOTH: readonly MovementKind[] = ["income", "expense"]
+const ALL_KINDS: readonly MovementKind[] = ["all", "income", "expense"]
 
 /**
  * Columnas de la tabla de movimientos (escritorio). El chevron y las acciones
@@ -34,14 +35,14 @@ const BOTH: readonly MovementKind[] = ["income", "expense"]
  * vuelve como subtítulo de la descripción, que es como se leía antes.
  */
 export const MOVEMENT_COLUMNS: readonly ColumnDef[] = [
-  { id: "date", label: "Fecha", defaultWidth: 112, minWidth: 88, sortKey: "date", align: "left", kinds: BOTH, defaultVisible: true },
-  { id: "description", label: "Descripción", defaultWidth: 280, minWidth: 140, sortKey: "description", align: "left", kinds: BOTH, defaultVisible: true },
-  { id: "category", label: "Categoría", defaultWidth: 180, minWidth: 110, sortKey: "category", align: "left", kinds: BOTH, defaultVisible: true },
-  { id: "paymentMethod", label: "Medio de pago", defaultWidth: 150, minWidth: 100, align: "left", kinds: ["expense"], defaultVisible: true },
-  { id: "installments", label: "Cuotas", defaultWidth: 96, minWidth: 72, align: "left", kinds: BOTH, defaultVisible: false },
-  { id: "nextDue", label: "Próx. vencimiento", defaultWidth: 170, minWidth: 120, sortKey: "due", align: "left", kinds: BOTH, defaultVisible: false },
-  { id: "amount", label: "Importe", defaultWidth: 140, minWidth: 96, sortKey: "amount", align: "right", kinds: BOTH, defaultVisible: true },
-  { id: "status", label: "Estado", defaultWidth: 150, minWidth: 110, sortKey: "due", align: "left", kinds: BOTH, defaultVisible: true },
+  { id: "date", label: "Fecha", defaultWidth: 112, minWidth: 88, sortKey: "date", align: "left", kinds: ALL_KINDS, defaultVisible: true },
+  { id: "description", label: "Descripción", defaultWidth: 280, minWidth: 140, sortKey: "description", align: "left", kinds: ALL_KINDS, defaultVisible: true },
+  { id: "category", label: "Categoría", defaultWidth: 180, minWidth: 110, sortKey: "category", align: "left", kinds: ALL_KINDS, defaultVisible: true },
+  { id: "paymentMethod", label: "Medio de pago", defaultWidth: 150, minWidth: 100, align: "left", kinds: ["all", "expense"], defaultVisible: true },
+  { id: "installments", label: "Cuotas", defaultWidth: 96, minWidth: 72, align: "left", kinds: ALL_KINDS, defaultVisible: false },
+  { id: "nextDue", label: "Próx. vencimiento", defaultWidth: 170, minWidth: 120, sortKey: "due", align: "left", kinds: ALL_KINDS, defaultVisible: false },
+  { id: "amount", label: "Importe", defaultWidth: 140, minWidth: 96, sortKey: "amount", align: "right", kinds: ALL_KINDS, defaultVisible: true },
+  { id: "status", label: "Estado", defaultWidth: 150, minWidth: 110, sortKey: "due", align: "left", kinds: ALL_KINDS, defaultVisible: true },
 ]
 
 /** Ancho fijo del chevron y mínimo de la columna de acciones. */

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { CalendarIcon, ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react"
+import { CalendarIcon, ChevronLeft, ChevronRight, ListFilter, SlidersHorizontal } from "lucide-react"
 import { es } from "date-fns/locale"
 
 import {
@@ -84,6 +84,8 @@ export function MobileFiltersSheet({
   showAmount,
   onChange,
   onClearAll,
+  variant = "inline",
+  breakpoint = "md",
 }: {
   query: MovementQuery
   today: IsoDate
@@ -103,6 +105,8 @@ export function MobileFiltersSheet({
   showAmount: boolean
   onChange: (patch: Partial<MovementQuery>) => void
   onClearAll: () => void
+  variant?: "inline" | "icon"
+  breakpoint?: "md" | "lg"
 }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<MovementQuery>(query)
@@ -138,59 +142,11 @@ export function MobileFiltersSheet({
     })
   }
 
-  return (
-    <div className="flex w-full items-center gap-2 md:hidden">
-      {showPeriod && (
-        <div className="flex min-w-0 flex-1 items-center gap-1">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="size-10 shrink-0"
-            aria-label="Período anterior"
-            disabled={!prevShift}
-            onClick={() => prevShift && onChange(prevShift)}
-          >
-            <ChevronLeft />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 min-w-0 flex-1 justify-start truncate px-2.5 text-xs font-normal"
-            onClick={() => handleOpenChange(true)}
-          >
-            <CalendarIcon className="size-3.5 shrink-0" />
-            <span className="truncate">{periodLabel}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="size-10 shrink-0"
-            aria-label="Período siguiente"
-            disabled={!nextShift}
-            onClick={() => nextShift && onChange(nextShift)}
-          >
-            <ChevronRight />
-          </Button>
-        </div>
-      )}
-
-      <Sheet open={open} onOpenChange={handleOpenChange}>
-        <Button
-          type="button"
-          variant="outline"
-          className="ml-auto h-10 shrink-0"
-          onClick={() => handleOpenChange(true)}
-        >
-          <SlidersHorizontal />
-          Filtros ({activeFilterCount(query)})
-        </Button>
-        {open && (
-          <SheetContent
-            side="bottom"
-            className="group/sheet flex max-h-[88dvh] flex-col gap-0 rounded-t-2xl border-t border-foreground/[0.08] p-0"
-          >
+  const sheetContent = open ? (
+    <SheetContent
+      side="bottom"
+      className="group/sheet flex max-h-[88dvh] flex-col gap-0 rounded-t-2xl border-t border-foreground/[0.08] p-0"
+    >
             <div data-sheet-handle="" className="shrink-0 touch-none select-none px-4 pt-3 pb-2">
               <div aria-hidden className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-foreground/15" />
               <SheetHeader className="p-0">
@@ -492,7 +448,85 @@ export function MobileFiltersSheet({
               </Button>
             </SheetFooter>
           </SheetContent>
-        )}
+  ) : null
+
+  const hiddenAtBreakpoint = breakpoint === "lg" ? "lg:hidden" : "md:hidden"
+  const count = activeFilterCount(query)
+
+  if (variant === "icon") {
+    return (
+      <div className={hiddenAtBreakpoint}>
+        <Sheet open={open} onOpenChange={handleOpenChange}>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-lg"
+            aria-label={count > 0 ? `Filtros (${count})` : "Filtros"}
+            onClick={() => handleOpenChange(true)}
+            className="relative size-10 shrink-0 rounded-full border border-border bg-card shadow-2xs"
+          >
+            <ListFilter className="size-4" />
+            {count > 0 && (
+              <span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground tabular-nums">
+                {count}
+              </span>
+            )}
+          </Button>
+          {sheetContent}
+        </Sheet>
+      </div>
+    )
+  }
+
+  return (
+    <div className={cn("flex w-full items-center gap-2", hiddenAtBreakpoint)}>
+      {showPeriod && (
+        <div className="flex min-w-0 flex-1 items-center gap-1">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="size-10 shrink-0"
+            aria-label="Período anterior"
+            disabled={!prevShift}
+            onClick={() => prevShift && onChange(prevShift)}
+          >
+            <ChevronLeft />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 min-w-0 flex-1 justify-start truncate px-2.5 text-xs font-normal"
+            onClick={() => handleOpenChange(true)}
+          >
+            <CalendarIcon className="size-3.5 shrink-0" />
+            <span className="truncate">{periodLabel}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="size-10 shrink-0"
+            aria-label="Período siguiente"
+            disabled={!nextShift}
+            onClick={() => nextShift && onChange(nextShift)}
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+      )}
+
+      <Sheet open={open} onOpenChange={handleOpenChange}>
+        <Button
+          type="button"
+          variant="outline"
+          className="ml-auto h-10 shrink-0"
+          onClick={() => handleOpenChange(true)}
+        >
+          <SlidersHorizontal />
+          Filtros ({count})
+        </Button>
+        {sheetContent}
       </Sheet>
     </div>
   )

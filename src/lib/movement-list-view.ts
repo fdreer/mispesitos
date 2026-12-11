@@ -1,4 +1,4 @@
-import { formatMonthLabel, isValidIsoDate, monthKey, addDaysIso, type IsoDate } from "@/lib/dates"
+import { formatDayLabel, formatMonthLabel, isValidIsoDate, monthKey, addDaysIso, type IsoDate } from "@/lib/dates"
 import { formatMoney } from "@/lib/money"
 import { assertCurrency } from "@/lib/movement-asserts"
 import { summarizeMovementStatus, type MovementStatus } from "@/lib/movement-status"
@@ -46,6 +46,11 @@ export function summarizeMovementCounts(
 export type CurrencyBucket = {
   arsCents: number
   usdCents: number
+}
+
+export type SummaryTotals = {
+  income: CurrencyBucket
+  expense: CurrencyBucket
 }
 
 export type FilterTotals = {
@@ -238,6 +243,57 @@ export function groupMovements<T extends MovementForList>(
   }
 
   return Object.values(buckets).filter((g) => g.items.length > 0)
+}
+
+export type DayMovementGroup<T> = {
+  key: IsoDate
+  label: string
+  arsCents: number
+  usdCents: number
+  hasArs: boolean
+  hasUsd: boolean
+  items: T[]
+}
+
+/**
+ * Agrupa los movimientos por día (`Hoy`, `Ayer` o fecha) preservando el orden
+ * en que llegan y acumulando el neto diario separado por moneda.
+ */
+export function groupMovementsByDay<T extends MovementForList & { kind: string }>(
+  movements: readonly T[],
+  today: IsoDate,
+): DayMovementGroup<T>[] {
+  const groups: DayMovementGroup<T>[] = []
+  const byDate = new Map<string, DayMovementGroup<T>>()
+
+  for (const m of movements) {
+    const key = m.date
+    let group = byDate.get(key)
+    if (!group) {
+      group = {
+        key,
+        label: formatDayLabel(key, today),
+        arsCents: 0,
+        usdCents: 0,
+        hasArs: false,
+        hasUsd: false,
+        items: [],
+      }
+      byDate.set(key, group)
+      groups.push(group)
+    }
+    group.items.push(m)
+    const signed = m.kind === "income" ? m.amountCents : -m.amountCents
+    if (m.currency === "USD") {
+      group.usdCents += signed
+      group.hasUsd = true
+    } else {
+      group.arsCents += signed
+      group.hasArs = true
+    }
+  }
+
+  return groups
 }
 
 export { pluralize } from "@/lib/utils"

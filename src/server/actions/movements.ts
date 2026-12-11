@@ -14,9 +14,11 @@ import { logDbError } from "@/lib/log-db-error"
 import {
   CURRENCY_VALUES,
   DIR_VALUES,
+  KIND_FILTER_VALUES,
   SEARCH_MAX,
   SORT_VALUES,
   STATUS_VALUES,
+  type MovementKindFilter,
   type MovementQuery,
 } from "@/lib/movement-query"
 import { assertCurrency, assertInstallmentMovementKind } from "@/lib/movement-asserts"
@@ -621,7 +623,7 @@ const fetchPageDateSchema = z
   .refine((v) => v === "" || isValidIsoDate(v), "Fecha inválida.")
 
 const fetchMovementListPageSchema = z.object({
-  kind: z.enum(["income", "expense"]),
+  kind: z.enum(KIND_FILTER_VALUES),
   page: z.number().int().min(1).max(10_000),
   query: z.object({
     search: z.string().max(SEARCH_MAX),
@@ -646,7 +648,7 @@ const fetchMovementListPageSchema = z.object({
  * manteniendo los mismos filtros, estado y orden de la URL.
  */
 export async function fetchMovementListPage(
-  kind: "income" | "expense",
+  kind: MovementKindFilter,
   query: MovementQuery,
   page: number,
 ): Promise<{ items: MovementWithInstallments[]; page: number; totalPages: number; totalCount: number }> {

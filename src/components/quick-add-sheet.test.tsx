@@ -8,9 +8,11 @@ import { openQuickAddSheet } from "@/lib/mobile-nav"
 import type { Category } from "@/server/queries"
 
 let mockPathname = "/dashboard"
+let mockSearch = ""
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
+  useSearchParams: () => new URLSearchParams(mockSearch),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }))
 
@@ -68,6 +70,7 @@ const data = {
 afterEach(() => {
   cleanup()
   mockPathname = "/dashboard"
+  mockSearch = ""
   loadQuickAddData.mockReset()
 })
 
@@ -85,15 +88,28 @@ describe("QuickAddSheet", () => {
     expect(screen.getByRole("heading", { name: "Nuevo ingreso" })).toBeTruthy()
   })
 
-  it("arranca en modo Ingreso cuando se dispara desde /ingresos", () => {
+  it("arranca en modo Ingreso cuando se dispara desde /movimientos?tipo=income", () => {
     loadQuickAddData.mockResolvedValue(data)
-    mockPathname = "/ingresos"
+    mockPathname = "/movimientos"
+    mockSearch = "tipo=income"
     render(<QuickAddSheet />)
 
     act(() => {
       openQuickAddSheet()
     })
     expect(screen.getByRole("heading", { name: "Nuevo ingreso" })).toBeTruthy()
+  })
+
+  it("arranca en modo Egreso cuando se dispara desde /movimientos sin tipo=income", () => {
+    loadQuickAddData.mockResolvedValue(data)
+    mockPathname = "/movimientos"
+    mockSearch = ""
+    render(<QuickAddSheet />)
+
+    act(() => {
+      openQuickAddSheet()
+    })
+    expect(screen.getByRole("heading", { name: "Nuevo egreso" })).toBeTruthy()
   })
 
   it("no pide los catálogos hasta abrirse, y los vuelve a pedir en cada apertura", async () => {

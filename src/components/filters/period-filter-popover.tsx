@@ -97,7 +97,7 @@ export function PeriodFilterPopover({
   }
 
   return (
-    <div className={isToolbar ? "hidden md:block" : "hidden space-y-1.5 md:block"}>
+    <div className={isToolbar ? "hidden lg:block" : "hidden space-y-1.5 md:block"}>
       <Label
         id="filtro-periodo-label"
         htmlFor="filtro-periodo"

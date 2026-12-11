@@ -107,6 +107,14 @@ type Props = {
   trailing?: React.ReactNode
   /** Acción principal junto al buscador en móvil (p. ej. botón Nuevo). */
   mobileAction?: React.ReactNode
+  /** Placeholder personalizado para el input de búsqueda. */
+  searchPlaceholder?: string
+  /** Título izquierdo del encabezado (para componer desde Server Components). */
+  headerTitle?: React.ReactNode
+  /** Acción derecha del encabezado móvil junto al trigger circular de filtros. */
+  headerAction?: React.ReactNode
+  /** Contenido intercalado entre el buscador/barra y los chips (tabs, tarjeta resumen). */
+  middleSlot?: React.ReactNode
 }
 
 /**
@@ -135,6 +143,10 @@ export function MovementFilters({
   layout = "classic",
   trailing,
   mobileAction,
+  searchPlaceholder = "Texto, categoría o $",
+  headerTitle,
+  headerAction,
+  middleSlot,
 }: Props) {
   const isToolbar = layout === "toolbar"
   const { search, setSearch, pending, go, handleSearchChange, limpiar } =
@@ -262,8 +274,55 @@ export function MovementFilters({
     showSort ||
     showStatus
 
+  const mobileFilterTrigger = showMobileRow ? (
+    <MobileFiltersSheet
+      query={query}
+      today={today}
+      periodLabel={periodLabel}
+      calendarStartMonth={calendarStartMonth}
+      calendarEndMonth={calendarEndMonth}
+      categories={categories}
+      cards={cards}
+      tags={tags}
+      showPeriod={showPeriod}
+      showStatus={showStatus}
+      showCategory={showCategory}
+      showTags={showTags}
+      showPaymentMethod={showPaymentMethod}
+      showCurrency={showCurrency}
+      showSort={showSort}
+      showAmount={showAmount}
+      onChange={go}
+      onClearAll={limpiar}
+      variant={isToolbar ? "icon" : "inline"}
+      breakpoint={isToolbar ? "lg" : "md"}
+    />
+  ) : null
+
+  const periodChipLabel =
+    isToolbar && showPeriod && (query.from || query.to)
+      ? query.dateField === "paid"
+        ? `Pagado: ${periodLabel}`
+        : `Período: ${periodLabel}`
+      : undefined
+  const statusChipLabel =
+    isToolbar && showStatus && query.status !== "all"
+      ? `Estado: ${STATUS_LABELS[query.status]}`
+      : undefined
+
+  const hasHeader = Boolean(headerTitle || headerAction)
+
   return (
-    <div className="space-y-2.5">
+    <div className={cn(isToolbar ? "space-y-4" : "space-y-2.5")}>
+      {isToolbar && hasHeader && (
+        <header className="flex items-center justify-between gap-3">
+          <div className="min-w-0">{headerTitle}</div>
+          <div className="flex shrink-0 items-center gap-2 lg:hidden">
+            {mobileFilterTrigger}
+            {headerAction && <div className="contents">{headerAction}</div>}
+          </div>
+        </header>
+      )}
       <div
         className={cn(
           isToolbar ? "flex flex-wrap items-center gap-2" : BAR_CLASS,
@@ -276,7 +335,7 @@ export function MovementFilters({
           <div
             className={cn(
               "flex w-full items-center gap-2",
-              isToolbar ? "md:w-56" : "sm:w-52 md:w-52",
+              isToolbar ? "lg:w-72" : "sm:w-52 md:w-52",
             )}
           >
             <div className="min-w-0 flex-1 space-y-1.5">
@@ -284,45 +343,47 @@ export function MovementFilters({
                 Buscar
               </Label>
               <div className="relative">
-                <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <SearchIcon
+                  className={cn(
+                    "pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted-foreground",
+                    isToolbar ? "left-3.5 size-4" : "left-2.5 size-3.5",
+                  )}
+                />
                 <Input
                   id="filtro-buscar"
                   value={search}
                   onChange={(e) => handleSearchChange(e.target.value)}
-                  placeholder="Texto, categoría o $"
+                  placeholder={searchPlaceholder}
                   maxLength={SEARCH_MAX}
-                  className="h-10 pl-8 md:h-8"
+                  className={cn(
+                    isToolbar
+                      ? "h-11 rounded-full border border-border bg-card pr-9 pl-10 shadow-2xs lg:h-9"
+                      : "h-10 pl-8 md:h-8",
+                  )}
                 />
+                {isToolbar && search.length > 0 && (
+                  <button
+                    type="button"
+                    aria-label="Limpiar búsqueda"
+                    onClick={() => {
+                      setSearch("")
+                      go({ search: "" })
+                    }}
+                    className="absolute top-1/2 right-2.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+                  >
+                    <XIcon className="size-3.5" />
+                  </button>
+                )}
               </div>
             </div>
+            {isToolbar && !hasHeader && mobileFilterTrigger}
             {isToolbar && mobileAction && (
-              <div className="shrink-0 md:hidden">{mobileAction}</div>
+              <div className="shrink-0 lg:hidden">{mobileAction}</div>
             )}
           </div>
         )}
 
-        {showMobileRow && (
-          <MobileFiltersSheet
-            query={query}
-            today={today}
-            periodLabel={periodLabel}
-            calendarStartMonth={calendarStartMonth}
-            calendarEndMonth={calendarEndMonth}
-            categories={categories}
-            cards={cards}
-            tags={tags}
-            showPeriod={showPeriod}
-            showStatus={showStatus}
-            showCategory={showCategory}
-            showTags={showTags}
-            showPaymentMethod={showPaymentMethod}
-            showCurrency={showCurrency}
-            showSort={showSort}
-            showAmount={showAmount}
-            onChange={go}
-            onClearAll={limpiar}
-          />
-        )}
+        {!isToolbar && mobileFilterTrigger}
 
         {/* Barra clásica (Informes): un control por filtro. La barra "toolbar"
             de Ingresos/Egresos los agrupa en el panel "Filtrar". */}
@@ -492,7 +553,7 @@ export function MovementFilters({
         )}
 
         {isToolbar && ruleFields.length > 0 && (
-          <div className="hidden md:block">
+          <div className="hidden lg:block">
             <FilterPanel
               fields={ruleFields}
               query={query}
@@ -506,7 +567,7 @@ export function MovementFilters({
         )}
 
         {isToolbar && trailing && (
-          <div className="hidden items-center gap-1.5 md:ml-auto md:flex">{trailing}</div>
+          <div className="hidden items-center gap-1.5 lg:ml-auto lg:flex">{trailing}</div>
         )}
 
         {showSort && !isToolbar && (
@@ -532,6 +593,8 @@ export function MovementFilters({
         )}
       </div>
 
+      {isToolbar && middleSlot && <div>{middleSlot}</div>}
+
       {isToolbar ? (
         <FilterChips
           fields={ruleFields}
@@ -542,6 +605,8 @@ export function MovementFilters({
           onChange={go}
           onClearAll={limpiar}
           showClearAll={hayFiltrosActivos(query)}
+          periodChipLabel={periodChipLabel}
+          statusChipLabel={statusChipLabel}
         />
       ) : (
         chips.length > 0 && (
@@ -603,10 +668,10 @@ export function MovementFiltersSkeleton({
   if (layout === "toolbar") {
     return (
       <div className="flex flex-wrap items-center gap-2" aria-hidden>
-        <div className="h-10 w-full animate-pulse rounded-lg bg-foreground/[0.03] md:h-8 md:w-56" />
-        <div className="hidden h-8 w-[248px] animate-pulse rounded-lg bg-foreground/[0.03] md:block" />
-        <div className="hidden h-8 w-20 animate-pulse rounded-lg bg-foreground/[0.03] md:block" />
-        <div className="hidden h-8 w-48 animate-pulse rounded-lg bg-foreground/[0.03] md:ml-auto md:block" />
+        <div className="h-11 w-full animate-pulse rounded-full bg-foreground/[0.03] lg:h-9 lg:w-72" />
+        <div className="hidden h-9 w-[248px] animate-pulse rounded-lg bg-foreground/[0.03] lg:block" />
+        <div className="hidden h-9 w-20 animate-pulse rounded-lg bg-foreground/[0.03] lg:block" />
+        <div className="hidden h-9 w-48 animate-pulse rounded-lg bg-foreground/[0.03] lg:ml-auto lg:block" />
       </div>
     )
   }

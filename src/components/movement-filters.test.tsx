@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { es } from "date-fns/locale"
 
 import { MovementFilters } from "@/components/movement-filters"
+import { MovementKindTabs } from "@/components/movement-kind-tabs"
 import { dateToIso } from "@/lib/dates"
 import { parseMovementQuery } from "@/lib/movement-query"
 import type { CardOption } from "@/server/card-queries"
@@ -498,5 +499,65 @@ describe("MovementFilters · layout toolbar (estilo ClickUp)", () => {
 
     fireEvent.click(within(chips).getByRole("button", { name: "Quitar filtro Etiquetas: auto +1" }))
     expect(push).toHaveBeenLastCalledWith("/egresos")
+  })
+
+  it("oculta Medio de pago en Ingresos y el tab Ingresos limpia cardId y categorías de egreso", () => {
+    push.mockClear()
+    const incomeCategory = {
+      id: "sueldo",
+      userId: "u",
+      name: "Sueldo",
+      kind: "income" as const,
+      archived: false,
+      parentId: null,
+      color: null,
+      icon: null,
+    }
+    const allCats = [...CATEGORIAS, incomeCategory]
+
+    const { rerender } = render(
+      <MovementFilters
+        basePath="/movimientos"
+        extraParams={{ tipo: "expense" }}
+        query={parseMovementQuery({ cardId: "card-1", categoryId: "hogar,sueldo" }, "due")}
+        defaultSort="due"
+        today={HOY}
+        categories={allCats}
+        cards={TARJETAS}
+        showPaymentMethod={true}
+        layout="toolbar"
+        headerTitle={<h1>Movimientos</h1>}
+        middleSlot={
+          <MovementKindTabs
+            kind="expense"
+            query={parseMovementQuery({ cardId: "card-1", categoryId: "hogar,sueldo" }, "due")}
+            categories={allCats}
+          />
+        }
+      />,
+    )
+
+    expect(screen.getByRole("link", { name: "Ingresos" }).getAttribute("href")).toBe(
+      "/movimientos?tipo=income&categoryId=sueldo",
+    )
+
+    rerender(
+      <MovementFilters
+        basePath="/movimientos"
+        extraParams={{ tipo: "income" }}
+        query={parseMovementQuery({ categoryId: "sueldo" }, "date")}
+        defaultSort="date"
+        today={HOY}
+        categories={[incomeCategory]}
+        cards={[]}
+        showPaymentMethod={false}
+        layout="toolbar"
+        headerTitle={<h1>Movimientos</h1>}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: /^Filtros/ }))
+    const panel = screen.getByRole("dialog", { name: "Filtros" })
+    expect(within(panel).queryByLabelText("Medio de pago")).toBeNull()
   })
 })

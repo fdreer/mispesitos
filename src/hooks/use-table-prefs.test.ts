@@ -45,7 +45,13 @@ describe("parseTablePrefs", () => {
   })
 
   it("usa una clave por tipo", () => {
+    expect(tablePrefsKey("all")).toBe("mispesitos.table.all.v1")
     expect(tablePrefsKey("expense")).toBe("mispesitos.table.expense.v1")
     expect(tablePrefsKey("income")).toBe("mispesitos.table.income.v1")
+  })
+
+  it("en modo 'all' incluye la columna paymentMethod", () => {
+    const all = parseTablePrefs(null, "all")
+    expect(all.order).toContain("paymentMethod")
   })
 })

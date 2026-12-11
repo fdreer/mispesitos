@@ -39,6 +39,18 @@ export function formatMoney(cents: number, currency: Currency, fractionDigits: 0
   return formatter.format(cents / 100)
 }
 
+export function formatSignedMoney(
+  cents: number,
+  currency: Currency,
+  sign?: "+" | "-",
+  fractionDigits?: 0 | 2,
+): string {
+  const abs = Math.abs(cents)
+  const digits = fractionDigits ?? (abs % 100 === 0 ? 0 : 2)
+  const prefix = sign ?? (cents < 0 ? "-" : "+")
+  return `${prefix}${formatMoney(abs, currency, digits)}`
+}
+
 const AXIS_FORMATTER = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 })
 
 export function formatAxisPesos(pesos: number): string {

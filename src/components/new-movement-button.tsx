@@ -6,6 +6,7 @@ import { Plus } from "lucide-react"
 import { MovementFormDialog } from "@/components/movement-form-dialog"
 import { Button } from "@/components/ui/button"
 import type { IsoDate } from "@/lib/dates"
+import { openQuickAddSheet } from "@/lib/mobile-nav"
 import type { CardOption, DescriptionSuggestion } from "@/server/card-queries"
 import type { Category, TagSummary } from "@/server/queries"
 
@@ -73,10 +74,62 @@ function SharedDialog({
   return <MovementFormDialog {...props} availableTags={availableTags} suggestions={use(suggestions)} />
 }
 
-export function NewMovementButton({ label = "Nuevo" }: { label?: string }) {
+export function NewMovementButton({
+  label = "Nuevo",
+  circle = false,
+  ariaLabel,
+}: {
+  label?: string
+  circle?: boolean
+  ariaLabel?: string
+}) {
   const openDialog = use(OpenNewMovement)
+  if (circle) {
+    return (
+      <Button
+        type="button"
+        size="icon-lg"
+        onClick={() => openDialog?.()}
+        disabled={openDialog === null}
+        aria-label={ariaLabel ?? label}
+        className="size-10 rounded-full shadow-xs"
+      >
+        <Plus className="size-5" />
+      </Button>
+    )
+  }
   return (
     <Button type="button" onClick={() => openDialog?.()} disabled={openDialog === null}>
+      <Plus />
+      {label}
+    </Button>
+  )
+}
+
+export function QuickAddButton({
+  label = "Nuevo",
+  circle = false,
+  ariaLabel = "Nuevo movimiento",
+}: {
+  label?: string
+  circle?: boolean
+  ariaLabel?: string
+}) {
+  if (circle) {
+    return (
+      <Button
+        type="button"
+        size="icon-lg"
+        onClick={() => openQuickAddSheet()}
+        aria-label={ariaLabel}
+        className="size-10 rounded-full shadow-xs"
+      >
+        <Plus className="size-5" />
+      </Button>
+    )
+  }
+  return (
+    <Button type="button" onClick={() => openQuickAddSheet()}>
       <Plus />
       {label}
     </Button>

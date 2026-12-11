@@ -176,6 +176,18 @@ export function formatMonthLabel(yearMonth: string): string {
 }
 
 /**
+ * Etiqueta para encabezados diarios ("Hoy", "Ayer" o "DD/MM" / "DD/MM/YYYY" si
+ * cae en otro año).
+ */
+export function formatDayLabel(date: IsoDate, today: IsoDate): string {
+  if (!isValidIsoDate(date)) return date
+  if (date === today) return "Hoy"
+  if (date === addDaysIso(today, -1)) return "Ayer"
+  const [year, month, day] = date.split("-")
+  return year === today.slice(0, 4) ? `${day}/${month}` : `${day}/${month}/${year}`
+}
+
+/**
  * Distancia legible para un vencimiento cercano ("vence hoy", "vence en 3
  * días", "venció hace 2 días"). Más allá de 14 días muestra la fecha corta
  * para no obligar a contar días en el calendario (§5.3 del plan v2).

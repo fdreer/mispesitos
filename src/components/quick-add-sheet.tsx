@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { usePathname } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 
 import { MovementForm } from "@/components/movement-form"
 import { MovementSheetContent } from "@/components/movement-form-dialog"
@@ -35,8 +35,10 @@ export type QuickAddData = {
  */
 export function QuickAddSheet() {
   const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const search = searchParams?.toString() ?? ""
   const [open, setOpen] = useState(false)
-  const [kind, setKind] = useState<"income" | "expense">(() => defaultQuickAddKind(pathname))
+  const [kind, setKind] = useState<"income" | "expense">(() => defaultQuickAddKind(pathname, search))
   const [data, setData] = useState<QuickAddData | null>(null)
   const [failed, setFailed] = useState(false)
   const loading = useRef(false)
@@ -55,14 +57,16 @@ export function QuickAddSheet() {
   }, [])
 
   useEffect(() => {
-    function handleOpen() {
-      setKind(defaultQuickAddKind(pathname))
+    function handleOpen(event: Event) {
+      const detailKind = (event as CustomEvent<{ kind?: "income" | "expense" }> | undefined)?.detail
+        ?.kind
+      setKind(detailKind ?? defaultQuickAddKind(pathname, search))
       setOpen(true)
       void refresh()
     }
     window.addEventListener(QUICK_ADD_EVENT, handleOpen)
     return () => window.removeEventListener(QUICK_ADD_EVENT, handleOpen)
-  }, [pathname, refresh])
+  }, [pathname, search, refresh])
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

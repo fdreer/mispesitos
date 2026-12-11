@@ -17,17 +17,22 @@ describe("mobile-nav", () => {
   it("identifica cuándo la pantalla actual pertenece al menú Más", () => {
     expect(isMoreMenuActive("/tarjetas")).toBe(true)
     expect(isMoreMenuActive("/tarjetas/abc")).toBe(true)
-    expect(isMoreMenuActive("/informes")).toBe(true)
     expect(isMoreMenuActive("/cambios")).toBe(true)
     expect(isMoreMenuActive("/categorias")).toBe(true)
     expect(isMoreMenuActive("/ajustes")).toBe(true)
 
     expect(isMoreMenuActive("/dashboard")).toBe(false)
+    expect(isMoreMenuActive("/movimientos")).toBe(false)
+    expect(isMoreMenuActive("/informes")).toBe(false)
     expect(isMoreMenuActive("/egresos")).toBe(false)
     expect(isMoreMenuActive("/ingresos")).toBe(false)
   })
 
-  it("elige Ingreso sólo en /ingresos y Egreso en el resto de las pantallas", () => {
+  it("elige Ingreso en /movimientos?tipo=income (y /ingresos) y Egreso en el resto de las pantallas", () => {
+    expect(defaultQuickAddKind("/movimientos?tipo=income")).toBe("income")
+    expect(defaultQuickAddKind("/movimientos", "tipo=income")).toBe("income")
+    expect(defaultQuickAddKind("/movimientos?tipo=expense")).toBe("expense")
+    expect(defaultQuickAddKind("/movimientos")).toBe("expense")
     expect(defaultQuickAddKind("/ingresos")).toBe("income")
     expect(defaultQuickAddKind("/egresos")).toBe("expense")
     expect(defaultQuickAddKind("/dashboard")).toBe("expense")

@@ -11,6 +11,10 @@ export const CURRENCY_VALUES = ["ARS", "USD"] as const
 
 export type QueryCurrency = (typeof CURRENCY_VALUES)[number]
 
+export const KIND_FILTER_VALUES = ["all", "income", "expense"] as const
+
+export type MovementKindFilter = (typeof KIND_FILTER_VALUES)[number]
+
 export const SORT_VALUES = ["due", "date", "description", "category", "amount"] as const satisfies readonly MovementSort[]
 
 export const DIR_VALUES = ["asc", "desc"] as const satisfies readonly SortDir[]
@@ -80,8 +84,38 @@ export function formatAmountParam(cents: number): string {
   return Number.isInteger(pesos) ? String(pesos) : String(roundCents(pesos * 100) / 100)
 }
 
-export function defaultSortForKind(kind?: "income" | "expense"): MovementSort {
+export function defaultSortForKind(kind?: MovementKindFilter): MovementSort {
   return kind === "expense" ? "due" : "date"
+}
+
+export function parseMovementKind(raw: RawParams): MovementKindFilter {
+  const tipo = one(raw.tipo)
+  return (KIND_FILTER_VALUES as readonly string[]).includes(tipo)
+    ? (tipo as MovementKindFilter)
+    : "all"
+}
+
+/**
+ * Limpia filtros incompatibles al cambiar de tab (`Todos | Gastos | Ingresos`)
+ * y vuelve a la página 1.
+ */
+export function sanitizeQueryForKind(
+  query: MovementQuery,
+  targetKind: MovementKindFilter,
+  categories: readonly { id: string; kind: string }[],
+): MovementQuery {
+  const categoryKindById = new Map(categories.map((c) => [c.id, c.kind]))
+  const categoryIds =
+    targetKind === "all"
+      ? query.categoryIds
+      : query.categoryIds.filter((id) => categoryKindById.get(id) === targetKind)
+
+  return {
+    ...query,
+    categoryIds,
+    cardId: targetKind === "income" ? FILTER_DEFAULTS.cardId : query.cardId,
+    page: 1,
+  }
 }
 
 export function rawParamsFromSearchParams(params: URLSearchParams): RawParams {

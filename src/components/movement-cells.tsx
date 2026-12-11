@@ -18,7 +18,7 @@ import { formatPeriod } from "@/lib/cards"
 import { selectorGroups, type CategoryLabel } from "@/lib/category-tree"
 import { dateToIso, formatIsoForDisplay, isoToDate, type IsoDate } from "@/lib/dates"
 import { formatShortDate } from "@/lib/installments"
-import { formatAmountInput, formatMoney, parseAmountToCents } from "@/lib/money"
+import { formatAmountInput, formatMoney, formatSignedMoney, parseAmountToCents } from "@/lib/money"
 import { assertCurrency } from "@/lib/movement-asserts"
 import type { ColumnId } from "@/lib/movement-columns"
 import { pluralize } from "@/lib/movement-list-view"
@@ -208,6 +208,7 @@ function CategoryCell({
   const [pending, startTransition] = useTransition()
   const [categoryId, setOptimistic] = useOptimistic(movement.categoryId)
   const label = categoryId ? categoryLabel.get(categoryId) : undefined
+  const compatibleCategories = categories.filter((c) => c.kind === movement.kind)
 
   function choose(id: string) {
     setOpen(false)
@@ -249,7 +250,7 @@ function CategoryCell({
         <PopoverContent align="start" className="w-64 p-2">
           {open && (
             <CategoryPopoverBody
-              categories={categories}
+              categories={compatibleCategories}
               categoryLabel={categoryLabel}
               currentCategoryId={categoryId}
               keepId={movement.categoryId}
@@ -323,7 +324,15 @@ function centsToInput(cents: number): string {
   return formatAmountInput((cents / 100).toFixed(2).replace(".", ","))
 }
 
-function AmountCell({ movement }: { movement: MovementWithInstallments }) {
+function AmountCell({
+  movement,
+  kind,
+  showSign = false,
+}: {
+  movement: MovementWithInstallments
+  kind: "income" | "expense"
+  showSign?: boolean
+}) {
   const currency = assertCurrency(movement.currency)
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState("")
@@ -332,9 +341,17 @@ function AmountCell({ movement }: { movement: MovementWithInstallments }) {
   const [amount, setOptimistic] = useOptimistic(movement.amountCents)
   const done = useRef(false)
   const editable = movement.installments.length === 1
+  const formatted = showSign
+    ? formatSignedMoney(amount, currency, kind === "income" ? "+" : "-", 2)
+    : formatMoney(amount, currency)
+  const amountClass = showSign && kind === "income" ? "text-pulse-green" : undefined
 
   if (!editable) {
-    return <span title={VARIAS_CUOTAS_HINT}>{formatMoney(amount, currency)}</span>
+    return (
+      <span title={VARIAS_CUOTAS_HINT} className={amountClass}>
+        {formatted}
+      </span>
+    )
   }
 
   function start() {
@@ -409,9 +426,9 @@ function AmountCell({ movement }: { movement: MovementWithInstallments }) {
         disabled={pending}
         onClick={start}
         aria-label={`Cambiar importe de ${movement.description}`}
-        className={cn(EDITABLE_TRIGGER, "tabular-nums")}
+        className={cn(EDITABLE_TRIGGER, "tabular-nums", amountClass)}
       >
-        {formatMoney(amount, currency)}
+        {formatted}
       </button>
     </StopRowToggle>
   )
@@ -813,6 +830,7 @@ function DescriptionCell({
 export type MovementCellContext = {
   movement: MovementWithInstallments
   kind: "income" | "expense"
+  showSign?: boolean
   today: IsoDate
   categories: Category[]
   categoryLabel: Map<string, CategoryLabel>
@@ -847,6 +865,9 @@ export function MovementCell({ column, ...ctx }: { column: ColumnId } & Movement
       )
 
     case "paymentMethod":
+      if (ctx.kind === "income") {
+        return <span className="text-muted-foreground">—</span>
+      }
       return ctx.cardName ? (
         <CardLabel name={ctx.cardName} />
       ) : (
@@ -871,7 +892,7 @@ export function MovementCell({ column, ...ctx }: { column: ColumnId } & Movement
       )
 
     case "amount":
-      return <AmountCell movement={m} />
+      return <AmountCell movement={m} kind={ctx.kind} showSign={ctx.showSign} />
 
     case "status":
       return <StatusCell movement={m} kind={ctx.kind} today={ctx.today} />

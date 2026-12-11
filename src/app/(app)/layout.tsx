@@ -1,3 +1,5 @@
+import { Suspense } from "react"
+
 import { AppHeader } from "@/components/app-header"
 import { AppSidebar } from "@/components/app-sidebar"
 import { QuickAddSheet } from "@/components/quick-add-sheet"
@@ -10,7 +12,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-dvh lg:flex">
       <AppSidebar />
       {/* Pide sus catálogos al abrirse: el layout no consulta nada para ella. */}
-      <QuickAddSheet />
+      <Suspense fallback={null}>
+        <QuickAddSheet />
+      </Suspense>
       <div className="flex min-w-0 flex-1 flex-col">
         <AppHeader />
         <main className="min-w-0 flex-1 px-4 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-7 lg:pb-8">

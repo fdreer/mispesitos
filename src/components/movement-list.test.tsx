@@ -241,34 +241,193 @@ describe("MovementList", () => {
     expect(screen.queryByRole("button", { name: /^Cobrar/ })).toBeNull()
   })
 
-  it("en móvil resume el movimiento en una tarjeta y despliega sus cuotas", () => {
+  it("en móvil agrupa por día con total neto, muestra badge principal y abre el detalle al tocar", async () => {
+    const gastosHoy: MovementWithInstallments = {
+      ...MOVIMIENTO,
+      id: "mov-gasto",
+      kind: "expense",
+      description: "Almuerzo en la U",
+      date: "2026-08-11",
+      amountCents: 850_000,
+      tags: [{ id: "tag-1", name: "Hormiga", color: "amarillo" }],
+      installments: [
+        {
+          id: "cuo-gasto",
+          movementId: "mov-gasto",
+          userId: "u",
+          number: 1,
+          dueDate: "2026-08-11",
+          amountCents: 850_000,
+          paid: true,
+          paidDate: "2026-08-11",
+          statementId: null,
+          statementPeriod: null,
+        },
+      ],
+    }
+    const ingresoAyer: MovementWithInstallments = {
+      ...MOVIMIENTO,
+      id: "mov-ayer",
+      kind: "income",
+      description: "Proyecto",
+      date: "2026-08-10",
+      amountCents: 200_000,
+    }
+
     render(
       <MovementList
-        movements={[MOVIMIENTO]}
+        movements={[gastosHoy, ingresoAyer]}
         categories={CATEGORIAS}
         today="2026-08-11"
         emptyMessage="vacío"
+        kind="all"
       />,
     )
 
-    const tarjeta = screen.getByRole("article", { name: "Proyecto" })
-    expect((tarjeta.textContent ?? "").replace(/ /g, " ")).toContain("$ 2.000,00")
-    expect(tarjeta.textContent).toContain("11/08/2026")
-    expect(tarjeta.textContent).toContain("Freelance")
-    expect(tarjeta.textContent).toContain("2 cuotas")
-    expect(tarjeta.textContent).toContain("Cuota 1/2 · vence hoy")
-    expect(within(tarjeta).getByRole("button", { name: "Cobrar cuota 1/2 de Proyecto" })).toBeTruthy()
-    expect(within(tarjeta).getByRole("button", { name: "Acciones de Proyecto" })).toBeTruthy()
+    const hoyGroup = screen.getByRole("region", { name: "Hoy" })
+    expect((hoyGroup.textContent ?? "").replace(/\u00a0/g, " ")).toContain("-$ 8.500")
+    const ayerGroup = screen.getByRole("region", { name: "Ayer" })
+    expect((ayerGroup.textContent ?? "").replace(/\u00a0/g, " ")).toContain("+$ 2.000")
 
-    const desplegar = screen.getByRole("button", { name: "Ver cuotas de Proyecto" })
-    expect(desplegar.getAttribute("aria-expanded")).toBe("false")
+    const tarjetaAlmuerzo = screen.getByRole("article", { name: "Almuerzo en la U" })
+    expect(tarjetaAlmuerzo.textContent).toContain("Hormiga")
+    expect((tarjetaAlmuerzo.textContent ?? "").replace(/\u00a0/g, " ")).toContain("-$ 8.500")
 
-    fireEvent.click(desplegar)
+    const tarjetaProyecto = screen.getByRole("article", { name: "Proyecto" })
+    expect(tarjetaProyecto.textContent).toContain("Cuota 1/2")
+    expect(tarjetaProyecto.textContent).toContain("Freelance")
+    expect((tarjetaProyecto.textContent ?? "").replace(/\u00a0/g, " ")).toContain("+$ 2.000")
 
-    expect(desplegar.getAttribute("aria-expanded")).toBe("true")
-    const detalle = within(document.getElementById("cuotas-mov-1")!)
-    expect(detalle.getByText(/Cuota\s+1/)).toBeTruthy()
-    expect(detalle.getByRole("button", { name: "Marcar cobrada" })).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Ver detalle de Proyecto" }))
+
+    const dialog = screen.getByRole("dialog")
+    expect(dialog.textContent).toContain("Proyecto")
+    expect(dialog.textContent).toContain("10/08/2026")
+    expect(within(dialog).getByText(/Cuota\s+1/)).toBeTruthy()
+    expect(within(dialog).getByRole("button", { name: "Cobrar cuota 1/2 de Proyecto" })).toBeTruthy()
+    expect(within(dialog).getByRole("button", { name: "Editar" })).toBeTruthy()
+    expect(within(dialog).getByRole("button", { name: "Eliminar" })).toBeTruthy()
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Editar" }))
+    expect(screen.getByRole("dialog").textContent).toContain("Editar ingreso")
+  })
+
+  it("en móvil muestra tarjeta de crédito, badge Vencido, apilado USD en el día y confirma Eliminar desde el detalle", () => {
+    const vencidoUsd: MovementWithInstallments = {
+      ...MOVIMIENTO,
+      id: "mov-usd",
+      kind: "expense",
+      description: "Vuelo",
+      date: "2026-08-11",
+      currency: "USD",
+      amountCents: 120_00,
+      creditCardId: "card-1",
+      tags: [],
+      installments: [
+        {
+          id: "cuo-usd",
+          movementId: "mov-usd",
+          userId: "u",
+          number: 1,
+          dueDate: "2026-08-01",
+          amountCents: 120_00,
+          paid: false,
+          paidDate: null,
+          statementId: null,
+          statementPeriod: null,
+        },
+      ],
+    }
+    const compraArs: MovementWithInstallments = {
+      ...MOVIMIENTO,
+      id: "mov-ars",
+      kind: "expense",
+      description: "Café",
+      date: "2026-08-11",
+      currency: "ARS",
+      amountCents: 500_00,
+      tags: [],
+      installments: [
+        {
+          id: "cuo-ars",
+          movementId: "mov-ars",
+          userId: "u",
+          number: 1,
+          dueDate: "2026-08-11",
+          amountCents: 500_00,
+          paid: true,
+          paidDate: "2026-08-11",
+          statementId: null,
+          statementPeriod: null,
+        },
+      ],
+    }
+
+    render(
+      <MovementList
+        movements={[vencidoUsd, compraArs]}
+        categories={[
+          ...CATEGORIAS,
+          { id: "cat-1", userId: "u", name: "Viajes", kind: "expense", archived: false, parentId: null, color: null, icon: null },
+        ]}
+        cards={[
+          { id: "card-1", name: "Visa Galicia", closingDay: 20, dueDay: 5, color: null, archived: false, statements: [] },
+        ]}
+        today="2026-08-11"
+        emptyMessage="vacío"
+        kind="all"
+      />,
+    )
+
+    const hoyGroup = screen.getByRole("region", { name: "Hoy" })
+    const hoyText = (hoyGroup.textContent ?? "").replace(/\u00a0/g, " ")
+    expect(hoyText).toContain("-$ 500")
+    expect(hoyText).toContain("-US$ 120")
+
+    const vueloCard = screen.getByRole("article", { name: "Vuelo" })
+    expect(vueloCard.textContent).toContain("Vencido")
+    expect(vueloCard.textContent).toContain("Visa Galicia")
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver detalle de Vuelo" }))
+    const detail = screen.getByRole("dialog")
+    expect(detail.textContent).toContain("Visa Galicia")
+
+    fireEvent.click(within(detail).getByRole("button", { name: "Eliminar" }))
+    expect(screen.getByRole("alertdialog").textContent).toContain("¿Borrar “Vuelo”?")
+  })
+
+  it("en la tabla de escritorio con kind='all' muestra importes con signo + y -", () => {
+    const gasto: MovementWithInstallments = {
+      ...MOVIMIENTO,
+      id: "mov-exp",
+      kind: "expense",
+      description: "Café",
+      amountCents: 350_000,
+    }
+    const { container } = render(
+      <MovementList
+        movements={[MOVIMIENTO, gasto]}
+        categories={[
+          ...CATEGORIAS,
+          { id: "cat-exp", userId: "u", name: "Comida", kind: "expense", archived: false, parentId: null, color: null, icon: null },
+        ]}
+        today="2026-08-11"
+        emptyMessage="vacío"
+        kind="all"
+      />,
+    )
+
+    const filas = [...container.querySelectorAll("tbody tr")]
+    expect(filas[0].querySelector('[data-col="paymentMethod"]')?.textContent).toBe("—")
+    expect(
+      (filas[0].querySelector('[data-col="amount"]')?.textContent ?? "").replace(/\u00a0/g, " "),
+    ).toBe("+$ 2.000,00")
+    expect(filas[1].querySelector('[data-col="paymentMethod"]')?.textContent).toBe(
+      "Efectivo / débito",
+    )
+    expect(
+      (filas[1].querySelector('[data-col="amount"]')?.textContent ?? "").replace(/\u00a0/g, " "),
+    ).toBe("-$ 3.500,00")
   })
 
   it("usa plurales correctos en los badges de estado e incluye un icono", () => {

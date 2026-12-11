@@ -55,7 +55,17 @@ describe("AppSidebar", () => {
     expect(window.localStorage.getItem("mispesitos:sidebar-expanded")).toBe("false")
   })
 
-  it("renderiza la barra inferior móvil con Inicio, Egresos, +, Ingresos y Más", () => {
+  it("muestra el ítem unificado Movimientos en el riel de escritorio", () => {
+    const { container } = render(<AppSidebar />)
+    const rail = container.querySelector("aside")!
+    expect(within(rail).getByRole("link", { name: "Movimientos" }).getAttribute("href")).toBe(
+      "/movimientos",
+    )
+    expect(within(rail).queryByRole("link", { name: "Ingresos" })).toBeNull()
+    expect(within(rail).queryByRole("link", { name: "Egresos" })).toBeNull()
+  })
+
+  it("renderiza la barra inferior móvil con Inicio, Movs, +, Informes y Más", () => {
     const onQuickAdd = vi.fn()
     render(<AppSidebar onQuickAdd={onQuickAdd} />)
 
@@ -63,11 +73,11 @@ describe("AppSidebar", () => {
     expect(within(mobileNav).getByRole("link", { name: "Inicio" }).getAttribute("href")).toBe(
       "/dashboard",
     )
-    expect(within(mobileNav).getByRole("link", { name: "Egresos" }).getAttribute("href")).toBe(
-      "/egresos",
+    expect(within(mobileNav).getByRole("link", { name: "Movs" }).getAttribute("href")).toBe(
+      "/movimientos",
     )
-    expect(within(mobileNav).getByRole("link", { name: "Ingresos" }).getAttribute("href")).toBe(
-      "/ingresos",
+    expect(within(mobileNav).getByRole("link", { name: "Informes" }).getAttribute("href")).toBe(
+      "/informes",
     )
     expect(within(mobileNav).getByRole("button", { name: "Más" })).toBeTruthy()
 
@@ -86,9 +96,6 @@ describe("AppSidebar", () => {
     const dialog = screen.getByRole("dialog")
     expect(within(dialog).getByRole("link", { name: "Tarjetas" }).getAttribute("aria-current")).toBe(
       "page",
-    )
-    expect(within(dialog).getByRole("link", { name: "Informes" }).getAttribute("href")).toBe(
-      "/informes",
     )
     expect(within(dialog).getByRole("link", { name: "Cambios" }).getAttribute("href")).toBe(
       "/cambios",
