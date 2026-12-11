@@ -16,7 +16,7 @@ import { McpToolError } from "@/server/mcp/helpers"
 import { listMovements, listMovementsInput } from "@/server/mcp/list-movements"
 import { getSpendingReport, spendingReportInput } from "@/server/mcp/spending-report"
 import { undoMovements } from "@/server/mcp/undo"
-import { updateMovementForMcp } from "@/server/mcp/update-movement"
+import { updateMovementForMcp, updateMovementInput } from "@/server/mcp/update-movement"
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 
@@ -909,5 +909,93 @@ describe("get_spending_report", () => {
       { month: "2026-10", ars: 10_000, usd: 0, ars_var_pct: null, usd_var_pct: null },
       { month: "2026-11", ars: 20_000, usd: 0, ars_var_pct: 100, usd_var_pct: null },
     ])
+  })
+
+  it("soporta etiquetas (tags) en add_movements, get_context, list_movements, update_movement y get_spending_report", async () => {
+    const added = await addMovements(
+      U,
+      addMovementsInput.parse({
+        movements: [
+          {
+            kind: "expense",
+            description: "Hotel Bariloche",
+            amount: 50_000,
+            date: "2026-11-10",
+            category: "Comida > Restaurantes",
+            tags: ["Vacaciones", "reembolsable", "vacaciones"],
+          },
+          {
+            kind: "expense",
+            description: "Cena Bariloche",
+            amount: 12_000,
+            date: "2026-11-11",
+            category: "Comida > Restaurantes",
+            tags: ["vacaciones"],
+          },
+          {
+            kind: "expense",
+            description: "Super semanal",
+            amount: 20_000,
+            date: "2026-11-12",
+            category: "Comida > Supermercado",
+          },
+        ],
+      }),
+      HOY,
+    )
+    expect(added.saved).toBe(true)
+    expect(added.results[0].tags).toEqual(["vacaciones", "reembolsable"])
+    expect(added.results[2].tags).toBeUndefined()
+
+    const ctx = await getMcpContext(U, HOY)
+    expect(ctx.tags).toEqual(["reembolsable", "vacaciones"])
+
+    const byVacaciones = await listMovements(U, listMovementsInput.parse({ tags: ["Vacaciones"] }))
+    expect(byVacaciones.total_count).toBe(2)
+    expect(byVacaciones.movements.map((m) => m.description).sort()).toEqual([
+      "Cena Bariloche",
+      "Hotel Bariloche",
+    ])
+    const hotel = byVacaciones.movements.find((m) => m.description === "Hotel Bariloche")!
+    expect(hotel.tags).toEqual(["reembolsable", "vacaciones"])
+
+    const byBoth = await listMovements(
+      U,
+      listMovementsInput.parse({ tags: ["vacaciones", "reembolsable"] }),
+    )
+    expect(byBoth.total_count).toBe(1)
+    expect(byBoth.movements[0].description).toBe("Hotel Bariloche")
+
+    await expect(
+      listMovements(U, listMovementsInput.parse({ tags: ["inexistente"] })),
+    ).rejects.toThrow(/No existe la etiqueta/)
+
+    const repTag = await getSpendingReport(
+      U,
+      spendingReportInput.parse({
+        from: "2026-11-01",
+        to: "2026-11-30",
+        kind: "expense",
+        tags: ["vacaciones"],
+      }),
+      HOY,
+    )
+    expect(repTag.summary.ars.expense).toBe(62_000)
+
+    const updated = await updateMovementForMcp(
+      U,
+      updateMovementInput.parse({ id: hotel.id, tags: ["trabajo"] }),
+    )
+    expect(updated).toMatchObject({ ok: true, id: hotel.id, tags: ["trabajo"] })
+
+    // "reembolsable" quedó huérfana y se borró automáticamente.
+    const ctxAfter = await getMcpContext(U, HOY)
+    expect(ctxAfter.tags).toEqual(["trabajo", "vacaciones"])
+
+    const cleared = await updateMovementForMcp(
+      U,
+      updateMovementInput.parse({ id: hotel.id, tags: [] }),
+    )
+    expect(cleared).toMatchObject({ ok: true, id: hotel.id, tags: [] })
   })
 })

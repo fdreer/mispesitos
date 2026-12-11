@@ -8,7 +8,8 @@ import { category, movement } from "@/db/schema"
 import { isCheckViolation } from "@/lib/db-errors"
 import { logDbError } from "@/lib/log-db-error"
 import { resolveCategory } from "@/lib/mcp-resolve"
-import { CATEGORIA_NO_HOJA } from "@/server/movement-writes"
+import { movementTagsSchema } from "@/lib/schemas"
+import { CATEGORIA_NO_HOJA, syncMovementTags } from "@/server/movement-writes"
 
 export const updateMovementInput = z
   .object({
@@ -21,15 +22,27 @@ export const updateMovementInput = z
       .optional()
       .describe("Descripción nueva, con el mismo criterio que en add_movements."),
     category: z.string().optional().describe("Categoría nueva: ruta \"Padre > Hija\" de get_context."),
+    tags: movementTagsSchema
+      .optional()
+      .describe(
+        "Etiquetas nuevas (reemplaza las actuales; mandá [] para quitarlas todas). Se normalizan a minúsculas.",
+      ),
   })
-  .refine((v) => v.description !== undefined || v.category !== undefined, {
-    message: "Mandá description, category o las dos.",
+  .refine((v) => v.description !== undefined || v.category !== undefined || v.tags !== undefined, {
+    message: "Mandá description, category, tags o alguna combinación.",
   })
 
 export type UpdateMovementInput = z.output<typeof updateMovementInput>
 
 export type UpdateMovementResult =
-  | { ok: true; id: string; description: string; category: string; category_note?: string }
+  | {
+      ok: true
+      id: string
+      description: string
+      category: string
+      category_note?: string
+      tags?: string[]
+    }
   | { ok: false; error: string }
 
 /**
@@ -80,12 +93,23 @@ export async function updateMovementForMcp(
         .set({ description, categoryId, updatedAt: new Date() })
         .where(and(eq(movement.id, input.id), eq(movement.userId, userId)))
 
+      if (input.tags !== undefined) {
+        await syncMovementTags(tx, userId, input.id, input.tags)
+      }
+
       const byId = new Map(categories.map((c) => [c.id, c]))
       const leaf = categoryId === null ? undefined : byId.get(categoryId)
       const parent = leaf?.parentId ? byId.get(leaf.parentId) : undefined
       const path = leaf ? (parent ? `${parent.name} > ${leaf.name}` : leaf.name) : ""
 
-      return { ok: true, id: input.id, description, category: path, ...(note ? { category_note: note } : {}) }
+      return {
+        ok: true,
+        id: input.id,
+        description,
+        category: path,
+        ...(note ? { category_note: note } : {}),
+        ...(input.tags !== undefined ? { tags: input.tags } : {}),
+      }
     })
   } catch (error) {
     logDbError("mcp.updateMovement", error)

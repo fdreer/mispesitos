@@ -10,6 +10,7 @@ import { normalizeSearch } from "@/lib/category-tree"
 import { isValidIsoDate } from "@/lib/dates"
 import type { CatalogCategory } from "@/lib/mcp-resolve"
 import type { OfficialRateSnapshot } from "@/lib/rate"
+import { normalizeTagName } from "@/lib/schemas"
 import { balanceStart, type BalanceStart, type Settings } from "@/server/queries"
 import { resolveOfficialRate } from "@/server/rate"
 
@@ -176,4 +177,48 @@ export function resolveCategoryFilterIds(
       ? `No hay una categoría "${query}". Opciones: ${available}.`
       : `No hay una categoría "${query}".`,
   )
+}
+
+/**
+ * Resuelve nombres (o ids) de etiquetas del usuario para filtrar consultas.
+ */
+export function resolveTagFilterIds(
+  userTags: readonly { id: string; name: string }[],
+  queries: readonly string[],
+): string[] {
+  const byId = new Map(userTags.map((t) => [t.id, t]))
+  const byName = new Map(userTags.map((t) => [t.name, t]))
+  const resolved: string[] = []
+  const missing: string[] = []
+
+  for (const raw of queries) {
+    const trimmed = raw.trim()
+    const direct = byId.get(trimmed)
+    if (direct) {
+      resolved.push(direct.id)
+      continue
+    }
+    const normalized = normalizeTagName(trimmed)
+    const found = normalized ? byName.get(normalized) : undefined
+    if (found) {
+      resolved.push(found.id)
+    } else {
+      missing.push(raw)
+    }
+  }
+
+  if (missing.length > 0) {
+    const available = userTags
+      .slice(0, 20)
+      .map((t) => `"${t.name}"`)
+      .join(", ")
+    const missingText = missing.map((m) => `"${m}"`).join(", ")
+    throw new McpToolError(
+      available
+        ? `No existe la etiqueta ${missingText}. Etiquetas disponibles: ${available}.`
+        : `No existe la etiqueta ${missingText} (todavía no hay etiquetas cargadas).`,
+    )
+  }
+
+  return [...new Set(resolved)]
 }

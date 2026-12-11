@@ -758,6 +758,7 @@ export type ReportPaidFilters = {
   from?: IsoDate
   to?: IsoDate
   categoryIds?: string[]
+  tagIds?: string[]
   cardId?: string
   minCents?: number
   maxCents?: number
@@ -780,6 +781,7 @@ export async function selectPaidInstallmentsForReport(
     inArray(movement.kind, ["income", "expense"]),
     ...movementConditions(userId, {
       categoryIds: filters.categoryIds,
+      tagIds: filters.tagIds,
       cardId: filters.cardId,
       minCents: filters.minCents,
       maxCents: filters.maxCents,

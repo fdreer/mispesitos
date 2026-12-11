@@ -4,17 +4,20 @@ import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, sql } from "drizz
 import { z } from "zod"
 
 import { withUser } from "@/db/client"
-import { cardStatement, category, creditCard, installment, movement } from "@/db/schema"
+import { cardStatement, category, creditCard, installment, movement, movementTag, tag } from "@/db/schema"
 import { normalizeSearch } from "@/lib/category-tree"
 import type { IsoDate } from "@/lib/dates"
 import { centsToPlain, resolveCard } from "@/lib/mcp-resolve"
+import { movementTagsSchema } from "@/lib/schemas"
 import {
   McpToolError,
   buildCategoryPathMap,
   isoDate,
   resolveCategoryFilterIds,
+  resolveTagFilterIds,
 } from "@/server/mcp/helpers"
 import { UNDO_WINDOW_HOURS } from "@/server/mcp/undo"
+import { selectUserTags } from "@/server/queries"
 
 export const listMovementsInput = z.object({
   kind: z.enum(["expense", "income"]).optional().describe("Sólo egresos o sólo ingresos. Default: ambos."),
@@ -45,6 +48,9 @@ export const listMovementsInput = z.object({
     .max(100)
     .optional()
     .describe("Categoría padre o hija (ej. 'Comida' o 'Comida > Supermercado')."),
+  tags: movementTagsSchema
+    .optional()
+    .describe("Filtrar por etiquetas (ej. [\"vacaciones\"]). Si se pasan varias, exige que el movimiento tenga todas."),
   currency: z.enum(["ARS", "USD"]).optional().describe("Filtrar por moneda (ARS o USD)."),
   status: z
     .enum(["paid", "pending", "all"])
@@ -81,6 +87,7 @@ export const listedMovementOutput = z.object({
   amount: z.string(),
   currency: z.enum(["ARS", "USD"]),
   category: z.string().nullable(),
+  tags: z.array(z.string()),
   payment: z.string(),
   installments: z.number(),
   paid: z.boolean(),
@@ -105,6 +112,7 @@ export type ListedMovement = {
   amount: string
   currency: "ARS" | "USD"
   category: string | null
+  tags: string[]
   payment: string
   installments: number
   paid: boolean
@@ -152,7 +160,7 @@ export async function listMovements(
   const undoAfter = now.getTime() - UNDO_WINDOW_HOURS * 3600_000
 
   return withUser(userId, async (tx) => {
-    const [cats, cards] = await Promise.all([
+    const [cats, cards, userTags] = await Promise.all([
       tx
         .select({
           id: category.id,
@@ -169,11 +177,17 @@ export async function listMovements(
             .from(creditCard)
             .where(eq(creditCard.userId, userId))
         : Promise.resolve([]),
+      input.tags && input.tags.length > 0 ? selectUserTags(tx, userId) : Promise.resolve([]),
     ])
 
     let categoryIds: string[] | undefined
     if (input.category !== undefined) {
       categoryIds = resolveCategoryFilterIds(cats, input.category, input.kind)
+    }
+
+    let tagIds: string[] | undefined
+    if (input.tags && input.tags.length > 0) {
+      tagIds = resolveTagFilterIds(userTags, input.tags)
     }
 
     let cardFilter: "cash" | string | undefined
@@ -198,6 +212,13 @@ export async function listMovements(
     }
     if (categoryIds !== undefined) {
       conditions.push(inArray(movement.categoryId, categoryIds))
+    }
+    if (tagIds !== undefined) {
+      for (const tagId of tagIds) {
+        conditions.push(
+          sql`EXISTS (SELECT 1 FROM "movement_tag" mt WHERE mt."movement_id" = ${movement.id} AND mt."user_id" = ${userId} AND mt."tag_id" = ${tagId})`,
+        )
+      }
     }
     if (cardFilter === "cash") {
       conditions.push(isNull(movement.creditCardId))
@@ -280,26 +301,44 @@ export async function listMovements(
     const hasMore = input.offset + rows.length < totalCount
     const ids = rows.map((r) => r.id)
 
-    const cuotas = await tx
-      .select({
-        movementId: installment.movementId,
-        number: installment.number,
-        amountCents: installment.amountCents,
-        dueDate: installment.dueDate,
-        paid: installment.paid,
-        paidDate: installment.paidDate,
-        statementPeriod: cardStatement.period,
-      })
-      .from(installment)
-      .leftJoin(cardStatement, eq(cardStatement.id, installment.statementId))
-      .where(and(eq(installment.userId, userId), inArray(installment.movementId, ids)))
-      .orderBy(asc(installment.number))
+    const [cuotas, tagRows] = await Promise.all([
+      tx
+        .select({
+          movementId: installment.movementId,
+          number: installment.number,
+          amountCents: installment.amountCents,
+          dueDate: installment.dueDate,
+          paid: installment.paid,
+          paidDate: installment.paidDate,
+          statementPeriod: cardStatement.period,
+        })
+        .from(installment)
+        .leftJoin(cardStatement, eq(cardStatement.id, installment.statementId))
+        .where(and(eq(installment.userId, userId), inArray(installment.movementId, ids)))
+        .orderBy(asc(installment.number)),
+      tx
+        .select({
+          movementId: movementTag.movementId,
+          name: tag.name,
+        })
+        .from(movementTag)
+        .innerJoin(tag, and(eq(tag.id, movementTag.tagId), eq(tag.userId, movementTag.userId)))
+        .where(and(eq(movementTag.userId, userId), inArray(movementTag.movementId, ids)))
+        .orderBy(asc(tag.name)),
+    ])
 
     const cuotasByMovement = new Map<string, typeof cuotas>()
     for (const c of cuotas) {
       const list = cuotasByMovement.get(c.movementId) ?? []
       list.push(c)
       cuotasByMovement.set(c.movementId, list)
+    }
+
+    const tagsByMovement = new Map<string, string[]>()
+    for (const row of tagRows) {
+      const list = tagsByMovement.get(row.movementId) ?? []
+      list.push(row.name)
+      tagsByMovement.set(row.movementId, list)
     }
 
     const categoryPaths = buildCategoryPathMap(cats)
@@ -319,6 +358,7 @@ export async function listMovements(
           amount: centsToPlain(r.amountCents),
           currency: r.currency as ListedMovement["currency"],
           category: r.categoryId === null ? null : (categoryPaths.get(r.categoryId) ?? null),
+          tags: tagsByMovement.get(r.id) ?? [],
           payment: r.cardName === null ? "efectivo/débito" : `tarjeta ${r.cardName}`,
           installments: mine.length,
           paid,

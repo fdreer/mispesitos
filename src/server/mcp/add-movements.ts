@@ -18,6 +18,7 @@ import {
   resolveCategory,
 } from "@/lib/mcp-resolve"
 import { normalizeSearch } from "@/lib/category-tree"
+import { movementTagsSchema } from "@/lib/schemas"
 import { queryDescriptionSuggestions } from "@/server/card-queries"
 import { CATEGORIA_NO_HOJA, insertMovement, RESUMEN_CAMBIO } from "@/server/movement-writes"
 
@@ -88,6 +89,11 @@ export const movementItemSchema = z.object({
     .describe(
       "Si la plata ya se movió. Default: true si es sin tarjeta, en 1 cuota y con fecha hasta hoy; si no, false (queda pendiente). Con tarjeta siempre false: se paga con el resumen.",
     ),
+  tags: movementTagsSchema
+    .optional()
+    .describe(
+      "Etiquetas opcionales (hasta 10, se normalizan a minúsculas; ej. [\"vacaciones\", \"reembolsable\"]). Reutilizá las de get_context cuando encajen.",
+    ),
 })
 
 export const addMovementsInput = z.object({
@@ -127,6 +133,7 @@ export type ItemResult = {
   /** Cómo se pagó: "efectivo/débito" o "tarjeta <nombre>". Para que el agente lo diga al confirmar. */
   payment?: string
   paid?: boolean
+  tags?: string[]
   installments?: InstallmentOut[]
   errors?: string[]
 }
@@ -385,6 +392,8 @@ async function prepare(
     if (days > FAR_FUTURE_DAYS) warnings.push(`La fecha (${date}) es dentro de ${days} días: confirmásela a la persona.`)
     if (warnings.length > 0) result.warnings = warnings
 
+    if (item.tags && item.tags.length > 0) result.tags = item.tags
+
     if (errors.length > 0) {
       result.status = "error"
       result.errors = errors
@@ -408,6 +417,7 @@ async function prepare(
         settled: paid,
         cardId,
         apiTokenId,
+        ...(item.tags && item.tags.length > 0 ? { tags: item.tags } : {}),
       },
     }
   })

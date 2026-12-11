@@ -5,14 +5,16 @@ import { z } from "zod"
 import { withUser } from "@/db/client"
 import { addMonthsClamped, monthKey, monthRange, todayInAr, type IsoDate } from "@/lib/dates"
 import { buildPnlReport, type PnlCell, type PnlParentRow } from "@/lib/reports-pnl"
+import { movementTagsSchema } from "@/lib/schemas"
 import {
   McpToolError,
   centsToNumber,
   isoDate,
   resolveCategoryFilterIds,
+  resolveTagFilterIds,
   roundPct,
 } from "@/server/mcp/helpers"
-import { listPaidInstallmentsForReport, selectCategories } from "@/server/queries"
+import { listPaidInstallmentsForReport, selectCategories, selectUserTags } from "@/server/queries"
 
 export const spendingReportInput = z.object({
   from: isoDate.optional().describe("Fecha de pago desde (AAAA-MM-DD). Default: primer día del mes actual."),
@@ -28,6 +30,9 @@ export const spendingReportInput = z.object({
     .max(100)
     .optional()
     .describe("Filtrar por categoría padre o hija (ej. 'Comida' o 'Comida > Supermercado')."),
+  tags: movementTagsSchema
+    .optional()
+    .describe("Filtrar por etiquetas (ej. [\"vacaciones\"]). Si se pasan varias, exige que el movimiento tenga todas."),
   detail: z
     .enum(["summary", "by_parent", "by_leaf"])
     .default("by_parent")
@@ -138,7 +143,12 @@ export async function getSpendingReport(
     throw new McpToolError("La fecha 'from' no puede ser posterior a 'to'.")
   }
 
-  const categories = await withUser(userId, (tx) => selectCategories(tx, userId, undefined, true))
+  const [categories, userTags] = await withUser(userId, (tx) =>
+    Promise.all([
+      selectCategories(tx, userId, undefined, true),
+      input.tags && input.tags.length > 0 ? selectUserTags(tx, userId) : Promise.resolve([]),
+    ]),
+  )
 
   const categoryIds = input.category
     ? resolveCategoryFilterIds(
@@ -148,11 +158,15 @@ export async function getSpendingReport(
       )
     : undefined
 
+  const tagIds =
+    input.tags && input.tags.length > 0 ? resolveTagFilterIds(userTags, input.tags) : undefined
+
   const prevMonthFrom = monthRange(monthKey(addMonthsClamped(`${monthKey(from)}-01`, -1))).from
   const allPaid = await listPaidInstallmentsForReport(userId, {
     from: prevMonthFrom,
     to,
     categoryIds,
+    tagIds,
   })
   const paidInstallments =
     input.kind === "both" ? allPaid : allPaid.filter((p) => p.kind === input.kind)

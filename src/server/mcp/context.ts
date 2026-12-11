@@ -8,6 +8,7 @@ import { addPeriods, firstStatementPeriod, statementDatesFor } from "@/lib/cards
 import { monthKey, type IsoDate } from "@/lib/dates"
 import { leafCategoryPaths } from "@/lib/mcp-resolve"
 import { queryDescriptionSuggestions } from "@/server/card-queries"
+import { selectUserTags } from "@/server/queries"
 
 /** Cuántas descripciones recientes se mandan por tipo: alcanza para reconocer los hábitos sin inflar el contexto. */
 const RECENT_DESCRIPTIONS = 40
@@ -22,6 +23,7 @@ export type McpContext = {
     /** El resumen en el que cae una compra hecha hoy. */
     purchase_today: { statement: string; closing: IsoDate; due: IsoDate; paid: boolean }
   }[]
+  tags: string[]
   recent: { expense?: [string, string][]; income?: [string, string][] }
 }
 
@@ -41,7 +43,7 @@ export async function getMcpContext(
   const desde = addPeriods(monthKey(today), -2)
 
   return withUser(userId, async (tx) => {
-    const [categories, cards, statements, ...histories] = await Promise.all([
+    const [categories, cards, statements, userTags, ...histories] = await Promise.all([
       tx
         .select({
           id: category.id,
@@ -71,10 +73,16 @@ export async function getMcpContext(
             .from(cardStatement)
             .where(and(eq(cardStatement.userId, userId), gte(cardStatement.period, desde)))
         : Promise.resolve([]),
+      selectUserTags(tx, userId),
       ...kinds.map((k) => queryDescriptionSuggestions(tx, userId, k)),
     ])
 
-    const result: McpContext = { today, categories: {}, recent: {} }
+    const result: McpContext = {
+      today,
+      categories: {},
+      tags: userTags.map((t) => t.name),
+      recent: {},
+    }
     kinds.forEach((k, idx) => {
       const leaves = leafCategoryPaths(categories, k)
       const pathById = new Map(leaves.map((l) => [l.id, l.path]))

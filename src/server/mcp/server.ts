@@ -39,15 +39,15 @@ const QUERY_INSTRUCTIONS = `Consultas y análisis (llamá directo a la tool adec
 - Saldo actual en ARS/USD, vencidos y próximos 30 días: get_financial_summary.
 - Tarjetas, límite disponible, cierre/vencimiento y resúmenes: get_card_statements (usá include_items: true sólo si piden el detalle de compras/cuotas).
 - Flujo de fondos proyectado (mensual o semanal), alertas de saldo negativo y qué vence próximamente: get_cashflow (usá include_items: true si piden el detalle puntual).
-- En qué se gastó más, ingresos, tasa de ahorro y comparativas por mes/categoría (sobre lo pagado): get_spending_report.
-- Buscar movimientos puntuales, filtrar por vencimiento/pago/tarjeta/categoría o ver el plan de cuotas de una compra: list_movements (revisá total_count y has_more para paginar con offset).`
+- En qué se gastó más, ingresos, tasa de ahorro y comparativas por mes/categoría/etiquetas (sobre lo pagado): get_spending_report.
+- Buscar movimientos puntuales, filtrar por vencimiento/pago/tarjeta/categoría/etiquetas o ver el plan de cuotas de una compra: list_movements (revisá total_count y has_more para paginar con offset).`
 
 const INSTRUCTIONS = `Mis Pesitos: finanzas personales en pesos (ARS) y dólares (USD), Argentina.
 
 ${QUERY_INSTRUCTIONS}
 
 Cargas y correcciones:
-Al empezar a cargar o corregir, llamá a get_context UNA vez: fecha de hoy, categorías válidas ("Padre > Hija"), tarjetas y descripciones recientes con su categoría.
+Al empezar a cargar o corregir, llamá a get_context UNA vez: fecha de hoy, categorías válidas ("Padre > Hija"), tarjetas, etiquetas existentes y descripciones recientes con su categoría.
 
 Cómo interpretar un pedido ("cargá un gasto de comida por 25 mil"):
 - Fecha: hoy, salvo que diga otra ("ayer", "el viernes": calculala desde today).
@@ -55,11 +55,12 @@ Cómo interpretar un pedido ("cargá un gasto de comida por 25 mil"):
 - Cuotas: 1, salvo que diga cuántas. Si dice "en cuotas" sin número, preguntá cuántas. "12 cuotas de 10 mil" es installments: 12 y amount: 120000 (el total, no el valor de la cuota). "60 mil en 3 cuotas" es amount: 60000. Si las cuotas no son iguales (con interés, o la primera distinta) y la persona dice los importes, mandalos en installment_amounts y amount = su suma.
 - Descripción: resumí EN QUÉ consistió en 2 a 5 palabras ("Almuerzo con amigos", "Supermercado Coto"). Si sólo nombró una categoría y nada más ("un gasto de comida"), usá un resumen genérico de lo que dijo ("Comida").
 - Categoría: elegila VOS, sin preguntar. Si la descripción está en recent (get_context), usá esa. Si no, elegí la hoja que mejor encaje por significado ("farmacia" → Salud, "almuerzo" → Comida > Restaurantes). Si la persona nombró un padre ("Comida"), elegí la subcategoría más probable según lo que dijo. Si nada encaja, usá la más genérica que exista (por ejemplo "Otros"). No crees categorías salvo que la persona lo pida.
+- Etiquetas (tags): opcionales. Usalas si la persona menciona una etiqueta o proyecto ("tag vacaciones", "reembolsable"); reutilizá las de get_context cuando encajen.
 
 Confirmación: guardá directo con add_movements (no uses dry_run). Sólo preguntá antes si falta algo que no se puede deducir (cuotas sin número) o el importe es claramente raro. Después de guardar, confirmá en UNA línea por movimiento: descripción, importe, categoría, fecha si no es hoy, medio de pago (campo payment) y cuotas si hay. Si un resultado trae warnings, decíselos a la persona en la misma respuesta.
 
 Correcciones:
-- Categoría o descripción mal: update_movement (no hace falta borrar).
+- Categoría, descripción o etiquetas mal: update_movement (no hace falta borrar).
 - Importe, fecha, moneda, cuotas o tarjeta mal: undo_movements y volvé a cargarlo bien con add_movements.
 - Si no tenés el id a mano (otra conversación, "el super de ayer"), buscalo con list_movements.
 - Si la persona pregunta si ya cargó algo, o duda, fijate con list_movements antes de cargar.
@@ -167,7 +168,7 @@ export function buildMcpServer({ userId, tokenId, scope }: ApiTokenOwner): McpSe
     {
       title: "Contexto para cargar",
       description:
-        "Fecha de hoy (Argentina), categorías válidas para cargar (rutas \"Padre > Hija\"), tarjetas activas con el resumen en que cae una compra de hoy, y descripciones recientes como [descripción, categoría]. Llamalo una vez antes de cargar.",
+        "Fecha de hoy (Argentina), categorías válidas para cargar (rutas \"Padre > Hija\"), tarjetas activas con el resumen en que cae una compra de hoy, etiquetas existentes y descripciones recientes como [descripción, categoría]. Llamalo una vez antes de cargar.",
       inputSchema: z.object({
         kind: z.enum(["expense", "income"]).optional().describe("Sólo egresos o sólo ingresos. Default: ambos."),
       }),
@@ -181,7 +182,7 @@ export function buildMcpServer({ userId, tokenId, scope }: ApiTokenOwner): McpSe
     {
       title: "Listar movimientos",
       description:
-        "Ingresos/egresos cargados con paginación (total_count, has_more, offset), filtros por kind, search, from/to (sobre date_field: date, due o paid), card (nombre o 'cash'), category, currency y status (paid/pending/all), ordenamiento y detalle de cuotas (include_installments).",
+        "Ingresos/egresos cargados con paginación (total_count, has_more, offset), filtros por kind, search, from/to (sobre date_field: date, due o paid), card (nombre o 'cash'), category, tags, currency y status (paid/pending/all), ordenamiento y detalle de cuotas (include_installments).",
       inputSchema: listMovementsInput,
       outputSchema: listMovementsOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
@@ -302,9 +303,9 @@ export function buildMcpServer({ userId, tokenId, scope }: ApiTokenOwner): McpSe
   server.registerTool(
     "update_movement",
     {
-      title: "Corregir descripción o categoría",
+      title: "Corregir descripción, categoría o etiquetas",
       description:
-        "Cambia la descripción y/o la categoría de un ingreso o egreso ya cargado, sin tocar importe, fecha ni cuotas. " +
+        "Cambia la descripción, la categoría y/o las etiquetas de un ingreso o egreso ya cargado, sin tocar importe, fecha ni cuotas. " +
         "Para corregir otra cosa, undo_movements y volver a cargar.",
       inputSchema: updateMovementInput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
