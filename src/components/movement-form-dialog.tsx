@@ -18,7 +18,7 @@ import { isNarrowViewport, useVisualViewport } from "@/hooks/use-visual-viewport
 import type { IsoDate } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import type { CardOption, DescriptionSuggestion } from "@/server/card-queries"
-import type { Category, MovementWithInstallments } from "@/server/queries"
+import type { Category, MovementWithInstallments, TagSummary } from "@/server/queries"
 
 /**
  * El contenedor de los formularios de movimiento: hoja desde abajo en el
@@ -104,6 +104,7 @@ type Props = {
   movement?: MovementWithInstallments
   cards?: CardOption[]
   suggestions?: DescriptionSuggestion[]
+  availableTags?: TagSummary[]
   open?: boolean
   onOpenChange?: (open: boolean) => void
   triggerLabel?: string
@@ -116,6 +117,7 @@ export function MovementFormDialog({
   movement,
   cards,
   suggestions,
+  availableTags,
   open: controlledOpen,
   onOpenChange,
   triggerLabel = "Nuevo",
@@ -149,6 +151,7 @@ export function MovementFormDialog({
           movement={movement}
           cards={cards}
           suggestions={suggestions}
+          availableTags={availableTags}
           onSaved={() => setOpen(false)}
         />
       </MovementSheetContent>

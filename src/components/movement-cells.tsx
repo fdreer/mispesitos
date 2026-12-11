@@ -3,13 +3,14 @@
 import { useOptimistic, useRef, useState, useTransition, type ReactNode } from "react"
 import Link from "next/link"
 import { es } from "date-fns/locale"
-import { CalendarIcon, Check, CreditCard, Undo2 } from "lucide-react"
+import { CalendarIcon, Check, CreditCard, Plus, Tag, Undo2, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { CategoryBadge } from "@/components/category-badge"
 import { InstallmentPaidButton } from "@/components/installment-paid-button"
 import { markInstallmentPaid, paidWord } from "@/components/installment-toasts"
 import { StatusBadge } from "@/components/status-badge"
+import { TagBadge, TagBadges } from "@/components/tag-badges"
 import { Calendar } from "@/components/ui/calendar"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -22,13 +23,14 @@ import { assertCurrency } from "@/lib/movement-asserts"
 import type { ColumnId } from "@/lib/movement-columns"
 import { pluralize } from "@/lib/movement-list-view"
 import { summarizeMovementStatus } from "@/lib/movement-status"
+import { MAX_TAGS_PER_MOVEMENT, normalizeTagName } from "@/lib/schemas"
 import { cn } from "@/lib/utils"
 import {
   patchMovement,
   setInstallmentPaid,
   type MovementPatch,
 } from "@/server/actions/movements"
-import type { Category, MovementWithInstallments } from "@/server/queries"
+import type { Category, MovementWithInstallments, TagSummary } from "@/server/queries"
 
 const VARIAS_CUOTAS_HINT = "Editá desde el detalle para recalcular cuotas"
 
@@ -620,6 +622,192 @@ function StatusCell({
   )
 }
 
+// --- Etiquetas inline --------------------------------------------------------
+
+function DescriptionCell({
+  movement,
+  availableTags = [],
+  activeTagIds,
+  onTagClick,
+}: {
+  movement: MovementWithInstallments
+  availableTags?: TagSummary[]
+  activeTagIds?: string[]
+  onTagClick?: (tagId: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState("")
+  const [pending, startTransition] = useTransition()
+  const [tags, setOptimisticTags] = useOptimistic(movement.tags)
+
+  const selectedNames = tags.map((t) => t.name)
+  const atLimit = selectedNames.length >= MAX_TAGS_PER_MOVEMENT
+  const normalized = normalizeTagName(query)
+  const search = query.trim().replace(/^#+/, "").trim().replace(/\s+/g, " ").toLowerCase()
+
+  const options = availableTags.filter(
+    (t) => !selectedNames.includes(t.name) && (search === "" || t.name.includes(search)),
+  )
+  const canCreate =
+    !atLimit &&
+    normalized !== null &&
+    !selectedNames.includes(normalized) &&
+    !availableTags.some((t) => t.name === normalized)
+
+  function commitTags(nextNames: string[], optimisticNext: TagSummary[]) {
+    const previousNames = movement.tags.map((t) => t.name)
+    startTransition(async () => {
+      setOptimisticTags(optimisticNext)
+      await savePatch(
+        movement,
+        { tags: nextNames },
+        { tags: previousNames },
+        "Etiquetas actualizadas",
+      )
+    })
+  }
+
+  function addTag(raw: string) {
+    if (atLimit) return
+    const clean = normalizeTagName(raw)
+    if (!clean || selectedNames.includes(clean)) return
+    const existing = availableTags.find((t) => t.name === clean)
+    const nextItem: TagSummary = existing ?? { id: `optimistic-${clean}`, name: clean, color: null }
+    setQuery("")
+    commitTags([...selectedNames, clean], [...tags, nextItem])
+  }
+
+  function removeTag(name: string) {
+    commitTags(
+      selectedNames.filter((n) => n !== name),
+      tags.filter((t) => t.name !== name),
+    )
+  }
+
+  return (
+    <div className="group/desc flex min-w-0 items-center gap-1.5">
+      <span className="min-w-0 truncate">{movement.description}</span>
+      {tags.length > 0 && (
+        <TagBadges
+          tags={tags}
+          activeTagIds={activeTagIds}
+          onTagClick={onTagClick}
+          className="shrink-0 flex-nowrap"
+        />
+      )}
+      <StopRowToggle>
+        <Popover
+          open={open}
+          onOpenChange={(o) => {
+            setOpen(o)
+            if (!o) setQuery("")
+          }}
+        >
+          <PopoverTrigger
+            render={
+              <button
+                type="button"
+                disabled={pending}
+                aria-label={`Editar etiquetas de ${movement.description}`}
+                className={cn(
+                  "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring",
+                  open ? "opacity-100" : "opacity-0 group-hover/desc:opacity-100",
+                )}
+              />
+            }
+          >
+            <Tag className="size-3" aria-hidden />
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-64 p-2">
+            {open && (
+              <div className="space-y-2">
+                {tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {tags.map((t) => (
+                      <TagBadge
+                        key={t.id}
+                        name={t.name}
+                        color={t.color}
+                        className="h-6 pr-1 pl-2 text-xs"
+                      >
+                        <button
+                          type="button"
+                          aria-label={`Quitar etiqueta ${t.name}`}
+                          onClick={() => removeTag(t.name)}
+                          className="inline-flex size-3.5 cursor-pointer items-center justify-center rounded-full opacity-75 hover:opacity-100"
+                        >
+                          <X className="size-2.5" />
+                        </button>
+                      </TagBadge>
+                    ))}
+                  </div>
+                )}
+                <Input
+                  autoFocus
+                  value={query}
+                  disabled={atLimit}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault()
+                      if (options[0]) addTag(options[0].name)
+                      else if (canCreate && normalized) addTag(normalized)
+                    }
+                  }}
+                  placeholder={
+                    atLimit
+                      ? `Máximo ${MAX_TAGS_PER_MOVEMENT} etiquetas`
+                      : "Busca o añade etiquetas..."
+                  }
+                  aria-label="Buscar o añadir etiqueta"
+                  className="h-8"
+                />
+                {(options.length > 0 || canCreate) && (
+                  <div>
+                    <p className="px-1.5 pb-1 text-xs text-muted-foreground">
+                      Selecciona una opción
+                    </p>
+                    <div
+                      role="listbox"
+                      aria-label="Etiquetas disponibles"
+                      className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto p-0.5"
+                    >
+                      {options.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="option"
+                          aria-selected={false}
+                          onClick={() => addTag(t.name)}
+                          className="inline-flex cursor-pointer rounded-full outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <TagBadge name={t.name} color={t.color} className="h-6" />
+                        </button>
+                      ))}
+                      {canCreate && normalized && (
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={false}
+                          onClick={() => addTag(normalized)}
+                          className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border border-dashed border-foreground/20 px-2.5 text-xs text-muted-foreground hover:border-foreground/40 hover:text-paper focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          <Plus className="size-3" aria-hidden />
+                          <span>Crear «{normalized}»</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </PopoverContent>
+        </Popover>
+      </StopRowToggle>
+    </div>
+  )
+}
+
 // --- Celda -------------------------------------------------------------------
 
 export type MovementCellContext = {
@@ -630,6 +818,9 @@ export type MovementCellContext = {
   categoryLabel: Map<string, CategoryLabel>
   cardName?: string
   nextText: string | null
+  availableTags?: TagSummary[]
+  activeTagIds?: string[]
+  onTagClick?: (tagId: string) => void
 }
 
 export function MovementCell({ column, ...ctx }: { column: ColumnId } & MovementCellContext) {
@@ -641,7 +832,14 @@ export function MovementCell({ column, ...ctx }: { column: ColumnId } & Movement
       return <DateCell movement={m} />
 
     case "description":
-      return m.description
+      return (
+        <DescriptionCell
+          movement={m}
+          availableTags={ctx.availableTags}
+          activeTagIds={ctx.activeTagIds}
+          onTagClick={ctx.onTagClick}
+        />
+      )
 
     case "category":
       return (

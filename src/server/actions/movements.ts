@@ -20,7 +20,7 @@ import {
   type MovementQuery,
 } from "@/lib/movement-query"
 import { assertCurrency, assertInstallmentMovementKind } from "@/lib/movement-asserts"
-import { exchangeSchema, isoDate, movementSchema } from "@/lib/schemas"
+import { exchangeSchema, isoDate, movementSchema, movementTagsSchema } from "@/lib/schemas"
 import { failure, success, type ActionResult } from "@/server/actions/result"
 import { planCardInstallments } from "@/server/card-plan"
 import {
@@ -31,6 +31,7 @@ import {
   insertMovement,
   RESUMEN_CAMBIO,
   SOLO_EGRESOS,
+  syncMovementTags,
 } from "@/server/movement-writes"
 import { queryMovementsView, type MovementWithInstallments } from "@/server/queries"
 import { requireUser } from "@/server/session"
@@ -74,6 +75,7 @@ export async function createMovement(
     currency: formData.get("currency"),
     amountCents: formData.get("amountCents") ?? "",
     installments,
+    tags: formData.getAll("tags").map(String),
   })
 
   if (!parsed.success) {
@@ -100,6 +102,7 @@ export async function createMovement(
 const EDITABLE_KINDS = ["income", "expense"]
 
 type MovementInput = z.output<typeof movementSchema>
+type MovementUpdateInput = Omit<MovementInput, "tags"> & { tags?: string[] }
 
 type CurrentMovement = {
   kind: string
@@ -167,7 +170,7 @@ async function applyMovementUpdate(
   tx: Tx,
   userId: string,
   id: string,
-  input: MovementInput,
+  input: MovementUpdateInput,
   cardId: string | null,
   loaded?: { actual: CurrentMovement; previas: PreviousInstallment[] },
 ): Promise<ActionResult> {
@@ -233,6 +236,10 @@ async function applyMovementUpdate(
     .returning({ id: movement.id })
 
   if (actualizado.length === 0) return failure("Ese movimiento no existe.")
+
+  if (input.tags !== undefined) {
+    await syncMovementTags(tx, userId, id, input.tags)
+  }
 
   // Una cuota que sigue siendo una, sin tarjeta (lo más común: la edición
   // inline de fecha o importe): se actualiza en el lugar, sin regenerar la
@@ -319,6 +326,7 @@ export async function updateMovement(
     currency: formData.get("currency"),
     amountCents: formData.get("amountCents") ?? "",
     installments,
+    tags: formData.getAll("tags").map(String),
   })
 
   if (!parsed.success) {
@@ -362,6 +370,7 @@ const patchMovementSchema = z.object({
         .positive("El importe tiene que ser mayor a cero.")
         .max(Number.MAX_SAFE_INTEGER),
     }),
+    z.strictObject({ tags: movementTagsSchema }),
   ]),
 })
 
@@ -369,6 +378,7 @@ export type MovementPatch =
   | { categoryId: string }
   | { date: IsoDate }
   | { amountCents: number }
+  | { tags: string[] }
 
 /**
  * Edición inline desde la tabla: cambia un solo campo (categoría, fecha o
@@ -417,6 +427,15 @@ export async function patchMovement(id: string, patch: MovementPatch): Promise<A
         return success()
       }
 
+      if ("tags" in cambio) {
+        await syncMovementTags(tx, user.id, movementId, cambio.tags)
+        await tx
+          .update(movement)
+          .set({ updatedAt: new Date() })
+          .where(and(eq(movement.id, movementId), eq(movement.userId, user.id)))
+        return success()
+      }
+
       const cuotas = await loadInstallments(tx, user.id, movementId)
       if (cuotas.length !== 1) return failure(VARIAS_CUOTAS)
       if (!actual.categoryId) return failure("Elegí una categoría primero.")
@@ -431,7 +450,7 @@ export async function patchMovement(id: string, patch: MovementPatch): Promise<A
       const dueDate =
         "date" in cambio ? addDaysIso(cuota.dueDate, diffDaysIso(date, actual.date)) : cuota.dueDate
 
-      const input: MovementInput = {
+      const input: MovementUpdateInput = {
         kind: assertInstallmentMovementKind(actual.kind),
         description: actual.description,
         categoryId: actual.categoryId,
@@ -607,6 +626,7 @@ const fetchMovementListPageSchema = z.object({
   query: z.object({
     search: z.string().max(SEARCH_MAX),
     categoryIds: z.array(z.string().min(1).max(100)).max(100),
+    tagIds: z.array(z.string().min(1).max(100)).max(100).default([]),
     cardId: z.string().min(1).max(100),
     currency: z.enum(["all", ...CURRENCY_VALUES]),
     status: z.enum(["all", ...STATUS_VALUES]),

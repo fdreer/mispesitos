@@ -9,6 +9,7 @@ import {
   integer,
   numeric,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -476,5 +477,62 @@ export const apiToken = pgTable(
     // Destino de la FK compuesta de `movement.api_token_id`.
     unique("api_token_user_id_id_unique").on(t.userId, t.id),
     check("api_token_scope_valid", sql`"scope" IN ('read', 'write')`),
+  ],
+)
+
+/**
+ * Etiqueta liviana compartida entre ingresos y egresos. Se crea al vuelo al
+ * guardar un movimiento y se borra automáticamente cuando ningún movimiento la
+ * usa. Siempre en minúsculas y sin espacios sobrantes.
+ */
+export const tag = pgTable(
+  "tag",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Clave de la paleta compartida (`@/lib/category-color`), elegida al azar al crearla. */
+    color: text("color").notNull().default("celeste"),
+  },
+  (t) => [
+    uniqueIndex("tag_user_name_unique").on(t.userId, t.name),
+    // Destino de la FK compuesta de `movement_tag`.
+    unique("tag_user_id_id_unique").on(t.userId, t.id),
+    check(
+      "tag_name_normalized",
+      sql`"name" = lower(btrim("name")) AND char_length("name") BETWEEN 1 AND 32`,
+    ),
+  ],
+)
+
+/**
+ * Asociación muchos-a-muchos entre movimientos y etiquetas. `user_id` se
+ * duplica para aplicar RLS sin join y reforzar el aislamiento mediante FKs
+ * compuestas hacia `movement` y `tag`.
+ */
+export const movementTag = pgTable(
+  "movement_tag",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    movementId: text("movement_id").notNull(),
+    tagId: text("tag_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.movementId, t.tagId] }),
+    index("movement_tag_user_tag_idx").on(t.userId, t.tagId),
+    foreignKey({
+      columns: [t.userId, t.movementId],
+      foreignColumns: [movement.userId, movement.id],
+      name: "movement_tag_user_id_movement_id_movement_user_id_id_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.userId, t.tagId],
+      foreignColumns: [tag.userId, tag.id],
+      name: "movement_tag_user_id_tag_id_tag_user_id_id_fk",
+    }).onDelete("cascade"),
   ],
 )

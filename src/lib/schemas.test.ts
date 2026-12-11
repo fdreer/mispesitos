@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest"
 import type { z } from "zod"
 
 import { buildInstallments } from "@/lib/installments"
-import { exchangeSchema, movementSchema, settingsSchema } from "@/lib/schemas"
+import { exchangeSchema, movementSchema, normalizeTagName, settingsSchema } from "@/lib/schemas"
 
 const valid = {
   initialBalanceArsCents: "100000",
@@ -233,6 +233,46 @@ describe("movementSchema", () => {
     })
     expect(result.success).toBe(false)
     expect(fieldError(result, "installments.0.amountCents")).toBeDefined()
+  })
+
+  it("normaliza y deduplica etiquetas opcionales", () => {
+    const sinTags = movementSchema.safeParse(validMovement)
+    expect(sinTags.success).toBe(true)
+    if (sinTags.success) expect(sinTags.data.tags).toEqual([])
+
+    const conTags = movementSchema.safeParse({
+      ...validMovement,
+      tags: ["  #Viaje   Brasil  ", "viaje brasil", "#Auto"],
+    })
+    expect(conTags.success).toBe(true)
+    if (conTags.success) expect(conTags.data.tags).toEqual(["viaje brasil", "auto"])
+  })
+
+  it("rechaza etiquetas vacías, mayores a 32 caracteres o más de 10", () => {
+    expect(normalizeTagName("  #  ")).toBeNull()
+    expect(normalizeTagName("a".repeat(33))).toBeNull()
+    expect(normalizeTagName("  #Hola   Mundo  ")).toBe("hola mundo")
+
+    const muyLarga = movementSchema.safeParse({
+      ...validMovement,
+      tags: ["a".repeat(33)],
+    })
+    expect(muyLarga.success).toBe(false)
+    expect(fieldError(muyLarga, "tags.0")).toBeDefined()
+
+    const vacia = movementSchema.safeParse({
+      ...validMovement,
+      tags: ["#"],
+    })
+    expect(vacia.success).toBe(false)
+    expect(fieldError(vacia, "tags.0")).toBeDefined()
+
+    const demasiadas = movementSchema.safeParse({
+      ...validMovement,
+      tags: Array.from({ length: 11 }, (_, i) => `tag-${i}`),
+    })
+    expect(demasiadas.success).toBe(false)
+    expect(fieldError(demasiadas, "tags")).toBeDefined()
   })
 })
 

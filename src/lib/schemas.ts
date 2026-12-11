@@ -57,6 +57,41 @@ export const settingsSchema = z.object({
 
 export const currency = z.enum(["ARS", "USD"])
 
+export const TAG_MAX_LENGTH = 32
+export const MAX_TAGS_PER_MOVEMENT = 10
+
+/**
+ * Normaliza el nombre de una etiqueta: recorta bordes, quita `#` iniciales,
+ * colapsa espacios internos y pasa a minúsculas. Devuelve `null` si queda
+ * vacía o supera `TAG_MAX_LENGTH` caracteres.
+ */
+export function normalizeTagName(raw: string): string | null {
+  const cleaned = raw
+    .trim()
+    .replace(/^#+/, "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase()
+  if (cleaned.length === 0 || cleaned.length > TAG_MAX_LENGTH) return null
+  return cleaned
+}
+
+const tagName = z.string().transform((value, ctx) => {
+  const normalized = normalizeTagName(value)
+  if (normalized === null) {
+    const stripped = value.trim().replace(/^#+/, "").trim().replace(/\s+/g, " ")
+    ctx.addIssue({
+      code: "custom",
+      message:
+        stripped.length === 0
+          ? "La etiqueta no puede estar vacía."
+          : `Cada etiqueta puede tener hasta ${TAG_MAX_LENGTH} caracteres.`,
+    })
+    return z.NEVER
+  }
+  return normalized
+})
+
 export const installmentInput = z.object({
   amountCents: z.preprocess(
     (v) => (v === "" || v === null ? undefined : v),
@@ -64,6 +99,11 @@ export const installmentInput = z.object({
   ),
   dueDate: isoDate,
 })
+
+export const movementTagsSchema = z
+  .array(tagName)
+  .max(MAX_TAGS_PER_MOVEMENT, `Podés agregar hasta ${MAX_TAGS_PER_MOVEMENT} etiquetas por movimiento.`)
+  .transform((items) => [...new Set(items)])
 
 export const movementSchema = z
   .object({
@@ -77,6 +117,7 @@ export const movementSchema = z
       .array(installmentInput)
       .min(1, "Tiene que haber al menos una cuota.")
       .max(MAX_INSTALLMENTS, `No se pueden cargar más de ${MAX_INSTALLMENTS} cuotas.`),
+    tags: movementTagsSchema.default([]),
   })
   // La invariante vive en @/lib/installments, que es donde se reparte el total.
   // Reimplementarla acá la dejaría en dos lugares que pueden divergir en silencio.

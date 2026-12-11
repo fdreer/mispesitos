@@ -7,7 +7,7 @@ import { MovementFormDialog } from "@/components/movement-form-dialog"
 import { Button } from "@/components/ui/button"
 import type { IsoDate } from "@/lib/dates"
 import type { CardOption, DescriptionSuggestion } from "@/server/card-queries"
-import type { Category } from "@/server/queries"
+import type { Category, TagSummary } from "@/server/queries"
 
 const OpenNewMovement = createContext<(() => void) | null>(null)
 
@@ -15,6 +15,7 @@ type Props = {
   kind: "income" | "expense"
   categories: Category[]
   cards: CardOption[]
+  tags?: TagSummary[]
   today: IsoDate
   /**
    * Sin esperar: la barra de filtros no tiene por qué frenarse por las
@@ -34,6 +35,7 @@ export function NewMovementProvider({
   kind,
   categories,
   cards,
+  tags,
   today,
   suggestions,
   children,
@@ -48,6 +50,7 @@ export function NewMovementProvider({
           kind={kind}
           categories={categories}
           cards={cards}
+          availableTags={tags}
           today={today}
           suggestions={suggestions}
           open={open}
@@ -60,9 +63,14 @@ export function NewMovementProvider({
 
 function SharedDialog({
   suggestions,
+  availableTags,
   ...props
-}: Omit<Props, "children"> & { open: boolean; onOpenChange: (open: boolean) => void }) {
-  return <MovementFormDialog {...props} suggestions={use(suggestions)} />
+}: Omit<Props, "children" | "tags"> & {
+  availableTags?: TagSummary[]
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  return <MovementFormDialog {...props} availableTags={availableTags} suggestions={use(suggestions)} />
 }
 
 export function NewMovementButton({ label = "Nuevo" }: { label?: string }) {

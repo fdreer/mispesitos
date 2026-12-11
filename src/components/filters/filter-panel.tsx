@@ -22,7 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { MovementQuery } from "@/lib/movement-query"
 import { cn } from "@/lib/utils"
 import type { CardOption } from "@/server/card-queries"
-import type { Category } from "@/server/queries"
+import type { Category, TagSummary } from "@/server/queries"
 
 /**
  * Botón "Filtrar (n)" que abre un panel de reglas del tipo
@@ -33,6 +33,7 @@ export function FilterPanel({
   query,
   categories,
   cards,
+  tags = [],
   onChange,
   pending = false,
 }: {
@@ -41,6 +42,7 @@ export function FilterPanel({
   query: MovementQuery
   categories: Category[]
   cards: CardOption[]
+  tags?: TagSummary[]
   onChange: (patch: Partial<MovementQuery>) => void
   pending?: boolean
 }) {
@@ -105,6 +107,7 @@ export function FilterPanel({
                     query={query}
                     categories={categories}
                     cards={cards}
+                    tags={tags}
                     onChange={onChange}
                     compact
                   />

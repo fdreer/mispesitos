@@ -27,6 +27,8 @@ import {
   creditCard,
   installment,
   movement,
+  movementTag,
+  tag,
   userSettings,
 } from "@/db/schema"
 import { perceivedPayments } from "@/lib/cards"
@@ -55,10 +57,29 @@ export const getSettings = cache(async (userId: string): Promise<Settings | null
 })
 
 export type Category = typeof category.$inferSelect
+export type Tag = typeof tag.$inferSelect
+export type TagSummary = { id: string; name: string; color?: string | null }
 export type Movement = typeof movement.$inferSelect
 export type Installment = typeof installment.$inferSelect
 export type InstallmentRow = Installment & { statementPeriod: string | null }
-export type MovementWithInstallments = Movement & { installments: InstallmentRow[] }
+export type MovementWithInstallments = Movement & {
+  installments: InstallmentRow[]
+  tags: TagSummary[]
+}
+
+export function selectUserTags(tx: Tx, userId: string): Promise<TagSummary[]> {
+  return tx
+    .select({ id: tag.id, name: tag.name, color: tag.color })
+    .from(tag)
+    .where(eq(tag.userId, userId))
+    .orderBy(asc(tag.name))
+}
+
+export const listUserTags = cache(async function listUserTags(
+  userId: string,
+): Promise<TagSummary[]> {
+  return withUser(userId, (tx) => selectUserTags(tx, userId))
+})
 
 export function selectCategories(
   tx: Tx,
@@ -102,6 +123,7 @@ export type MovementFilters = {
   kind?: "income" | "expense" | "exchange"
   categoryId?: string
   categoryIds?: string[]
+  tagIds?: string[]
   cardId?: string
   currency?: "ARS" | "USD"
   from?: string
@@ -139,6 +161,20 @@ function movementConditions(userId: string, filters: MovementFilters) {
           AND (c."id" IN (${idsSql}) OR c."parent_id" IN (${idsSql}))
       )`,
     )
+  }
+
+  if (filters.tagIds && filters.tagIds.length > 0) {
+    // Lógica AND: el movimiento debe tener TODAS las etiquetas elegidas.
+    for (const tagId of new Set(filters.tagIds)) {
+      conditions.push(
+        sql`EXISTS (
+          SELECT 1 FROM "movement_tag" mt
+          WHERE mt."movement_id" = ${movement.id}
+            AND mt."user_id" = ${userId}
+            AND mt."tag_id" = ${tagId}
+        )`,
+      )
+    }
   }
 
   if (filters.cardId === CARD_FILTER_CASH) {
@@ -234,7 +270,7 @@ function movementOrderBy(
   }
 }
 
-/** Le cuelga a cada movimiento sus cuotas, ordenadas por número. */
+/** Le cuelga a cada movimiento sus cuotas (ordenadas por número) y sus etiquetas. */
 async function conCuotas(
   tx: Tx,
   userId: string,
@@ -242,20 +278,36 @@ async function conCuotas(
 ): Promise<MovementWithInstallments[]> {
   if (movements.length === 0) return []
 
-  const rows = await tx
-    .select({ installment, statementPeriod: cardStatement.period })
-    .from(installment)
-    .leftJoin(cardStatement, eq(installment.statementId, cardStatement.id))
-    .where(
-      and(
-        eq(installment.userId, userId),
-        inArray(
-          installment.movementId,
-          movements.map((m) => m.id),
+  const movementIds = movements.map((m) => m.id)
+  const [rows, tagRows] = await Promise.all([
+    tx
+      .select({ installment, statementPeriod: cardStatement.period })
+      .from(installment)
+      .leftJoin(cardStatement, eq(installment.statementId, cardStatement.id))
+      .where(
+        and(
+          eq(installment.userId, userId),
+          inArray(installment.movementId, movementIds),
         ),
-      ),
-    )
-    .orderBy(asc(installment.number))
+      )
+      .orderBy(asc(installment.number)),
+    tx
+      .select({
+        movementId: movementTag.movementId,
+        id: tag.id,
+        name: tag.name,
+        color: tag.color,
+      })
+      .from(movementTag)
+      .innerJoin(tag, and(eq(tag.id, movementTag.tagId), eq(tag.userId, movementTag.userId)))
+      .where(
+        and(
+          eq(movementTag.userId, userId),
+          inArray(movementTag.movementId, movementIds),
+        ),
+      )
+      .orderBy(asc(tag.name)),
+  ])
 
   const byMovement = new Map<string, InstallmentRow[]>()
   for (const { installment: row, statementPeriod } of rows) {
@@ -264,7 +316,18 @@ async function conCuotas(
     byMovement.set(row.movementId, list)
   }
 
-  return movements.map((m) => ({ ...m, installments: byMovement.get(m.id) ?? [] }))
+  const tagsByMovement = new Map<string, TagSummary[]>()
+  for (const row of tagRows) {
+    const list = tagsByMovement.get(row.movementId) ?? []
+    list.push({ id: row.id, name: row.name, color: row.color })
+    tagsByMovement.set(row.movementId, list)
+  }
+
+  return movements.map((m) => ({
+    ...m,
+    installments: byMovement.get(m.id) ?? [],
+    tags: tagsByMovement.get(m.id) ?? [],
+  }))
 }
 
 /** Los movimientos que pasan el filtro, con las cuotas colgadas. */

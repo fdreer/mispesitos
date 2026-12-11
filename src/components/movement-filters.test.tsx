@@ -416,6 +416,10 @@ describe("MovementFilters · layout toolbar (estilo ClickUp)", () => {
         today={HOY}
         categories={CATEGORIAS}
         cards={TARJETAS}
+        tags={[
+          { id: "tag-1", name: "auto" },
+          { id: "tag-2", name: "viaje brasil" },
+        ]}
         layout="toolbar"
         trailing={<button type="button">Nuevo</button>}
       />,
@@ -481,5 +485,18 @@ describe("MovementFilters · layout toolbar (estilo ClickUp)", () => {
     fireEvent.change(max, { target: { value: "500" } })
     fireEvent.submit(max.closest("form")!)
     expect(push).toHaveBeenLastCalledWith("/egresos?min=100&max=500")
+  })
+
+  it("permite agregar filtro por múltiples etiquetas y muestra su chip activo", () => {
+    montarToolbar({ tagId: "tag-1,tag-2" })
+    const chips = screen.getByLabelText("Filtros activos")
+    expect(chips.textContent).toContain("Etiquetas:auto +1")
+
+    fireEvent.click(within(chips).getByRole("button", { name: "Editar filtro Etiquetas: auto +1" }))
+    fireEvent.click(screen.getByRole("checkbox", { name: "auto" }))
+    expect(push).toHaveBeenLastCalledWith("/egresos?tagId=tag-2")
+
+    fireEvent.click(within(chips).getByRole("button", { name: "Quitar filtro Etiquetas: auto +1" }))
+    expect(push).toHaveBeenLastCalledWith("/egresos")
   })
 })

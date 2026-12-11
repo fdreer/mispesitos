@@ -45,7 +45,7 @@ import {
 import type { MovementStatus } from "@/lib/movement-status"
 import { cn } from "@/lib/utils"
 import type { CardOption } from "@/server/card-queries"
-import type { Category } from "@/server/queries"
+import type { Category, TagSummary } from "@/server/queries"
 
 const STATUS_LABELS: Record<MovementStatus, string> = {
   pending: "Pendientes",
@@ -75,6 +75,9 @@ type Props = {
   today: IsoDate
   categories: Category[]
   cards?: CardOption[]
+  tags?: TagSummary[]
+  /** Si mostrar el filtro de etiquetas. Por defecto true cuando se pasan `tags`. */
+  showTags?: boolean
   /** Si mostrar el filtro de medio de pago / tarjeta. Por defecto true si hay tarjetas. */
   showPaymentMethod?: boolean
   /** Si mostrar el selector de orden. Por defecto true (false en Informes). */
@@ -117,6 +120,8 @@ export function MovementFilters({
   today,
   categories,
   cards = [],
+  tags,
+  showTags = tags !== undefined,
   showPaymentMethod = cards.length > 0,
   showSort = true,
   showStatus = true,
@@ -183,6 +188,16 @@ export function MovementFilters({
       })
     }
   }
+  if (showTags) {
+    for (const tagId of query.tagIds) {
+      const tagName = tags?.find((t) => t.id === tagId)?.name ?? tagId
+      chips.push({
+        key: `tag-${tagId}`,
+        label: `Etiqueta: ${tagName}`,
+        patch: { tagIds: query.tagIds.filter((id) => id !== tagId) },
+      })
+    }
+  }
   if (showPaymentMethod && query.cardId !== "all") {
     chips.push({
       key: "card",
@@ -228,16 +243,19 @@ export function MovementFilters({
   const ruleFields = RULE_FIELDS.filter((f) =>
     f === "category"
       ? showCategory
-      : f === "paymentMethod"
-        ? showPaymentMethod && cards.length > 0
-        : f === "currency"
-          ? showCurrency
-          : showAmount,
+      : f === "tags"
+        ? showTags
+        : f === "paymentMethod"
+          ? showPaymentMethod && cards.length > 0
+          : f === "currency"
+            ? showCurrency
+            : showAmount,
   )
 
   const showMobileRow =
     showPeriod ||
     showCategory ||
+    showTags ||
     showAmount ||
     (showPaymentMethod && cards.length > 0) ||
     showCurrency ||
@@ -292,9 +310,11 @@ export function MovementFilters({
             calendarEndMonth={calendarEndMonth}
             categories={categories}
             cards={cards}
+            tags={tags}
             showPeriod={showPeriod}
             showStatus={showStatus}
             showCategory={showCategory}
+            showTags={showTags}
             showPaymentMethod={showPaymentMethod}
             showCurrency={showCurrency}
             showSort={showSort}
@@ -478,6 +498,7 @@ export function MovementFilters({
               query={query}
               categories={categories}
               cards={cards}
+              tags={tags}
               onChange={go}
               pending={pending}
             />
@@ -517,6 +538,7 @@ export function MovementFilters({
           query={query}
           categories={categories}
           cards={cards}
+          tags={tags}
           onChange={go}
           onClearAll={limpiar}
           showClearAll={hayFiltrosActivos(query)}

@@ -8,6 +8,8 @@ import {
   creditCard,
   installment,
   movement,
+  movementTag,
+  tag,
   user,
   userSettings,
 } from "@/db/schema"
@@ -148,6 +150,34 @@ const tablas: CasoTabla[] = [
         dueDate: "2026-02-05",
       }),
     borrar: (tx) => tx.delete(installment),
+  },
+  {
+    nombre: "tag",
+    sembrar: (tx, u) =>
+      tx
+        .insert(tag)
+        .values({ id: `tag-${u}`, userId: u, name: "prueba" })
+        .onConflictDoNothing(),
+    leer: (tx) => tx.select({ userId: tag.userId }).from(tag),
+    insertarAjena: (tx) =>
+      tx.insert(tag).values({ id: "tag-robada", userId: USER_B, name: "robada" }),
+    borrar: (tx) => tx.delete(tag),
+  },
+  {
+    nombre: "movement_tag",
+    sembrar: (tx, u) =>
+      tx
+        .insert(movementTag)
+        .values({ userId: u, movementId: `mov-${u}`, tagId: `tag-${u}` })
+        .onConflictDoNothing(),
+    leer: (tx) => tx.select({ userId: movementTag.userId }).from(movementTag),
+    insertarAjena: (tx) =>
+      tx.insert(movementTag).values({
+        userId: USER_B,
+        movementId: `mov-${USER_B}`,
+        tagId: `tag-${USER_B}`,
+      }),
+    borrar: (tx) => tx.delete(movementTag),
   },
 ]
 
@@ -1195,5 +1225,50 @@ describe("tipo de cambio sólo en cambios de divisa", () => {
       ),
     )
     expect(exchangeCero).toMatch(/movement_rate_only_exchange/)
+  })
+})
+
+describe("etiquetas (tag y movement_tag)", () => {
+  it("no se puede asociar una etiqueta de otro usuario ni un movimiento ajeno", async () => {
+    const tagAjena = await motivoDelRechazo(
+      withUser(USER_A, (tx) =>
+        tx.insert(movementTag).values({
+          userId: USER_A,
+          movementId: `mov-${USER_A}`,
+          tagId: `tag-${USER_B}`,
+        }),
+      ),
+    )
+    expect(tagAjena).toMatch(
+      /violates foreign key constraint "movement_tag_user_id_tag_id_tag_user_id_id_fk"/,
+    )
+
+    const movAjeno = await motivoDelRechazo(
+      withUser(USER_A, (tx) =>
+        tx.insert(movementTag).values({
+          userId: USER_A,
+          movementId: `mov-${USER_B}`,
+          tagId: `tag-${USER_A}`,
+        }),
+      ),
+    )
+    expect(movAjeno).toMatch(
+      /violates foreign key constraint "movement_tag_user_id_movement_id_movement_user_id_id_fk"/,
+    )
+  })
+
+  it("exige nombre normalizado en minúsculas y de 1 a 32 caracteres", async () => {
+    for (const nombreInvalido of ["Mayus", " con espacio", "sinTrim ", "", "a".repeat(33)]) {
+      const motivo = await motivoDelRechazo(
+        withUser(USER_A, (tx) =>
+          tx.insert(tag).values({
+            id: "tag-invalida",
+            userId: USER_A,
+            name: nombreInvalido,
+          }),
+        ),
+      )
+      expect(motivo).toMatch(/tag_name_normalized/)
+    }
   })
 })

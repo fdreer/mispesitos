@@ -11,10 +11,13 @@ import {
   creditCard,
   installment,
   movement,
+  movementTag,
+  tag,
   user,
   userSettings,
 } from "@/db/schema"
 import { addDaysIso, todayInAr } from "@/lib/dates"
+import { CATEGORY_COLOR_KEYS } from "@/lib/category-color"
 import { DEFAULT_CATEGORIES } from "@/lib/default-categories"
 import {
   createCard,
@@ -39,6 +42,7 @@ import {
 } from "@/server/actions/movements"
 import type { ActionResult } from "@/server/actions/result"
 import { saveSettings } from "@/server/actions/settings"
+import { listMovements, listUserTags } from "@/server/queries"
 
 const sesion = vi.hoisted(() => ({ userId: "" }))
 
@@ -235,6 +239,8 @@ const AJUSTES_DE_B = {
 async function limpiar() {
   for (const id of USUARIOS_A_LIMPIAR) {
     await withUser(id, async (tx) => {
+      await tx.delete(movementTag)
+      await tx.delete(tag)
       await tx.delete(installment)
       await tx.delete(movement)
       // Las tarjetas (0012) después de los movimientos y las cuotas que las
@@ -2523,5 +2529,124 @@ describe("tarjetas", () => {
     expect(await unpayStatement(enero.id)).toEqual({ ok: true })
     expect(await deleteMovement(mov.id)).toEqual({ ok: true })
     expect(await movimientosPorDescripcion(USUARIO_A, "Tarj borrar pagada")).toEqual([])
+  })
+})
+
+describe("etiquetas en movimientos", () => {
+  it("crea etiquetas al vuelo normalizadas, las reutiliza entre ingreso y egreso y borra huérfanas al editar o eliminar", async () => {
+    comoUsuario(USUARIO_A)
+
+    expect(
+      await createMovement(
+        null,
+        formulario({
+          ...ALTA_VALIDA,
+          description: "Vuelo tag",
+          tags: ["  #Viaje   Brasil ", "viaje brasil", "Auto"],
+        }),
+      ),
+    ).toEqual({ ok: true })
+
+    expect(
+      await createMovement(
+        null,
+        formulario({
+          ...ALTA_VALIDA,
+          kind: "income",
+          categoryId: CAT_A_SUELDO,
+          description: "Reintegro tag",
+          tags: ["VIAJE BRASIL", "freelance"],
+        }),
+      ),
+    ).toEqual({ ok: true })
+
+    const tagsIniciales = await listUserTags(USUARIO_A)
+    expect(tagsIniciales.map((t) => t.name)).toEqual(["auto", "freelance", "viaje brasil"])
+    for (const t of tagsIniciales) {
+      expect(CATEGORY_COLOR_KEYS).toContain(t.color)
+    }
+
+    const [vuelo] = await listMovements(USUARIO_A, { search: "Vuelo tag" })
+    const [reintegro] = await listMovements(USUARIO_A, { search: "Reintegro tag" })
+    expect(vuelo.tags.map((t) => t.name)).toEqual(["auto", "viaje brasil"])
+    expect(reintegro.tags.map((t) => t.name)).toEqual(["freelance", "viaje brasil"])
+    // Comparten el mismo id y el mismo color guardado para "viaje brasil".
+    const viajeVuelo = vuelo.tags.find((t) => t.name === "viaje brasil")
+    const viajeReintegro = reintegro.tags.find((t) => t.name === "viaje brasil")
+    expect(viajeVuelo?.id).toBe(viajeReintegro?.id)
+    expect(viajeVuelo?.color).toBe(viajeReintegro?.color)
+
+    // Editar inline fecha/importe/categoría no borra las etiquetas existentes.
+    expect(await patchMovement(vuelo.id, { amountCents: 12_345 })).toEqual({ ok: true })
+    const [vueloPatcheado] = await listMovements(USUARIO_A, { search: "Vuelo tag" })
+    expect(vueloPatcheado.tags.map((t) => t.name)).toEqual(["auto", "viaje brasil"])
+
+    // Editar etiquetas inline con patchMovement crea nuevas y limpia huérfanas.
+    expect(await patchMovement(vuelo.id, { tags: ["auto", "viaje brasil", "inline"] })).toEqual({
+      ok: true,
+    })
+    const [vueloConInline] = await listMovements(USUARIO_A, { search: "Vuelo tag" })
+    expect(vueloConInline.tags.map((t) => t.name)).toEqual(["auto", "inline", "viaje brasil"])
+    expect(await patchMovement(vuelo.id, { tags: ["auto", "viaje brasil"] })).toEqual({ ok: true })
+    expect((await listUserTags(USUARIO_A)).map((t) => t.name)).toEqual([
+      "auto",
+      "freelance",
+      "viaje brasil",
+    ])
+
+    // Editar quitando "auto" la elimina automáticamente porque quedó huérfana;
+    // "viaje brasil" sobrevive porque la sigue usando `reintegro`.
+    expect(
+      await updateMovement(
+        null,
+        formulario({
+          ...ALTA_VALIDA,
+          id: vuelo.id,
+          description: "Vuelo tag",
+          tags: ["viaje brasil"],
+        }),
+      ),
+    ).toEqual({ ok: true })
+    expect((await listUserTags(USUARIO_A)).map((t) => t.name)).toEqual([
+      "freelance",
+      "viaje brasil",
+    ])
+
+    // Eliminar `reintegro` limpia "freelance" (huérfana) y conserva "viaje brasil".
+    expect(await deleteMovement(reintegro.id)).toEqual({ ok: true })
+    expect((await listUserTags(USUARIO_A)).map((t) => t.name)).toEqual(["viaje brasil"])
+
+    // Eliminar `vuelo` limpia "viaje brasil".
+    expect(await deleteMovement(vuelo.id)).toEqual({ ok: true })
+    expect(await listUserTags(USUARIO_A)).toEqual([])
+  })
+
+  it("rechaza etiquetas inválidas sin guardar movimiento ni etiquetas", async () => {
+    comoUsuario(USUARIO_A)
+    const antesMovs = (await movimientosDe(USUARIO_A)).length
+    const antesTags = (await listUserTags(USUARIO_A)).length
+
+    const larga = await createMovement(
+      null,
+      formulario({
+        ...ALTA_VALIDA,
+        description: "Tag muy larga",
+        tags: ["x".repeat(33)],
+      }),
+    )
+    expect(rechazo(larga).fieldErrors?.tags).toBeDefined()
+
+    const muchas = await createMovement(
+      null,
+      formulario({
+        ...ALTA_VALIDA,
+        description: "Muchas tags",
+        tags: Array.from({ length: 11 }, (_, i) => `t${i}`),
+      }),
+    )
+    expect(rechazo(muchas).fieldErrors?.tags).toBeDefined()
+
+    expect(await movimientosDe(USUARIO_A)).toHaveLength(antesMovs)
+    expect(await listUserTags(USUARIO_A)).toHaveLength(antesTags)
   })
 })

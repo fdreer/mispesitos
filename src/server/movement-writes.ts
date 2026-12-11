@@ -1,11 +1,13 @@
 import "server-only"
 
-import { randomUUID } from "node:crypto"
-import { and, eq, exists, gte, isNotNull, not, sql } from "drizzle-orm"
+import { randomInt, randomUUID } from "node:crypto"
+import { and, eq, exists, gte, inArray, isNotNull, not, sql } from "drizzle-orm"
 
 import type { Tx } from "@/db/client"
-import { category, installment, movement } from "@/db/schema"
+import { category, installment, movement, movementTag, tag } from "@/db/schema"
+import { CATEGORY_COLOR_KEYS } from "@/lib/category-color"
 import type { IsoDate } from "@/lib/dates"
+import { normalizeTagName } from "@/lib/schemas"
 import { failure, success, type ActionResult } from "@/server/actions/result"
 import { planCardInstallments } from "@/server/card-plan"
 
@@ -74,6 +76,80 @@ export type NewMovementInput = {
   cardId: string | null
   /** El token de API con el que lo cargó un agente (servidor MCP). Desde la app, se omite. */
   apiTokenId?: string | null
+  /** Nombres de etiquetas opcionales (ingresos/egresos desde el formulario). */
+  tags?: string[]
+}
+
+/**
+ * Borra etiquetas del usuario que quedaron sin ningún movimiento asociado.
+ */
+export async function deleteOrphanTags(tx: Tx, userId: string): Promise<void> {
+  await tx.delete(tag).where(
+    and(
+      eq(tag.userId, userId),
+      not(
+        exists(
+          tx
+            .select({ one: sql`1` })
+            .from(movementTag)
+            .where(and(eq(movementTag.tagId, tag.id), eq(movementTag.userId, userId))),
+        ),
+      ),
+    ),
+  )
+}
+
+/**
+ * Sincroniza las etiquetas de un movimiento dentro de la transacción abierta:
+ * normaliza y deduplica los nombres, crea al vuelo las etiquetas nuevas con
+ * `ON CONFLICT DO NOTHING`, reemplaza las asociaciones en `movement_tag` y
+ * limpia etiquetas huérfanas del usuario.
+ */
+export async function syncMovementTags(
+  tx: Tx,
+  userId: string,
+  movementId: string,
+  tagNames: readonly string[],
+): Promise<void> {
+  const normalized: string[] = []
+  const seen = new Set<string>()
+  for (const raw of tagNames) {
+    const name = normalizeTagName(raw)
+    if (!name || seen.has(name)) continue
+    seen.add(name)
+    normalized.push(name)
+  }
+
+  await tx
+    .delete(movementTag)
+    .where(and(eq(movementTag.movementId, movementId), eq(movementTag.userId, userId)))
+
+  if (normalized.length > 0) {
+    await tx
+      .insert(tag)
+      .values(
+        normalized.map((name) => ({
+          id: randomUUID(),
+          userId,
+          name,
+          color: CATEGORY_COLOR_KEYS[randomInt(CATEGORY_COLOR_KEYS.length)],
+        })),
+      )
+      .onConflictDoNothing({ target: [tag.userId, tag.name] })
+
+    const tagRows = await tx
+      .select({ id: tag.id })
+      .from(tag)
+      .where(and(eq(tag.userId, userId), inArray(tag.name, normalized)))
+
+    if (tagRows.length > 0) {
+      await tx
+        .insert(movementTag)
+        .values(tagRows.map((t) => ({ userId, movementId, tagId: t.id })))
+    }
+  }
+
+  await deleteOrphanTags(tx, userId)
 }
 
 export type SavedInstallment = {
@@ -175,6 +251,10 @@ export async function insertMovement(
     .insert(installment)
     .values(rows.map((cuota) => ({ id: randomUUID(), movementId: id, userId, ...cuota })))
 
+  if (input.tags && input.tags.length > 0) {
+    await syncMovementTags(tx, userId, id, input.tags)
+  }
+
   return { ok: true, id, installments: rows }
 }
 
@@ -232,7 +312,10 @@ export async function deleteMovementRow(
     .delete(movement)
     .where(and(byId, not(paidOnCard)))
     .returning({ id: movement.id })
-  if (deleted.length > 0) return success()
+  if (deleted.length > 0) {
+    await deleteOrphanTags(tx, userId)
+    return success()
+  }
 
   // No borró nada: o no existe, o lo frenó la regla de arriba.
   const [blocked] = await tx.select({ id: movement.id }).from(movement).where(byId).limit(1)

@@ -19,10 +19,8 @@ import {
   listCardOptions,
   listDescriptionSuggestions,
 } from "@/server/card-queries"
-import {
-  listCategories,
-  queryMovementsView,
-} from "@/server/queries"
+import { getMovementScreenCatalogs } from "@/server/page-data"
+import { queryMovementsView } from "@/server/queries"
 import { requireSettings } from "@/server/session"
 
 type Kind = "income" | "expense"
@@ -44,8 +42,8 @@ async function BarraDeFiltros({
   const { user } = await requireSettings()
   // Sin `await`: el diálogo las espera solo, la barra no.
   const suggestions = listDescriptionSuggestions(user.id, kind)
-  const [categories, cards] = await Promise.all([
-    listCategories(user.id, kind, true),
+  const [{ categories, tags }, cards] = await Promise.all([
+    getMovementScreenCatalogs(user.id, kind),
     kind === "expense" ? listCardOptions(user.id, today) : Promise.resolve([]),
   ])
 
@@ -54,6 +52,7 @@ async function BarraDeFiltros({
       kind={kind}
       categories={categories}
       cards={cards}
+      tags={tags}
       today={today}
       suggestions={suggestions}
     >
@@ -64,6 +63,7 @@ async function BarraDeFiltros({
         today={today}
         categories={categories}
         cards={cards}
+        tags={tags}
         showPaymentMethod={kind === "expense"}
         layout="toolbar"
         mobileAction={<NewMovementButton />}
@@ -90,8 +90,8 @@ async function ListaConPaginacion({
   const { user } = await requireSettings()
   const defaultSort = defaultSortForKind(kind)
 
-  const [categories, cards, vista] = await Promise.all([
-    listCategories(user.id, kind, true),
+  const [{ categories, tags }, cards, vista] = await Promise.all([
+    getMovementScreenCatalogs(user.id, kind),
     kind === "expense" ? listCardOptions(user.id, today) : Promise.resolve([]),
     queryMovementsView(user.id, kind, query, today),
   ])
@@ -120,6 +120,7 @@ async function ListaConPaginacion({
         movements={items}
         categories={categories}
         cards={cards}
+        tags={tags}
         today={today}
         emptyMessage={emptyMessage}
         hasActiveFilters={filtered}

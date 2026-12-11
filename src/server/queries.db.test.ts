@@ -8,6 +8,8 @@ import {
   creditCard,
   installment,
   movement,
+  movementTag,
+  tag,
   user,
   userSettings,
 } from "@/db/schema"
@@ -32,6 +34,7 @@ import {
   listPaidInstallments,
   listPaidInstallmentsForReport,
   listPendingInstallments,
+  listUserTags,
   queryMovementsView,
 } from "@/server/queries"
 import { CARD_FILTER_CASH, parseMovementQuery } from "@/lib/movement-query"
@@ -403,6 +406,8 @@ async function sembrarDatosB() {
 async function limpiar() {
   for (const id of USUARIOS) {
     await withUser(id, async (tx) => {
+      await tx.delete(movementTag)
+      await tx.delete(tag)
       await tx.delete(installment)
       await tx.delete(movement)
       await tx.delete(category)
@@ -1676,5 +1681,75 @@ describe("getBalances", () => {
       arsCents: START.initialArsCents,
       usdCents: START.initialUsdCents,
     })
+  })
+})
+
+describe("etiquetas (listUserTags y filtro AND)", () => {
+  const TAG_VIAJE = "q-tag-a-viaje"
+  const TAG_AUTO = "q-tag-a-auto"
+  const TAG_FREELANCE = "q-tag-a-freelance"
+  const TAG_AJENA = "q-tag-b-ajena"
+
+  it("lista etiquetas ordenadas alfabéticamente y filtra ingresos y egresos con lógica AND", async () => {
+    try {
+      await withUser(USUARIO_A, async (tx) => {
+        await tx.insert(tag).values([
+          { id: TAG_VIAJE, userId: USUARIO_A, name: "viaje" },
+          { id: TAG_AUTO, userId: USUARIO_A, name: "auto" },
+          { id: TAG_FREELANCE, userId: USUARIO_A, name: "freelance" },
+        ])
+        await tx.insert(movementTag).values([
+          { userId: USUARIO_A, movementId: MOV.comida, tagId: TAG_VIAJE },
+          { userId: USUARIO_A, movementId: MOV.comida, tagId: TAG_AUTO },
+          { userId: USUARIO_A, movementId: MOV.alquiler, tagId: TAG_VIAJE },
+          { userId: USUARIO_A, movementId: MOV.sueldo, tagId: TAG_VIAJE },
+          { userId: USUARIO_A, movementId: MOV.sueldo, tagId: TAG_FREELANCE },
+        ])
+      })
+      await withUser(USUARIO_B, async (tx) => {
+        await tx.insert(tag).values({ id: TAG_AJENA, userId: USUARIO_B, name: "ajena" })
+      })
+
+      expect(nombres(await listUserTags(USUARIO_A))).toEqual(["auto", "freelance", "viaje"])
+      expect(nombres(await listUserTags(USUARIO_B))).toEqual(["ajena"])
+
+      const comidaList = await listMovements(USUARIO_A, { tagIds: [TAG_VIAJE, TAG_AUTO] })
+      expect(ids(comidaList)).toEqual([MOV.comida])
+      expect(comidaList[0].tags.map((t) => t.name)).toEqual(["auto", "viaje"])
+
+      const egresoUno = await queryMovementsView(
+        USUARIO_A,
+        "expense",
+        parseMovementQuery({ tagId: TAG_VIAJE }, "due"),
+        "2026-04-01",
+      )
+      expect(ids(egresoUno.items).sort()).toEqual([MOV.alquiler, MOV.comida].sort())
+
+      const egresoAnd = await queryMovementsView(
+        USUARIO_A,
+        "expense",
+        parseMovementQuery({ tagId: `${TAG_VIAJE},${TAG_AUTO}` }, "due"),
+        "2026-04-01",
+      )
+      expect(ids(egresoAnd.items)).toEqual([MOV.comida])
+      expect(egresoAnd.items[0].tags.map((t) => t.name)).toEqual(["auto", "viaje"])
+
+      const ingresoAnd = await queryMovementsView(
+        USUARIO_A,
+        "income",
+        parseMovementQuery({ tagId: `${TAG_VIAJE},${TAG_FREELANCE}` }, "date"),
+        "2026-04-01",
+      )
+      expect(ids(ingresoAnd.items)).toEqual([MOV.sueldo])
+      expect(ingresoAnd.items[0].tags.map((t) => t.name)).toEqual(["freelance", "viaje"])
+    } finally {
+      await withUser(USUARIO_A, async (tx) => {
+        await tx.delete(movementTag)
+        await tx.delete(tag)
+      })
+      await withUser(USUARIO_B, async (tx) => {
+        await tx.delete(tag)
+      })
+    }
   })
 })

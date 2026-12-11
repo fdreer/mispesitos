@@ -72,6 +72,7 @@ const MOVIMIENTO: MovementWithInstallments = {
   creditCardId: null,
   apiTokenId: null,
   ...SELLOS,
+  tags: [],
   installments: [
     {
       id: "cuo-1",
@@ -559,6 +560,75 @@ describe("MovementList", () => {
         fireEvent.click(screen.getByRole("button", { name: "Marcar cobrada hoy" }))
       })
       expect(mocks.setInstallmentPaid).toHaveBeenCalledWith("cuo-1", true, undefined)
+    })
+  })
+
+  describe("etiquetas", () => {
+    const CON_ETIQUETAS: MovementWithInstallments = {
+      ...MOVIMIENTO,
+      tags: [
+        { id: "tag-1", name: "freelance" },
+        { id: "tag-2", name: "viaje brasil" },
+      ],
+    }
+
+    it("muestra las etiquetas al lado de la descripción y hacer clic las agrega al filtro activo", () => {
+      const query = parseMovementQuery({ search: "pro", tagId: "tag-1" }, "date")
+      const { container } = render(
+        <MovementList
+          movements={[CON_ETIQUETAS]}
+          categories={CATEGORIAS}
+          today="2026-08-11"
+          emptyMessage="vacío"
+          kind="income"
+          basePath="/ingresos"
+          query={query}
+          defaultSort="date"
+        />,
+      )
+
+      const tabla = within(container.querySelector("table")!)
+      const badge = tabla.getByRole("button", { name: "Filtrar por etiqueta viaje brasil" })
+      expect(badge).toBeTruthy()
+      expect(
+        tabla.getByRole("button", { name: "Filtrar por etiqueta freelance" }).getAttribute("aria-pressed"),
+      ).toBe("true")
+
+      fireEvent.click(badge)
+
+      expect(mocks.push).toHaveBeenCalledWith(
+        "/ingresos?search=pro&tagId=tag-1%2Ctag-2",
+      )
+      // No expande la fila al hacer clic en un badge.
+      expect(tabla.getByText("Proyecto").closest("tr")?.getAttribute("aria-expanded")).toBe("false")
+    })
+
+    it("permite editar etiquetas inline desde la tabla sin expandir la fila", async () => {
+      const { container } = render(
+        <MovementList
+          movements={[CON_ETIQUETAS]}
+          categories={CATEGORIAS}
+          tags={[
+            { id: "tag-1", name: "freelance", color: "celeste" },
+            { id: "tag-2", name: "viaje brasil", color: "rosa" },
+            { id: "tag-3", name: "urgente", color: "amarillo" },
+          ]}
+          today="2026-08-11"
+          emptyMessage="vacío"
+          kind="income"
+        />,
+      )
+
+      const tabla = within(container.querySelector("table")!)
+      fireEvent.click(tabla.getByRole("button", { name: "Editar etiquetas de Proyecto" }))
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("option", { name: "urgente" }))
+      })
+      expect(mocks.patchMovement).toHaveBeenCalledWith(CON_ETIQUETAS.id, {
+        tags: ["freelance", "viaje brasil", "urgente"],
+      })
+      expect(tabla.getByText("Proyecto").closest("tr")?.getAttribute("aria-expanded")).toBe("false")
     })
   })
 })

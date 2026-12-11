@@ -15,6 +15,7 @@ describe("parseMovementQuery", () => {
     expect(parseMovementQuery({})).toEqual({
       search: "",
       categoryIds: [],
+      tagIds: [],
       cardId: "all",
       currency: "all",
       status: "all",
@@ -52,6 +53,7 @@ describe("parseMovementQuery", () => {
     ).toEqual({
       search: "kiosco",
       categoryIds: ["cat-1", "cat-2"],
+      tagIds: [],
       cardId: "card-1",
       currency: "USD",
       status: "overdue",
@@ -66,11 +68,13 @@ describe("parseMovementQuery", () => {
     })
   })
 
-  it("acepta categoryId repetido como array y descarta 'all' o duplicados", () => {
+  it("acepta categoryId y tagId repetidos o separados por coma y descarta 'all' o duplicados", () => {
     expect(parseMovementQuery({ categoryId: ["cat-1", "cat-2", "cat-1", "all"] }).categoryIds).toEqual([
       "cat-1",
       "cat-2",
     ])
+    expect(parseMovementQuery({ tagId: "t1,t2,t1,all" }).tagIds).toEqual(["t1", "t2"])
+    expect(parseMovementQuery({ tagId: ["t1", "t2", "t1"] }).tagIds).toEqual(["t1", "t2"])
   })
 
   it("un estado, moneda u orden inventado cae en su default", () => {
@@ -119,6 +123,7 @@ describe("hayFiltrosActivos / activeFilterCount", () => {
   it("cualquier filtro activo cuenta y activeFilterCount incluye el estado", () => {
     expect(hayFiltrosActivos(parseMovementQuery({ search: "kiosco" }))).toBe(true)
     expect(hayFiltrosActivos(parseMovementQuery({ categoryId: "cat-1" }))).toBe(true)
+    expect(hayFiltrosActivos(parseMovementQuery({ tagId: "tag-1" }))).toBe(true)
     expect(hayFiltrosActivos(parseMovementQuery({ cardId: "cash" }))).toBe(true)
     expect(hayFiltrosActivos(parseMovementQuery({ currency: "USD" }))).toBe(true)
     expect(hayFiltrosActivos(parseMovementQuery({ status: "paid" }))).toBe(true)
@@ -130,11 +135,12 @@ describe("hayFiltrosActivos / activeFilterCount", () => {
         parseMovementQuery({
           status: "overdue",
           categoryId: "c1,c2",
+          tagId: "t1,t2",
           min: "100",
           max: "500",
         }),
       ),
-    ).toBe(3)
+    ).toBe(4)
   })
 
   it("la página y el orden solos no cuentan como filtros activos", () => {
@@ -147,6 +153,7 @@ describe("movementFiltersFromQuery", () => {
     expect(movementFiltersFromQuery(parseMovementQuery({}))).toEqual({
       search: undefined,
       categoryIds: undefined,
+      tagIds: undefined,
       cardId: undefined,
       currency: undefined,
       from: undefined,
@@ -161,6 +168,7 @@ describe("movementFiltersFromQuery", () => {
     const query = parseMovementQuery({
       search: "kiosco",
       categoryId: "cat-1,cat-2",
+      tagId: "t1,t2",
       cardId: "card-1",
       currency: "USD",
       from: "2026-01-01",
@@ -173,6 +181,7 @@ describe("movementFiltersFromQuery", () => {
     expect(movementFiltersFromQuery(query)).toEqual({
       search: "kiosco",
       categoryIds: ["cat-1", "cat-2"],
+      tagIds: ["t1", "t2"],
       cardId: "card-1",
       currency: "USD",
       from: "2026-01-01",
@@ -210,10 +219,10 @@ describe("buildMovementHref", () => {
       buildMovementHref(
         "/egresos",
         vacia,
-        { categoryIds: ["c1", "c2"], cardId: "cash", minCents: 100_000, sort: "amount" },
+        { categoryIds: ["c1", "c2"], tagIds: ["t1", "t2"], cardId: "cash", minCents: 100_000, sort: "amount" },
         "due",
       ),
-    ).toBe("/egresos?categoryId=c1%2Cc2&cardId=cash&min=1000&sort=amount")
+    ).toBe("/egresos?categoryId=c1%2Cc2&tagId=t1%2Ct2&cardId=cash&min=1000&sort=amount")
   })
 
   it("cambiar un filtro vuelve a la página 1", () => {

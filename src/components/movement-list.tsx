@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState, useTransition } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { CreditCard } from "lucide-react"
 
 import { CategoryBadge } from "@/components/category-badge"
@@ -15,6 +16,7 @@ import {
 } from "@/components/movement-row-actions"
 import { MovementStatusBadge } from "@/components/movement-cells"
 import { MovementTable } from "@/components/movement-table"
+import { TagBadges } from "@/components/tag-badges"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Table,
@@ -34,16 +36,17 @@ import {
   type MovementGroupMode,
   type MovementSort,
 } from "@/lib/movement-list-view"
-import type { MovementQuery } from "@/lib/movement-query"
+import { buildMovementHref, type MovementQuery } from "@/lib/movement-query"
 import { summarizeMovementStatus } from "@/lib/movement-status"
 import { fetchMovementListPage } from "@/server/actions/movements"
 import type { CardOption } from "@/server/card-queries"
-import type { Category, MovementWithInstallments } from "@/server/queries"
+import type { Category, MovementWithInstallments, TagSummary } from "@/server/queries"
 
 type Props = {
   movements: MovementWithInstallments[]
   categories: Category[]
   cards?: CardOption[]
+  tags?: TagSummary[]
   today: IsoDate
   emptyMessage: string
   hasActiveFilters?: boolean
@@ -97,6 +100,8 @@ function MovementCards({
   onEdit,
   onDelete,
   deletingId,
+  activeTagIds,
+  onTagClick,
 }: {
   groups: MovementGroup<MovementWithInstallments>[]
   cardNameById: Map<string, string>
@@ -107,6 +112,8 @@ function MovementCards({
   onEdit: (movement: MovementWithInstallments, kind: "income" | "expense") => void
   onDelete: (movement: MovementWithInstallments) => void
   deletingId: string | null
+  activeTagIds?: string[]
+  onTagClick?: (tagId: string) => void
 }) {
   return (
     <div className="space-y-4 md:hidden">
@@ -156,6 +163,15 @@ function MovementCards({
                   </span>
                 </button>
 
+                {m.tags.length > 0 && (
+                  <TagBadges
+                    tags={m.tags}
+                    activeTagIds={activeTagIds}
+                    onTagClick={onTagClick}
+                    className="mt-1.5"
+                  />
+                )}
+
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <span>{categoria ? <CategoryBadge name={categoria.name} hue={categoria.hue} /> : "—"}</span>
                   <MovementStatusBadge {...summary} />
@@ -200,6 +216,7 @@ export function MovementList({
   movements,
   categories,
   cards = [],
+  tags,
   today,
   emptyMessage,
   hasActiveFilters = false,
@@ -212,6 +229,8 @@ export function MovementList({
   totalPages = 1,
   totalCount,
 }: Props) {
+  const { push } = useRouter()
+  const [, startTagNav] = useTransition()
   const categoryLabel = useMemo(() => categoryLabels(categories), [categories])
   const cardNameById = useMemo(() => new Map(cards.map((c) => [c.id, c.name])), [cards])
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
@@ -255,6 +274,17 @@ export function MovementList({
   const handleDelete = useCallback((movement: MovementWithInstallments) => {
     setDeleting(movement)
   }, [])
+
+  const handleTagClick = useMemo(() => {
+    if (!basePath || !query) return undefined
+    return (tagId: string) => {
+      if (query.tagIds.includes(tagId)) return
+      const nextTagIds = [...query.tagIds, tagId]
+      startTagNav(() =>
+        push(buildMovementHref(basePath, query, { tagIds: nextTagIds }, defaultSort)),
+      )
+    }
+  }, [basePath, query, defaultSort, push])
 
   function handleLoadMore() {
     if (!kind || !query || loadedPage >= totalPages) return
@@ -300,6 +330,7 @@ export function MovementList({
               kind={kind}
               categories={categories}
               cards={cards}
+              availableTags={tags}
               today={today}
               triggerLabel={kind === "income" ? "Cargar primer ingreso" : "Cargar primer egreso"}
             />
@@ -330,6 +361,8 @@ export function MovementList({
           basePath={basePath}
           query={query}
           defaultSort={defaultSort}
+          availableTags={tags}
+          onTagClick={handleTagClick}
         />
       </div>
 
@@ -343,6 +376,8 @@ export function MovementList({
         onEdit={handleEdit}
         onDelete={handleDelete}
         deletingId={deletingId}
+        activeTagIds={query?.tagIds}
+        onTagClick={handleTagClick}
       />
 
       {canLoadMore && (
@@ -371,6 +406,7 @@ export function MovementList({
           today={today}
           movement={editing.movement}
           cards={cards}
+          availableTags={tags}
           open={true}
           onOpenChange={(open) => {
             if (!open) setEditing(null)

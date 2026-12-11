@@ -9,6 +9,7 @@ import {
   CategoryChecklist,
   centsToInputValue,
   CURRENCY_OPTIONS,
+  TagChecklist,
   TODAS,
   TODOS,
 } from "@/components/filters/filter-shared"
@@ -46,7 +47,7 @@ import {
 import type { MovementStatus } from "@/lib/movement-status"
 import { cn } from "@/lib/utils"
 import type { CardOption } from "@/server/card-queries"
-import type { Category } from "@/server/queries"
+import type { Category, TagSummary } from "@/server/queries"
 
 const LABEL_CLASS = "text-xs font-normal text-muted-foreground"
 
@@ -72,9 +73,11 @@ export function MobileFiltersSheet({
   calendarEndMonth,
   categories,
   cards,
+  tags = [],
   showPeriod,
   showStatus,
   showCategory,
+  showTags = false,
   showPaymentMethod,
   showCurrency,
   showSort,
@@ -89,9 +92,11 @@ export function MobileFiltersSheet({
   calendarEndMonth: Date
   categories: Category[]
   cards: CardOption[]
+  tags?: TagSummary[]
   showPeriod: boolean
   showStatus: boolean
   showCategory: boolean
+  showTags?: boolean
   showPaymentMethod: boolean
   showCurrency: boolean
   showSort: boolean
@@ -105,6 +110,7 @@ export function MobileFiltersSheet({
   const [maxInput, setMaxInput] = useState("")
   const [showCalendar, setShowCalendar] = useState(false)
   const [catSearch, setCatSearch] = useState("")
+  const [tagSearch, setTagSearch] = useState("")
 
   const prevShift = shiftPeriod(query.from, query.to, -1)
   const nextShift = shiftPeriod(query.from, query.to, 1)
@@ -117,6 +123,7 @@ export function MobileFiltersSheet({
       setMaxInput(centsToInputValue(query.maxCents))
       setShowCalendar(detectDatePreset(query.from, query.to, today) === "custom")
       setCatSearch("")
+      setTagSearch("")
     }
   }
 
@@ -311,6 +318,34 @@ export function MobileFiltersSheet({
                         setDraft((d) => ({
                           ...d,
                           categoryIds: toggleCategorySelection(d.categoryIds, id, categories),
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              )}
+
+              {showTags && (
+                <div className="space-y-1.5">
+                  <Label className={LABEL_CLASS}>Etiquetas</Label>
+                  <Input
+                    value={tagSearch}
+                    onChange={(e) => setTagSearch(e.target.value)}
+                    placeholder="Buscar etiqueta..."
+                    aria-label="Buscar etiqueta"
+                    className="h-9"
+                  />
+                  <div className="max-h-48 overflow-y-auto rounded-lg bg-foreground/[0.03] p-1.5">
+                    <TagChecklist
+                      tags={tags}
+                      selectedIds={draft.tagIds}
+                      searchTerm={tagSearch}
+                      onToggle={(id) =>
+                        setDraft((d) => ({
+                          ...d,
+                          tagIds: d.tagIds.includes(id)
+                            ? d.tagIds.filter((t) => t !== id)
+                            : [...d.tagIds, id],
                         }))
                       }
                     />

@@ -134,6 +134,20 @@
       "when": 1796513561014,
       "tag": "0018_origen_y_alcance_de_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796932573793,
+      "tag": "0019_etiquetas_en_movimientos",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796949127003,
+      "tag": "0020_color_de_etiquetas",
+      "breakpoints": true
     }
   ]
 }

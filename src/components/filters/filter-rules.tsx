@@ -10,6 +10,8 @@ import {
   categoryChipText,
   centsToInputValue,
   formatAmountRangeLabel,
+  tagChipText,
+  TagChecklist,
 } from "@/components/filters/filter-shared"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -24,15 +26,22 @@ import {
 } from "@/lib/movement-query"
 import { cn } from "@/lib/utils"
 import type { CardOption } from "@/server/card-queries"
-import type { Category } from "@/server/queries"
+import type { Category, TagSummary } from "@/server/queries"
 
 /** Campos que se filtran como reglas del panel "Filtrar" (estilo ClickUp). */
-export type RuleField = "category" | "paymentMethod" | "currency" | "amount"
+export type RuleField = "category" | "tags" | "paymentMethod" | "currency" | "amount"
 
-export const RULE_FIELDS: readonly RuleField[] = ["category", "paymentMethod", "currency", "amount"]
+export const RULE_FIELDS: readonly RuleField[] = [
+  "category",
+  "tags",
+  "paymentMethod",
+  "currency",
+  "amount",
+]
 
 export const RULE_LABELS: Record<RuleField, string> = {
   category: "Categoría",
+  tags: "Etiquetas",
   paymentMethod: "Medio de pago",
   currency: "Moneda",
   amount: "Importe",
@@ -40,6 +49,7 @@ export const RULE_LABELS: Record<RuleField, string> = {
 
 export const RULE_OPERATORS: Record<RuleField, string> = {
   category: "es",
+  tags: "incluye",
   paymentMethod: "es",
   currency: "es",
   amount: "entre",
@@ -49,6 +59,8 @@ export function isRuleActive(field: RuleField, query: MovementQuery): boolean {
   switch (field) {
     case "category":
       return query.categoryIds.length > 0
+    case "tags":
+      return query.tagIds.length > 0
     case "paymentMethod":
       return query.cardId !== "all"
     case "currency":
@@ -62,6 +74,8 @@ export function clearRulePatch(field: RuleField): Partial<MovementQuery> {
   switch (field) {
     case "category":
       return { categoryIds: [] }
+    case "tags":
+      return { tagIds: [] }
     case "paymentMethod":
       return { cardId: "all" }
     case "currency":
@@ -77,10 +91,13 @@ export function ruleValueText(
   query: MovementQuery,
   categories: Category[],
   cards: CardOption[],
+  tags: TagSummary[] = [],
 ): string {
   switch (field) {
     case "category":
       return categoryChipText(query.categoryIds, categories)
+    case "tags":
+      return tagChipText(query.tagIds, tags)
     case "paymentMethod":
       return query.cardId === "all" ? "Todos" : cardLabel(query.cardId, cards)
     case "currency":
@@ -95,6 +112,7 @@ type EditorProps = {
   query: MovementQuery
   categories: Category[]
   cards: CardOption[]
+  tags?: TagSummary[]
   onChange: (patch: Partial<MovementQuery>) => void
   /** En una fila del panel: un disparador compacto. En un chip: el editor a la vista. */
   compact?: boolean
@@ -145,6 +163,36 @@ function CategoryEditor({ query, categories, onChange }: EditorProps) {
           onToggle={(id) =>
             onChange({ categoryIds: toggleCategorySelection(query.categoryIds, id, categories) })
           }
+        />
+      </div>
+    </div>
+  )
+}
+
+function TagsEditor({ query, tags = [], onChange }: EditorProps) {
+  const [search, setSearch] = useState("")
+  function toggle(id: string) {
+    const next = query.tagIds.includes(id)
+      ? query.tagIds.filter((t) => t !== id)
+      : [...query.tagIds, id]
+    onChange({ tagIds: next })
+  }
+  return (
+    <div className="w-64">
+      <Input
+        autoFocus
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Buscar etiqueta..."
+        aria-label="Buscar etiqueta"
+        className="mb-2 h-8"
+      />
+      <div className="max-h-64 overflow-y-auto">
+        <TagChecklist
+          tags={tags}
+          selectedIds={query.tagIds}
+          searchTerm={search}
+          onToggle={toggle}
         />
       </div>
     </div>
@@ -228,6 +276,7 @@ function AmountEditor({ query, onChange }: EditorProps) {
 
 const EDITORS: Record<RuleField, (p: EditorProps) => React.ReactNode> = {
   category: CategoryEditor,
+  tags: TagsEditor,
   paymentMethod: PaymentEditor,
   currency: CurrencyEditor,
   amount: AmountEditor,
@@ -244,7 +293,7 @@ export function RuleValueEditor(props: EditorProps) {
  * El importe va en línea porque son dos campos chicos.
  */
 export function RuleValueControl(props: EditorProps) {
-  const { field, query, categories, cards } = props
+  const { field, query, categories, cards, tags = [] } = props
   const [open, setOpen] = useState(false)
   if (field === "amount") return <AmountEditor {...props} />
 
@@ -254,6 +303,7 @@ export function RuleValueControl(props: EditorProps) {
     field === "category" && query.categoryIds.length === 1
       ? labels.get(query.categoryIds[0])
       : undefined
+  const valueText = ruleValueText(field, query, categories, cards, tags)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -263,7 +313,7 @@ export function RuleValueControl(props: EditorProps) {
             type="button"
             variant="outline"
             size="sm"
-            aria-label={`${RULE_LABELS[field]}: ${ruleValueText(field, query, categories, cards)}`}
+            aria-label={`${RULE_LABELS[field]}: ${valueText}`}
             className={cn("h-8 w-full justify-between font-normal", !active && "text-muted-foreground")}
           />
         }
@@ -272,7 +322,7 @@ export function RuleValueControl(props: EditorProps) {
           {single ? (
             <CategoryBadge {...single} />
           ) : active ? (
-            ruleValueText(field, query, categories, cards)
+            valueText
           ) : (
             "Elegí…"
           )}
@@ -284,7 +334,7 @@ export function RuleValueControl(props: EditorProps) {
           {...props}
           onChange={(patch) => {
             props.onChange(patch)
-            if (field !== "category") setOpen(false)
+            if (field !== "category" && field !== "tags") setOpen(false)
           }}
         />
       </PopoverContent>

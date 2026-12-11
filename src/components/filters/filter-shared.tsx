@@ -1,6 +1,7 @@
 "use client"
 
 import { CategoryBadge } from "@/components/category-badge"
+import { TagBadge } from "@/components/tag-badges"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   buildCategoryTree,
@@ -11,7 +12,7 @@ import {
 import { centsToAmountInput, formatMoney } from "@/lib/money"
 import { CARD_FILTER_CASH, CURRENCY_VALUES, type QueryCurrency } from "@/lib/movement-query"
 import type { CardOption } from "@/server/card-queries"
-import type { Category } from "@/server/queries"
+import type { Category, TagSummary } from "@/server/queries"
 
 /** Piezas compartidas entre la barra clásica, el panel de reglas y los chips. */
 
@@ -156,4 +157,50 @@ export function categoryChipText(categoryIds: string[], categories: Category[]):
   const label = categoryLabels(categories).get(categoryIds[0])
   const first = label ? (label.parentName ? `${label.parentName} › ${label.name}` : label.name) : "1 categoría"
   return categoryIds.length > 1 ? `${first} +${categoryIds.length - 1}` : first
+}
+
+/** Checklist de etiquetas con búsqueda para multiselección (lógica AND). */
+export function TagChecklist({
+  tags,
+  selectedIds,
+  onToggle,
+  searchTerm,
+}: {
+  tags: TagSummary[]
+  selectedIds: string[]
+  onToggle: (id: string) => void
+  searchTerm: string
+}) {
+  const selectedSet = new Set(selectedIds)
+  const q = normalizeSearch(searchTerm)
+  const filtered = q ? tags.filter((t) => normalizeSearch(t.name).includes(q)) : tags
+
+  if (filtered.length === 0) {
+    return <p className="text-muted-foreground py-4 text-center text-xs">Sin etiquetas.</p>
+  }
+
+  return (
+    <div className="space-y-0.5">
+      {filtered.map((t) => (
+        <label
+          key={t.id}
+          className="hover:bg-accent/50 flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-sm"
+        >
+          <Checkbox
+            checked={selectedSet.has(t.id)}
+            onCheckedChange={() => onToggle(t.id)}
+            aria-label={t.name}
+          />
+          <TagBadge name={t.name} color={t.color} className="h-6" />
+        </label>
+      ))}
+    </div>
+  )
+}
+
+/** "viaje", "viaje +2": el texto corto de un chip de etiquetas. */
+export function tagChipText(tagIds: string[], tags: TagSummary[]): string {
+  if (tagIds.length === 0) return "Todas"
+  const first = tags.find((t) => t.id === tagIds[0])?.name ?? "1 etiqueta"
+  return tagIds.length > 1 ? `${first} +${tagIds.length - 1}` : first
 }

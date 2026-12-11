@@ -25,7 +25,7 @@ import {
 import type { MovementGroup, MovementSort } from "@/lib/movement-list-view"
 import { buildMovementHref, nextHeaderSort, type MovementQuery } from "@/lib/movement-query"
 import { cn } from "@/lib/utils"
-import type { Category, MovementWithInstallments } from "@/server/queries"
+import type { Category, MovementWithInstallments, TagSummary } from "@/server/queries"
 
 /** Padding horizontal de una celda (`px-2`) más un respiro, para autoajustar. */
 const CELL_CHROME = 20
@@ -45,6 +45,8 @@ export type MovementTableProps = {
   basePath?: string
   query?: MovementQuery
   defaultSort?: MovementSort
+  availableTags?: TagSummary[]
+  onTagClick?: (tagId: string) => void
 }
 
 /** Envuelve el contenido de una celda para poder medir su ancho natural. */
@@ -79,6 +81,8 @@ export function MovementTable({
   basePath,
   query,
   defaultSort = "date",
+  availableTags,
+  onTagClick,
 }: MovementTableProps) {
   const { push } = useRouter()
   const [sorting, startSorting] = useTransition()
@@ -202,6 +206,9 @@ export function MovementTable({
                   categoryLabel,
                   cardName,
                   nextText: nextInstallmentText(m, today),
+                  availableTags,
+                  activeTagIds: query?.tagIds,
+                  onTagClick,
                 }
 
                 return (

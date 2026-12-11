@@ -1,5 +1,7 @@
 import "server-only"
 
+import { cache } from "react"
+
 import { withUser } from "@/db/client"
 import type { IsoDate } from "@/lib/dates"
 import {
@@ -15,6 +17,7 @@ import {
   selectCategories,
   selectPaidInstallments,
   selectPendingInstallments,
+  selectUserTags,
   type Settings,
 } from "@/server/queries"
 
@@ -109,3 +112,17 @@ export async function getStatementDetailData(
     return { installments, usdBalanceCents: balances?.usdCents ?? 0 }
   })
 }
+
+/** Catálogos de categorías y etiquetas para /ingresos y /egresos en una sola transacción. */
+export const getMovementScreenCatalogs = cache(async function getMovementScreenCatalogs(
+  userId: string,
+  kind: "income" | "expense",
+) {
+  return withUser(userId, async (tx) => {
+    const [categories, tags] = await Promise.all([
+      selectCategories(tx, userId, kind, true),
+      selectUserTags(tx, userId),
+    ])
+    return { categories, tags }
+  })
+})

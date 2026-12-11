@@ -24,6 +24,7 @@ export type DateField = "date" | "paid"
 export type MovementQuery = {
   search: string
   categoryIds: string[]
+  tagIds: string[]
   cardId: string
   currency: QueryCurrency | "all"
   status: MovementStatus | "all"
@@ -41,6 +42,7 @@ export type MovementQuery = {
 export const FILTER_DEFAULTS = {
   search: "",
   categoryIds: [] as string[],
+  tagIds: [] as string[],
   cardId: "all",
   currency: "all",
   status: "all",
@@ -57,7 +59,7 @@ function one(raw: string | string[] | undefined): string {
   return (Array.isArray(raw) ? raw[0] : raw) ?? ""
 }
 
-function parseCategoryIds(raw: string | string[] | undefined): string[] {
+function parseIdList(raw: string | string[] | undefined): string[] {
   const parts = (Array.isArray(raw) ? raw : raw ? [raw] : [])
     .flatMap((v) => v.split(","))
     .map((v) => v.trim())
@@ -112,7 +114,8 @@ export function parseMovementQuery(
 
   return {
     search: one(raw.search).trim().slice(0, SEARCH_MAX),
-    categoryIds: parseCategoryIds(raw.categoryId),
+    categoryIds: parseIdList(raw.categoryId),
+    tagIds: parseIdList(raw.tagId),
     cardId: cardId && cardId !== "all" ? cardId : FILTER_DEFAULTS.cardId,
     currency: (CURRENCY_VALUES as readonly string[]).includes(currency)
       ? (currency as QueryCurrency)
@@ -135,6 +138,7 @@ export function hayFiltrosActivos(query: MovementQuery): boolean {
   return (
     query.search !== FILTER_DEFAULTS.search ||
     query.categoryIds.length > 0 ||
+    query.tagIds.length > 0 ||
     query.cardId !== FILTER_DEFAULTS.cardId ||
     query.currency !== FILTER_DEFAULTS.currency ||
     query.status !== FILTER_DEFAULTS.status ||
@@ -149,6 +153,7 @@ export function activeFilterCount(query: MovementQuery): number {
   return [
     Boolean(query.search),
     query.categoryIds.length > 0,
+    query.tagIds.length > 0,
     query.cardId !== FILTER_DEFAULTS.cardId,
     query.currency !== FILTER_DEFAULTS.currency,
     query.status !== FILTER_DEFAULTS.status,
@@ -160,6 +165,7 @@ export function activeFilterCount(query: MovementQuery): number {
 export function movementFiltersFromQuery(query: MovementQuery): {
   search?: string
   categoryIds?: string[]
+  tagIds?: string[]
   cardId?: string
   currency?: QueryCurrency
   from?: string
@@ -171,6 +177,7 @@ export function movementFiltersFromQuery(query: MovementQuery): {
   return {
     search: query.search || undefined,
     categoryIds: query.categoryIds.length > 0 ? query.categoryIds : undefined,
+    tagIds: query.tagIds.length > 0 ? query.tagIds : undefined,
     cardId: query.cardId !== FILTER_DEFAULTS.cardId ? query.cardId : undefined,
     currency:
       query.currency !== FILTER_DEFAULTS.currency
@@ -219,6 +226,7 @@ export function buildMovementHref(
   }
   if (next.search !== FILTER_DEFAULTS.search) params.set("search", next.search)
   if (next.categoryIds.length > 0) params.set("categoryId", next.categoryIds.join(","))
+  if (next.tagIds.length > 0) params.set("tagId", next.tagIds.join(","))
   if (next.cardId !== FILTER_DEFAULTS.cardId) params.set("cardId", next.cardId)
   if (next.currency !== FILTER_DEFAULTS.currency) params.set("currency", next.currency)
   if (next.status !== FILTER_DEFAULTS.status) params.set("status", next.status)

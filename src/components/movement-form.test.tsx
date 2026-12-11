@@ -152,6 +152,7 @@ const MOVIMIENTO = {
   apiTokenId: null,
   createdAt: new Date("2026-05-03T12:00:00Z"),
   updatedAt: new Date("2026-05-03T12:00:00Z"),
+  tags: [],
   installments: [
     {
       id: "i1",
@@ -516,5 +517,59 @@ describe("MovementForm, el formulario de carga", () => {
     })
 
     expect(onSaved).toHaveBeenCalledTimes(1)
+  })
+
+  it("no muestra etiquetas cuando no se pasan availableTags (como en QuickAddSheet)", () => {
+    alta()
+    expect(screen.queryByLabelText(/Etiquetas/)).toBeNull()
+  })
+
+  it("permite elegir etiquetas existentes, crear nuevas al vuelo y quitar chips", () => {
+    const { container } = alta({
+      availableTags: [
+        { id: "t1", name: "auto" },
+        { id: "t2", name: "depto" },
+      ],
+    })
+
+    const input = screen.getByLabelText(/Etiquetas/)
+    fireEvent.focus(input)
+    fireEvent.mouseDown(screen.getByRole("option", { name: "auto" }))
+
+    fireEvent.change(input, { target: { value: "  #Viaje   Brasil " } })
+    fireEvent.mouseDown(screen.getByRole("option", { name: "Crear «viaje brasil»" }))
+
+    fireEvent.change(input, { target: { value: "vacaciones," } })
+
+    const hiddenTags = () =>
+      [...container.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="tags"]')].map(
+        (i) => i.value,
+      )
+    expect(hiddenTags()).toEqual(["auto", "viaje brasil", "vacaciones"])
+
+    fireEvent.click(screen.getByRole("button", { name: "Quitar etiqueta viaje brasil" }))
+    expect(hiddenTags()).toEqual(["auto", "vacaciones"])
+  })
+
+  it("precarga las etiquetas del movimiento al editar", () => {
+    const { container } = render(
+      <MovementForm
+        kind="expense"
+        categories={CATEGORIAS}
+        today="2026-08-10"
+        availableTags={[{ id: "t1", name: "casa" }]}
+        movement={{
+          ...MOVIMIENTO,
+          tags: [{ id: "t1", name: "casa" }],
+        }}
+      />,
+    )
+
+    expect(
+      [...container.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="tags"]')].map(
+        (i) => i.value,
+      ),
+    ).toEqual(["casa"])
+    expect(screen.getByRole("button", { name: "Quitar etiqueta casa" })).toBeTruthy()
   })
 })

@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { MovementQuery } from "@/lib/movement-query"
 import type { CardOption } from "@/server/card-queries"
-import type { Category } from "@/server/queries"
+import type { Category, TagSummary } from "@/server/queries"
 
 /**
  * Chips de las reglas activas debajo de la barra: "Categoría: Comida +2".
@@ -25,6 +25,7 @@ export function FilterChips({
   query,
   categories,
   cards,
+  tags = [],
   onChange,
   onClearAll,
   showClearAll,
@@ -33,6 +34,7 @@ export function FilterChips({
   query: MovementQuery
   categories: Category[]
   cards: CardOption[]
+  tags?: TagSummary[]
   onChange: (patch: Partial<MovementQuery>) => void
   onClearAll: () => void
   showClearAll: boolean
@@ -43,7 +45,7 @@ export function FilterChips({
   return (
     <div aria-label="Filtros activos" className="flex flex-wrap items-center gap-1.5">
       {active.map((field) => {
-        const value = ruleValueText(field, query, categories, cards)
+        const value = ruleValueText(field, query, categories, cards, tags)
         const label = `${RULE_LABELS[field]}: ${value}`
         return (
           <span
@@ -69,6 +71,7 @@ export function FilterChips({
                   query={query}
                   categories={categories}
                   cards={cards}
+                  tags={tags}
                   onChange={onChange}
                 />
               </PopoverContent>
