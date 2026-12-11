@@ -15,21 +15,21 @@ La primera cuenta que se crea queda como administradora y cierra el registro pú
 
 Pegá esta instrucción en Claude Code, Codex, Antigravity, Cursor o tu agente preferido:
 
-> Instalá Mis Pesitos en esta máquina con Docker Compose: verificá que Docker esté corriendo, preguntame carpeta, puerto (default `3000`) y si necesito `BETTER_AUTH_URL`, descargá `https://raw.githubusercontent.com/fdreer/mispesitos/main/docker-compose.yml`, creá `.env` sólo si cambié algún default (sin definir contraseñas ni secretos, se generan solos), corré `docker compose up -d` y verificá `docker compose ps -a` y `http://127.0.0.1:<puerto>/api/health`.
+> Instalá Mis Pesitos en esta máquina con Docker Compose: verificá que Docker esté corriendo, preguntame carpeta, puerto (default `3000`) y si necesito `BETTER_AUTH_URL`, cloná `https://github.com/fdreer/mispesitos.git`, creá `.env` sólo si cambié algún default (sin definir contraseñas ni secretos, se generan solos), compilá la imagen (`docker build -t ghcr.io/fdreer/mispesitos:latest .`), corré `docker compose up -d` y verificá `docker compose ps -a` y `http://127.0.0.1:<puerto>/api/health`.
 
 ### macOS / Linux
 
 ```bash
-mkdir -p mispesitos && cd mispesitos
-curl -fsSLO https://raw.githubusercontent.com/fdreer/mispesitos/main/docker-compose.yml
+git clone https://github.com/fdreer/mispesitos.git && cd mispesitos
+docker build -t ghcr.io/fdreer/mispesitos:latest .
 docker compose up -d
 ```
 
 ### Windows (PowerShell)
 
 ```powershell
-mkdir mispesitos; cd mispesitos
-Invoke-WebRequest -Uri https://raw.githubusercontent.com/fdreer/mispesitos/main/docker-compose.yml -OutFile docker-compose.yml
+git clone https://github.com/fdreer/mispesitos.git; cd mispesitos
+docker build -t ghcr.io/fdreer/mispesitos:latest .
 docker compose up -d
 ```
 
@@ -48,7 +48,9 @@ Abrí `http://localhost:3000` y creá la cuenta de administrador. Las contraseñ
 ### Actualizar
 
 ```bash
-docker compose pull && docker compose up -d
+git pull
+docker build -t ghcr.io/fdreer/mispesitos:latest .
+docker compose up -d
 ```
 
 ### Backup
