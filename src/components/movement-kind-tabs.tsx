@@ -36,14 +36,28 @@ export function MovementKindTabs({ kind, query, categories, className }: Props) 
   const usingCurrentDefaultSort =
     query.sort === defaultSortForKind(kind) && query.dir === naturalDir(query.sort)
 
+  const activeIndex = Math.max(
+    TABS.findIndex((tab) => tab.value === kind),
+    0,
+  )
+
   return (
     <nav
       aria-label="Tipo de movimiento"
       className={cn(
-        "grid w-full grid-cols-3 rounded-full border border-foreground/[0.06] bg-foreground/[0.04] p-1 md:max-w-md",
+        "relative grid w-full grid-cols-3 rounded-full border border-foreground/[0.06] bg-foreground/[0.04] p-1 md:max-w-md",
         className,
       )}
     >
+      <div
+        aria-hidden="true"
+        data-testid="movement-kind-indicator"
+        data-active-index={activeIndex}
+        className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-card shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none dark:bg-foreground/[0.12]"
+        style={{
+          transform: `translateX(${activeIndex * 100}%)`,
+        }}
+      />
       {TABS.map((tab) => {
         const active = kind === tab.value
         const sanitized = sanitizeQueryForKind(query, tab.value, categories)
@@ -67,9 +81,9 @@ export function MovementKindTabs({ kind, query, categories, className }: Props) 
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex h-9 items-center justify-center rounded-full px-3 text-sm transition-all",
+              "relative z-10 flex h-9 items-center justify-center rounded-full px-3 text-sm transition-colors",
               active
-                ? "bg-card font-medium text-paper shadow-xs dark:bg-foreground/[0.12]"
+                ? "font-medium text-paper"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
