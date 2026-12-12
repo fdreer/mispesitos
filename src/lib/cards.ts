@@ -274,7 +274,7 @@ export function allocateProportional(totalCents: number, weights: readonly numbe
   })
 
   const leftover = totalCents - parts.reduce((acc, p) => acc + p.floor, 0)
-  const byRemainder = [...parts].sort((a, b) =>
+  const byRemainder = parts.toSorted((a, b) =>
     b.remainder !== a.remainder ? b.remainder - a.remainder : a.index - b.index,
   )
   for (let i = 0; i < leftover; i++) {

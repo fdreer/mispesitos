@@ -378,6 +378,7 @@ export function MovementForm({
             placeholder="0"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return
                 e.preventDefault()
                 descriptionRef.current?.focus()
               }
@@ -421,6 +422,7 @@ export function MovementForm({
             placeholder={kind === "income" ? "Ej. Sueldo" : "Ej. Supermercado"}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return
                 e.preventDefault()
                 document.getElementById(categoryFieldId)?.focus()
               }

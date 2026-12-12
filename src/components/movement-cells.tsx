@@ -173,6 +173,7 @@ function CategoryPopoverBody({
         onChange={(e) => onQueryChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return
             e.preventDefault()
             const first = groups.flatMap((g) => (g.type === "leaf" ? [g.category] : g.options))[0]
             if (first) onChoose(first.id)
@@ -410,6 +411,7 @@ function AmountCell({
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return
               e.preventDefault()
               commit()
             } else if (e.key === "Escape") {
@@ -785,6 +787,7 @@ function TagPopoverBody({
         onChange={(e) => onQueryChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return
             e.preventDefault()
             if (options[0]) addTag(options[0].name)
             else if (canCreate && normalized) addTag(normalized)

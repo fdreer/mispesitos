@@ -210,7 +210,7 @@ function Overview({ views, today }: { views: CardView[]; today: IsoDate }) {
   const toPayArs = toPay.reduce((acc, x) => acc + x.s.totals.arsCents, 0)
   const toPayUsd = toPay.reduce((acc, x) => acc + x.s.totals.usdCents, 0)
   const overdue = toPay.filter((x) => statementState(x.s, today) === "overdue").length
-  const next = [...toPay].sort((a, b) => (a.s.dueDate < b.s.dueDate ? -1 : 1))[0]
+  const next = toPay.toSorted((a, b) => (a.s.dueDate < b.s.dueDate ? -1 : 1))[0]
 
   const openArs = views.reduce((acc, v) => acc + v.open.totals.arsCents, 0)
   const openUsd = views.reduce((acc, v) => acc + v.open.totals.usdCents, 0)
