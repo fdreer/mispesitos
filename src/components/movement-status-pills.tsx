@@ -1,7 +1,6 @@
-import Link from "next/link"
 import { AlertCircle, CheckCircle2, Clock } from "lucide-react"
 
-import { LinkPending } from "@/components/link-pending"
+import { PillLinkTabs } from "@/components/pill-link-tabs"
 import {
   formatCurrencyBucket,
   type FilterTotals,
@@ -58,36 +57,28 @@ export function MovementStatusPills({
   ]
 
   return (
-    <nav
-      aria-label="Estado"
-      className="inline-flex max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] p-0.5 [scrollbar-width:none]"
-    >
-      {options.map((opt) => {
-        const active = query.status === opt.value
+    <PillLinkTabs
+      label="Estado"
+      value={query.status}
+      size="sm"
+      layout="auto"
+      items={options.map((opt) => {
         const Icon = opt.icon
-        return (
-          <Link
-            key={opt.value}
-            href={buildMovementHref(basePath, query, { status: opt.value }, defaultSort, extraParams)}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors",
-              active
-                ? "bg-foreground/[0.08] text-paper shadow-sm"
-                : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground",
-            )}
-          >
-            <LinkPending className="inline-flex items-center gap-1.5">
+        return {
+          value: opt.value,
+          href: buildMovementHref(basePath, query, { status: opt.value }, defaultSort, extraParams),
+          label: (
+            <>
               {Icon && <Icon className={cn("size-3.5", opt.iconClass)} aria-hidden />}
               <span>
                 {opt.label}
                 {opt.count !== undefined ? ` (${opt.count})` : ""}
               </span>
-            </LinkPending>
-          </Link>
-        )
+            </>
+          ),
+        }
       })}
-    </nav>
+    />
   )
 }
 

@@ -21,7 +21,7 @@ import {
   type StatementState,
 } from "@/components/cards/statement-status"
 import { CategoryBadge } from "@/components/category-badge"
-import { LinkPending } from "@/components/link-pending"
+import { PillLinkTabs } from "@/components/pill-link-tabs"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -147,36 +147,31 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
         >
           <ChevronLeft />
         </Link>
-        <ul className="flex min-w-0 gap-0.5 overflow-x-auto rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] p-0.5 [scrollbar-width:none]">
-          {periods.map((p) => {
+        <PillLinkTabs
+          as="div"
+          value={period}
+          size="sm"
+          layout="auto"
+          className="min-w-0"
+          items={periods.map((p) => {
             const pState = stateByPeriod.get(p)
-            const active = p === period
-            return (
-              <li key={p} className="shrink-0">
-                <Link
-                  href={`/tarjetas/${card.id}?periodo=${p}`}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors",
-                    active
-                      ? "bg-foreground/[0.08] text-paper shadow-sm"
-                      : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground",
+            return {
+              value: p,
+              href: `/tarjetas/${card.id}?periodo=${p}`,
+              label: (
+                <>
+                  {pState && STATE_DOT[pState] && (
+                    <span aria-hidden className={cn("size-1.5 rounded-full", STATE_DOT[pState])} />
                   )}
-                >
-                  <LinkPending className="inline-flex items-center gap-1.5">
-                    {pState && STATE_DOT[pState] && (
-                      <span aria-hidden className={cn("size-1.5 rounded-full", STATE_DOT[pState])} />
-                    )}
-                    {formatPeriod(p)}
-                    {pState && STATE_LABEL[pState] && (
-                      <span className="sr-only"> ({STATE_LABEL[pState]})</span>
-                    )}
-                  </LinkPending>
-                </Link>
-              </li>
-            )
+                  {formatPeriod(p)}
+                  {pState && STATE_LABEL[pState] && (
+                    <span className="sr-only"> ({STATE_LABEL[pState]})</span>
+                  )}
+                </>
+              ),
+            }
           })}
-        </ul>
+        />
         <Link
           href={`/tarjetas/${card.id}?periodo=${addPeriods(period, 1)}`}
           aria-label="Resumen siguiente"

@@ -143,7 +143,7 @@ describe("QuickPay", () => {
     )
     expect(screen.queryByText("Honorarios")).toBeNull()
 
-    fireEvent.click(screen.getByRole("radio", { name: "A cobrar · 1" }))
+    fireEvent.click(screen.getByRole("radio", { name: "A cobrar" }))
     const list = screen.getByRole("region", { name: "Diciembre" })
     expect(within(list).getByText("Honorarios")).toBeTruthy()
     expect(screen.queryByText("Luz")).toBeNull()

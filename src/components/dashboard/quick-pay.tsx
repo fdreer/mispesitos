@@ -122,8 +122,8 @@ export function QuickPay({
         value={tab}
         onChange={setTab}
         options={[
-          { value: "pagos", label: `A pagar · ${payments.length}` },
-          { value: "cobros", label: `A cobrar · ${receivables.length}` },
+          { value: "pagos", label: "A pagar" },
+          { value: "cobros", label: "A cobrar" },
         ]}
       />
 

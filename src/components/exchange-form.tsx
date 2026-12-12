@@ -7,7 +7,7 @@ import { DateField } from "@/components/date-field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Segmented } from "@/components/segmented"
 import { useActionSuccess } from "@/hooks/use-action-success"
 import { formatIsoForDisplay, type IsoDate } from "@/lib/dates"
 import { createExchange } from "@/server/actions/movements"
@@ -33,20 +33,15 @@ export function ExchangeForm({ buyRate, sellRate, today }: Props) {
     <form action={action} className="max-w-lg space-y-4 rounded-lg border p-4">
       <input type="hidden" name="direction" value={direction} />
 
-      <ToggleGroup
-        spacing={0}
-        variant="outline"
-        value={[direction]}
-        onValueChange={(v) => v[0] && setDirection(v[0] as "buy" | "sell")}
-        aria-label="Sentido de la operación"
-      >
-        <ToggleGroupItem value="buy" className="data-pressed:text-paper">
-          Comprar dólares
-        </ToggleGroupItem>
-        <ToggleGroupItem value="sell" className="data-pressed:text-paper">
-          Vender dólares
-        </ToggleGroupItem>
-      </ToggleGroup>
+      <Segmented
+        label="Sentido de la operación"
+        value={direction}
+        onChange={setDirection}
+        options={[
+          { value: "buy", label: "Compra" },
+          { value: "sell", label: "Venta" },
+        ]}
+      />
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-1">
