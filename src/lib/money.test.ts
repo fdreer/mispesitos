@@ -3,6 +3,7 @@ import {
   roundCents,
   convertToArs,
   formatAxisPesos,
+  formatAxisPesosCompact,
   formatAmountInput,
   formatMoney,
   parseAmountToCents,
@@ -64,6 +65,25 @@ describe("formatAxisPesos", () => {
 
   it("formatea negativos: la proyección puede quedar bajo cero", () => {
     expect(formatAxisPesos(-45_000)).toBe("-45.000")
+  })
+})
+
+describe("formatAxisPesosCompact", () => {
+  it("abrevia millones en formato es-AR sin decimal innecesario", () => {
+    expect(formatAxisPesosCompact(3_400_000)).toBe("3,4M")
+    expect(formatAxisPesosCompact(1_000_000)).toBe("1M")
+    expect(formatAxisPesosCompact(-2_500_000)).toBe("-2,5M")
+  })
+
+  it("abrevia miles con k", () => {
+    expect(formatAxisPesosCompact(120_000)).toBe("120k")
+    expect(formatAxisPesosCompact(1_500)).toBe("1,5k")
+    expect(formatAxisPesosCompact(-45_000)).toBe("-45k")
+  })
+
+  it("deja los montos chicos sin sufijo", () => {
+    expect(formatAxisPesosCompact(850)).toBe("850")
+    expect(formatAxisPesosCompact(0)).toBe("0")
   })
 })
 

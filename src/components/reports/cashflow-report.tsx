@@ -155,7 +155,13 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
                 No hay períodos para mostrar en el rango elegido.
               </p>
             ) : (
-              <DynamicCashflowChart rows={rows} />
+              <DynamicCashflowChart
+                rows={rows}
+                granularity={view.granularity}
+                interactiveMode="tooltip"
+                balanceHeight={140}
+                flowHeight={104}
+              />
             )}
           </CardContent>
         </Card>

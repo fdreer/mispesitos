@@ -229,78 +229,86 @@ function InstallmentRow({
   }
 
   return (
-    <li className="group flex items-center gap-3 px-3 py-2.5">
+    <li className="group flex items-start gap-2 px-2.5 py-2.5 sm:items-center sm:gap-3 sm:px-3">
       <button
         type="button"
         onClick={() => mark()}
         disabled={pending || done}
         aria-label={`Marcar ${verb} hoy: ${item.description}, cuota ${item.number}`}
         title={`Marcar ${verb} hoy`}
-        className={cn(
-          "flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default",
-          done
-            ? "border-pulse-green bg-pulse-green text-void"
-            : "border-smoke text-transparent hover:border-pulse-green hover:text-pulse-green",
-        )}
+        className="group/check -m-2 mt-0.5 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default sm:mt-0"
       >
-        <Check className="size-3" strokeWidth={3} aria-hidden />
+        <span
+          className={cn(
+            "flex size-5 items-center justify-center rounded-full border transition-colors",
+            done
+              ? "border-pulse-green bg-pulse-green text-void"
+              : "border-smoke text-transparent group-hover/check:border-pulse-green group-hover/check:text-pulse-green",
+          )}
+        >
+          <Check className="size-3" strokeWidth={3} aria-hidden />
+        </span>
       </button>
 
-      <div className={cn("min-w-0 flex-1 transition-opacity", done && "opacity-50")}>
-        <p className={cn("truncate text-sm text-paper", done && "line-through")}>
-          {item.description}
-        </p>
-        <p className="text-muted-foreground truncate text-xs">
-          Cuota {item.number} · <DueLine dueDate={item.dueDate} today={today} />
-        </p>
-        {error && <p className="text-destructive text-xs">{error}</p>}
+      <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+        <div className={cn("min-w-0 flex-1 transition-opacity", done && "opacity-50")}>
+          <p className={cn("text-sm text-paper sm:truncate", done && "line-through")}>
+            {item.description}
+          </p>
+          <p className="text-muted-foreground text-xs sm:truncate">
+            Cuota {item.number} · <DueLine dueDate={item.dueDate} today={today} />
+          </p>
+          {error && <p className="text-destructive text-xs">{error}</p>}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 sm:shrink-0 sm:justify-end sm:gap-3">
+          <span
+            className={cn(
+              "shrink-0 text-sm tabular-nums",
+              done ? "text-muted-foreground" : isIncome ? "text-pulse-green" : "text-foreground",
+            )}
+          >
+            {formatMoney(item.amountCents, item.currency, item.currency === "USD" ? 2 : 0)}
+          </span>
+
+          <Popover open={dateOpen} onOpenChange={setDateOpen}>
+            <PopoverTrigger
+              render={
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  disabled={pending || done}
+                  className="text-muted-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 sm:data-popup-open:opacity-100"
+                  aria-label={`Elegir fecha de ${isIncome ? "cobro" : "pago"}: ${item.description}, cuota ${item.number}`}
+                />
+              }
+            >
+              <CalendarIcon />
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="end">
+              {dateOpen && (
+                <>
+                  <p className="text-muted-foreground px-3 pt-3 text-xs">
+                    ¿Qué día {isIncome ? "la cobraste" : "la pagaste"}?
+                  </p>
+                  <DynamicCalendar
+                    mode="single"
+                    locale={es}
+                    defaultMonth={todayDate}
+                    disabled={{ after: todayDate }}
+                    onSelect={(d) => {
+                      if (!d) return
+                      setDateOpen(false)
+                      mark(dateToIso(d))
+                    }}
+                  />
+                </>
+              )}
+            </PopoverContent>
+          </Popover>
+        </div>
       </div>
-
-      <span
-        className={cn(
-          "shrink-0 text-sm tabular-nums",
-          done ? "text-muted-foreground" : isIncome ? "text-pulse-green" : "text-foreground",
-        )}
-      >
-        {formatMoney(item.amountCents, item.currency, item.currency === "USD" ? 2 : 0)}
-      </span>
-
-      <Popover open={dateOpen} onOpenChange={setDateOpen}>
-        <PopoverTrigger
-          render={
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              disabled={pending || done}
-              className="text-muted-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 sm:data-popup-open:opacity-100"
-              aria-label={`Elegir fecha de ${isIncome ? "cobro" : "pago"}: ${item.description}, cuota ${item.number}`}
-            />
-          }
-        >
-          <CalendarIcon />
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="end">
-          {dateOpen && (
-            <>
-              <p className="text-muted-foreground px-3 pt-3 text-xs">
-                ¿Qué día {isIncome ? "la cobraste" : "la pagaste"}?
-              </p>
-              <DynamicCalendar
-                mode="single"
-                locale={es}
-                defaultMonth={todayDate}
-                disabled={{ after: todayDate }}
-                onSelect={(d) => {
-                  if (!d) return
-                  setDateOpen(false)
-                  mark(dateToIso(d))
-                }}
-              />
-            </>
-          )}
-        </PopoverContent>
-      </Popover>
     </li>
   )
 }
@@ -319,61 +327,65 @@ function StatementRow({
   const onlyUsd = item.arsCents === 0 && item.usdCents > 0
 
   return (
-    <li className="flex items-center gap-3 px-3 py-2.5">
-      <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">
+    <li className="flex items-start gap-2 px-2.5 py-2.5 sm:items-center sm:gap-3 sm:px-3">
+      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center text-muted-foreground sm:mt-0">
         <CreditCard className="size-4" aria-hidden />
       </span>
 
-      <div className="min-w-0 flex-1">
-        <Link href={href} className="block truncate text-sm text-paper hover:underline">
-          {item.cardName} · resumen {formatPeriod(item.period)}
-        </Link>
-        <p className="text-muted-foreground truncate text-xs">
-          <DueLine dueDate={item.dueDate} today={today} />
-          {item.closingDate !== null && !payable && ` · cierra ${shortDate(item.closingDate)}`}
-        </p>
-      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+        <div className="min-w-0 flex-1">
+          <Link href={href} className="block text-sm text-paper hover:underline sm:truncate">
+            {item.cardName} · resumen {formatPeriod(item.period)}
+          </Link>
+          <p className="text-muted-foreground text-xs sm:truncate">
+            <DueLine dueDate={item.dueDate} today={today} />
+            {item.closingDate !== null && !payable && ` · cierra ${shortDate(item.closingDate)}`}
+          </p>
+        </div>
 
-      <span className="shrink-0 text-right text-sm tabular-nums">
-        <span className="block">
-          {onlyUsd ? formatMoney(item.usdCents, "USD") : formatMoney(item.arsCents, "ARS", 0)}
-        </span>
-        {!onlyUsd && item.usdCents > 0 && (
-          <span className="text-muted-foreground block text-xs">
-            + {formatMoney(item.usdCents, "USD")}
+        <div className="flex items-center justify-between gap-2 sm:shrink-0 sm:justify-end sm:gap-3">
+          <span className="shrink-0 text-left text-sm tabular-nums sm:text-right">
+            <span className="block">
+              {onlyUsd ? formatMoney(item.usdCents, "USD") : formatMoney(item.arsCents, "ARS", 0)}
+            </span>
+            {!onlyUsd && item.usdCents > 0 && (
+              <span className="text-muted-foreground block text-xs">
+                + {formatMoney(item.usdCents, "USD")}
+              </span>
+            )}
           </span>
-        )}
-      </span>
 
-      {payable && item.closingDate !== null ? (
-        <PayStatementButton
-          size="sm"
-          label="Pagar"
-          statement={{
-            id: item.id,
-            cardId: item.cardId,
-            cardName: item.cardName,
-            period: item.period,
-            closingDate: item.closingDate,
-            dueDate: item.dueDate,
-            paidDate: null,
-            arsCents: item.arsCents,
-            usdCents: item.usdCents,
-            count: item.count,
-          }}
-          today={today}
-          officialSellRate={context.officialSellRate}
-          suggestedBuyRate={context.suggestedBuyRate}
-          usdBalanceCents={context.usdBalanceCents}
-        />
-      ) : (
-        <Link
-          href={href}
-          className={cn(buttonVariants({ size: "sm", variant: "ghost" }), "text-muted-foreground")}
-        >
-          Ver
-        </Link>
-      )}
+          {payable && item.closingDate !== null ? (
+            <PayStatementButton
+              size="sm"
+              label="Pagar"
+              statement={{
+                id: item.id,
+                cardId: item.cardId,
+                cardName: item.cardName,
+                period: item.period,
+                closingDate: item.closingDate,
+                dueDate: item.dueDate,
+                paidDate: null,
+                arsCents: item.arsCents,
+                usdCents: item.usdCents,
+                count: item.count,
+              }}
+              today={today}
+              officialSellRate={context.officialSellRate}
+              suggestedBuyRate={context.suggestedBuyRate}
+              usdBalanceCents={context.usdBalanceCents}
+            />
+          ) : (
+            <Link
+              href={href}
+              className={cn(buttonVariants({ size: "sm", variant: "ghost" }), "text-muted-foreground")}
+            >
+              Ver
+            </Link>
+          )}
+        </div>
+      </div>
     </li>
   )
 }

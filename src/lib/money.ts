@@ -52,8 +52,20 @@ export function formatSignedMoney(
 }
 
 const AXIS_FORMATTER = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 })
+const AXIS_COMPACT_FORMATTER = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 })
 
 export function formatAxisPesos(pesos: number): string {
+  return AXIS_FORMATTER.format(pesos)
+}
+
+export function formatAxisPesosCompact(pesos: number): string {
+  const abs = Math.abs(pesos)
+  if (abs >= 1_000_000) {
+    return `${AXIS_COMPACT_FORMATTER.format(pesos / 1_000_000)}M`
+  }
+  if (abs >= 1_000) {
+    return `${AXIS_COMPACT_FORMATTER.format(pesos / 1_000)}k`
+  }
   return AXIS_FORMATTER.format(pesos)
 }
 

@@ -26,7 +26,7 @@ export const DynamicCashflowChart = dynamic(
   () => import("@/components/reports/report-charts").then((m) => m.CashflowChart),
   {
     ssr: false,
-    loading: () => <ChartSkeleton className="h-[260px]" />,
+    loading: () => <ChartSkeleton className="h-[216px]" />,
   },
 )
 

@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 
-import { CategoryPie } from "@/components/dashboard/charts"
+import { CategoryPie, formatMonthTick } from "@/components/dashboard/charts"
 
 global.ResizeObserver ??= class {
   observe() {}
@@ -64,5 +64,18 @@ describe("CategoryPie", () => {
     expect(within(desglose).getByText("Alquiler")).toBeTruthy()
     expect(within(desglose).getByText("Expensas")).toBeTruthy()
     expect(screen.queryByRole("button", { name: /Ocio/ })).toBeNull()
+  })
+})
+
+describe("formatMonthTick", () => {
+  it("convierte YYYY-MM a mes corto en español y agrega año corto en enero", () => {
+    expect(formatMonthTick("2026-01")).toBe("Ene 26")
+    expect(formatMonthTick("2026-02")).toBe("Feb")
+    expect(formatMonthTick("2026-05")).toBe("May")
+    expect(formatMonthTick("2026-12")).toBe("Dic")
+  })
+
+  it("devuelve el valor original si no tiene formato YYYY-MM", () => {
+    expect(formatMonthTick("otro")).toBe("otro")
   })
 })

@@ -1,15 +1,9 @@
 import Link from "next/link"
-import { ArrowUpRight, Info } from "lucide-react"
+import { ArrowUpRight } from "lucide-react"
 
 import { shortDate } from "@/components/cards/statement-status"
 import { InfoHint } from "@/components/info-hint"
 import { CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import { formatPeriod } from "@/lib/cards"
 import type { CommittedFunds, NextCardDue } from "@/lib/dashboard-view"
 import { diffDaysIso, formatRelativeDue, type IsoDate } from "@/lib/dates"
@@ -74,7 +68,7 @@ function KpiCard({
     <div
       data-slot="kpi-card"
       className={cn(
-        "group relative flex min-h-[84px] w-[160px] shrink-0 flex-col justify-between rounded-md border border-border bg-card px-3 py-2.5 text-card-foreground",
+        "group relative flex min-h-[84px] w-full min-w-0 flex-col justify-between rounded-md border border-border bg-card px-3 py-2.5 text-card-foreground",
         href &&
           "transition-colors hover:border-smoke has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring",
       )}
@@ -82,20 +76,15 @@ function KpiCard({
       <div className="flex items-center justify-between gap-2">
         <div
           data-slot="card-title"
-          className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium"
+          className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs font-medium"
         >
           <span className="truncate">{title}</span>
-          <Tooltip>
-            <TooltipTrigger
-              aria-label={`Más información sobre ${title}`}
-              className="text-muted-foreground/70 hover:text-foreground focus-visible:ring-ring/50 relative z-10 -m-1 inline-flex shrink-0 cursor-pointer rounded-sm p-1 transition-colors outline-none focus-visible:ring-2"
-            >
-              <Info className="size-3.5" />
-            </TooltipTrigger>
-            <TooltipContent align="start" side="top">
-              {tooltip}
-            </TooltipContent>
-          </Tooltip>
+          <InfoHint
+            label={`Más información sobre ${title}`}
+            className="text-muted-foreground/70 relative z-10 shrink-0 rounded-sm focus-visible:ring-2"
+          >
+            {tooltip}
+          </InfoHint>
         </div>
 
         {href && (
@@ -165,9 +154,8 @@ export function KeyFigures({
   paymentsThisMonth,
 }: Props) {
   return (
-    <TooltipProvider>
-      <div className="flex flex-wrap gap-2.5">
-        <KpiCard
+    <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <KpiCard
           title="Disponible hoy"
           value={
             consolidatedArsCents === null
@@ -262,9 +250,8 @@ export function KeyFigures({
               )}
             </div>
           }
-        />
-      </div>
-    </TooltipProvider>
+      />
+    </div>
   )
 }
 

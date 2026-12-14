@@ -24,7 +24,7 @@ import {
 import { categoryHue, hueColor } from "@/lib/category-color"
 import type { SpendGroup } from "@/lib/category-tree"
 import type { MonthlyBarPoint } from "@/lib/dashboard-view"
-import { formatAxisPesos, formatMoney, type Currency } from "@/lib/money"
+import { formatAxisPesosCompact, formatMoney, type Currency } from "@/lib/money"
 import { cn } from "@/lib/utils"
 
 const MONTHLY_CONFIG = {
@@ -38,6 +38,30 @@ const CURRENCY_OPTIONS = [
   { value: "ARS", label: "$" },
   { value: "USD", label: "US$" },
 ] as const
+
+const SHORT_MONTHS = [
+  "Ene",
+  "Feb",
+  "Mar",
+  "Abr",
+  "May",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dic",
+] as const
+
+export function formatMonthTick(month: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(month)
+  if (!match) return month
+  const idx = Number(match[2]) - 1
+  const label = SHORT_MONTHS[idx]
+  if (!label) return month
+  return idx === 0 ? `${label} ${match[1].slice(2)}` : label
+}
 
 const groupColor = (g: { name: string; hue: number | null }) =>
   hueColor(g.hue ?? categoryHue(g.name))
@@ -148,7 +172,7 @@ function CategoryBreakdown({
             />
             <span className="min-w-0 flex-1 truncate text-left">{group.name}</span>
             <span className="text-muted-foreground tabular-nums">{percent(group.arsCents)}%</span>
-            <span className="w-28 text-right font-mono tabular-nums">
+            <span className="w-auto min-w-[5.5rem] text-right font-mono tabular-nums sm:w-28">
               {formatMoney(group.arsCents, currency)}
             </span>
           </>
@@ -176,12 +200,12 @@ function CategoryBreakdown({
               </div>
             )}
             {expandable && isOpen && (
-              <ul id={detailsId} className="pb-2 pl-10">
+              <ul id={detailsId} className="pb-2 pl-7 sm:pl-10">
                 {group.children.map((child) => (
                   <li key={child.name} className="flex min-h-8 items-center gap-2 text-muted-foreground">
                     <span className="min-w-0 flex-1 truncate">{child.name}</span>
                     <span className="tabular-nums">{percent(child.arsCents)}%</span>
-                    <span className="w-28 text-right font-mono tabular-nums">
+                    <span className="w-auto min-w-[5.5rem] text-right font-mono tabular-nums sm:w-28">
                       {formatMoney(child.arsCents, currency)}
                     </span>
                   </li>
@@ -227,13 +251,20 @@ export const MonthlyBars = memo(function MonthlyBars({
       <ChartContainer config={MONTHLY_CONFIG} className="aspect-auto h-[220px] w-full">
         <BarChart data={chartData}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
-          <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tick={AXIS_TICK} />
+          <XAxis
+            dataKey="month"
+            tickLine={false}
+            axisLine={false}
+            tickMargin={8}
+            tick={AXIS_TICK}
+            tickFormatter={formatMonthTick}
+          />
           <YAxis
-            width={80}
+            width={52}
             tickLine={false}
             axisLine={false}
             tick={AXIS_TICK}
-            tickFormatter={formatAxisPesos}
+            tickFormatter={formatAxisPesosCompact}
           />
           <ChartTooltip content={<ChartTooltipContent formatter={formatter} />} />
           <ChartLegend content={<ChartLegendContent />} />

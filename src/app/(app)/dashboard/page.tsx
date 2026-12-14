@@ -6,7 +6,14 @@ import { KeyFigures } from "@/components/dashboard/balance-cards"
 import { FundsFlow } from "@/components/dashboard/funds-flow"
 import { QuickPay } from "@/components/dashboard/quick-pay"
 import { InfoHint } from "@/components/info-hint"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import { buildDashboardView, isUpcomingStatement } from "@/lib/dashboard-view"
 import { addMonthsClamped, monthKey, todayInAr } from "@/lib/dates"
 import { formatMoney } from "@/lib/money"
@@ -23,10 +30,12 @@ const LINK_CLASS =
 
 function ChartCardHeader({
   title,
+  subtitle,
   action,
   children,
 }: {
   title: string
+  subtitle?: string
   action?: React.ReactNode
   children: React.ReactNode
 }) {
@@ -36,6 +45,7 @@ function ChartCardHeader({
         {title}
         <InfoHint label={`Cómo se calcula: ${title}`}>{children}</InfoHint>
       </CardTitle>
+      {subtitle && <CardDescription className="text-xs">{subtitle}</CardDescription>}
       {action && <CardAction>{action}</CardAction>}
     </CardHeader>
   )
@@ -96,7 +106,8 @@ async function DashboardMain({ today, historyFrom }: { today: string; historyFro
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start xl:grid-cols-[minmax(0,1fr)_400px]">
         <Card size="sm">
           <ChartCardHeader
-            title={`Flujo de fondos · próximos ${HORIZON_MONTHS} meses`}
+            title="Flujo de fondos"
+            subtitle={`Próximos ${HORIZON_MONTHS} meses`}
             action={
               <Link href="/informes?tab=flujo" className={LINK_CLASS}>
                 Ver informe
@@ -164,7 +175,7 @@ async function DashboardAnalysis({ today, historyFrom }: { today: string; histor
       </h2>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card size="sm">
-          <ChartCardHeader title="Gastos de este mes, por categoría">
+          <ChartCardHeader title="Gastos de este mes" subtitle="Por categoría">
             Suma lo que pagaste este mes, por la fecha de pago de cada cuota, separado por moneda.
             Un resumen de tarjeta pagado con pesos cuenta en pesos; pagado con dólares, en dólares.
           </ChartCardHeader>
@@ -175,7 +186,8 @@ async function DashboardAnalysis({ today, historyFrom }: { today: string; histor
 
         <Card size="sm">
           <ChartCardHeader
-            title={`Cobrado y pagado · últimos ${HISTORY_MONTHS} meses`}
+            title="Cobrado y pagado"
+            subtitle={`Últimos ${HISTORY_MONTHS} meses`}
             action={
               <Link href="/informes?tab=ingresos-gastos" className={LINK_CLASS}>
                 Ver informe
@@ -211,13 +223,13 @@ async function DashboardAnalysis({ today, historyFrom }: { today: string; histor
 function DashboardMainSkeleton() {
   return (
     <div className="space-y-6" aria-hidden>
-      <div className="flex flex-wrap gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-[84px] w-[160px] shrink-0 animate-pulse rounded-md bg-foreground/[0.03]" />
+          <div key={i} className="h-[84px] w-full min-w-0 animate-pulse rounded-md bg-foreground/[0.03]" />
         ))}
       </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
-        <div className="h-[520px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+        <div className="h-[360px] animate-pulse rounded-xl bg-foreground/[0.03] lg:h-[520px]" />
         <div className="h-[520px] animate-pulse rounded-xl bg-foreground/[0.03]" />
       </div>
     </div>
