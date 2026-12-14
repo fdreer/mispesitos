@@ -83,7 +83,7 @@ export function MovementForm({
   movement,
   cards = [],
   suggestions = [],
-  availableTags,
+  availableTags = [],
   onSaved,
 }: Props) {
   const [state, action, pending] = useActionState(
@@ -473,21 +473,19 @@ export function MovementForm({
           {errors.date && <p className="text-destructive text-xs">{errors.date[0]}</p>}
         </div>
 
-        {availableTags !== undefined && (
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor={tagsId} className="gap-1">
-              Etiquetas <span className="font-normal text-muted-foreground">(opcional)</span>
-            </Label>
-            <TagInput
-              id={tagsId}
-              value={tags}
-              onChange={setTags}
-              availableTags={availableTags}
-              invalid={errors.tags !== undefined}
-            />
-            {errors.tags && <p className="text-destructive text-xs">{errors.tags[0]}</p>}
-          </div>
-        )}
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor={tagsId} className="gap-1">
+            Etiquetas <span className="font-normal text-muted-foreground">(opcional)</span>
+          </Label>
+          <TagInput
+            id={tagsId}
+            value={tags}
+            onChange={setTags}
+            availableTags={availableTags}
+            invalid={errors.tags !== undefined}
+          />
+          {errors.tags && <p className="text-destructive text-xs">{errors.tags[0]}</p>}
+        </div>
       </div>
 
       {/* Medio de pago (§1.4 del plan v2). Sin tarjetas cargadas no aparece:

@@ -519,9 +519,9 @@ describe("MovementForm, el formulario de carga", () => {
     expect(onSaved).toHaveBeenCalledTimes(1)
   })
 
-  it("no muestra etiquetas cuando no se pasan availableTags (como en QuickAddSheet)", () => {
+  it("muestra el campo de etiquetas aunque no se pasen availableTags", () => {
     alta()
-    expect(screen.queryByLabelText(/Etiquetas/)).toBeNull()
+    expect(screen.getByLabelText(/Etiquetas/)).toBeTruthy()
   })
 
   it("permite elegir etiquetas existentes, crear nuevas al vuelo y quitar chips", () => {

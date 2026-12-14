@@ -8,7 +8,7 @@ import type { IsoDate } from "@/lib/dates"
 import { defaultQuickAddKind, QUICK_ADD_EVENT } from "@/lib/mobile-nav"
 import { loadQuickAddData } from "@/server/actions/quick-add"
 import type { CardOption, DescriptionSuggestion } from "@/server/card-queries"
-import type { Category } from "@/server/queries"
+import type { Category, TagSummary } from "@/server/queries"
 
 const QuickAddSheetContent = dynamic(
   () => import("@/components/quick-add-sheet-content").then((m) => m.QuickAddSheetContent),
@@ -18,6 +18,7 @@ const QuickAddSheetContent = dynamic(
 export type QuickAddData = {
   expenseCategories: Category[]
   incomeCategories: Category[]
+  tags: TagSummary[]
   cards: CardOption[]
   expenseSuggestions: DescriptionSuggestion[]
   incomeSuggestions: DescriptionSuggestion[]

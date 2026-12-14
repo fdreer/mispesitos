@@ -54,6 +54,7 @@ export function QuickAddSheetContent({
             categories={kind === "income" ? data.incomeCategories : data.expenseCategories}
             cards={kind === "expense" ? data.cards : []}
             suggestions={kind === "income" ? data.incomeSuggestions : data.expenseSuggestions}
+            availableTags={data.tags}
             today={data.today}
             onSaved={() => onOpenChange(false)}
           />

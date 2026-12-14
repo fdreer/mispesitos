@@ -8,7 +8,7 @@ import { withUser, type Tx } from "@/db/client"
 import { cardStatement, creditCard, installment, movement } from "@/db/schema"
 import { addPeriods, type KnownStatement, type StatementSummary } from "@/lib/cards"
 import { monthKey, type IsoDate } from "@/lib/dates"
-import { selectCategories } from "@/server/queries"
+import { selectCategories, selectUserTags } from "@/server/queries"
 
 export type CreditCard = Omit<typeof creditCard.$inferSelect, "userId">
 export type CardSummary = { id: string; name: string; archived: boolean }
@@ -370,9 +370,10 @@ export const getQuickAddCatalogs = cache(async function getQuickAddCatalogs(
 ) {
   const desde = addPeriods(monthKey(today), -13)
   return withUser(userId, async (tx) => {
-    const [categories, tarjetas, resumenes, expenseSuggestions, incomeSuggestions] =
+    const [categories, tags, tarjetas, resumenes, expenseSuggestions, incomeSuggestions] =
       await Promise.all([
         selectCategories(tx, userId, undefined, true),
+        selectUserTags(tx, userId),
         tx
           .select(CARD_OPTION_COLS)
           .from(creditCard)
@@ -398,6 +399,7 @@ export const getQuickAddCatalogs = cache(async function getQuickAddCatalogs(
     return {
       expenseCategories: categories.filter((c) => c.kind === "expense"),
       incomeCategories: categories.filter((c) => c.kind === "income"),
+      tags,
       cards,
       expenseSuggestions,
       incomeSuggestions,

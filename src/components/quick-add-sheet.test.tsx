@@ -59,6 +59,7 @@ const incomeCategories: Category[] = [
 const data = {
   expenseCategories,
   incomeCategories,
+  tags: [{ id: "t1", name: "auto" }],
   cards: [],
   expenseSuggestions: [],
   incomeSuggestions: [],
@@ -86,6 +87,23 @@ describe("QuickAddSheet", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: "Ingreso" }))
     expect(screen.getByRole("heading", { name: "Nuevo ingreso" })).toBeTruthy()
+  })
+
+  it("muestra el campo de etiquetas y sugiere las existentes en Egreso e Ingreso", async () => {
+    loadQuickAddData.mockResolvedValue(data)
+    render(<QuickAddSheet />)
+
+    act(() => {
+      openQuickAddSheet()
+    })
+    const expenseTags = await screen.findByLabelText(/Etiquetas/)
+    fireEvent.focus(expenseTags)
+    expect(screen.getByRole("option", { name: "auto" })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole("radio", { name: "Ingreso" }))
+    const incomeTags = screen.getByLabelText(/Etiquetas/)
+    fireEvent.focus(incomeTags)
+    expect(screen.getByRole("option", { name: "auto" })).toBeTruthy()
   })
 
   it("arranca en modo Ingreso cuando se dispara desde /movimientos?tipo=income", async () => {
