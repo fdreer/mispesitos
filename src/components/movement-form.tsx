@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
-import { Minus, Plus } from "lucide-react"
+import { CalendarClock, CheckCircle2, ChevronDown, Clock, Minus, Plus } from "lucide-react"
 
 import type { ActionResult } from "@/server/actions/result"
 
@@ -346,27 +346,35 @@ export function MovementForm({
       {/* El error general arriba (§5.2). Si la acción marcó campos, cada uno
           lleva el suyo al lado y acá sólo se avisa que hay que mirarlos. */}
       {state && !state.ok && (
-        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p
+          role="alert"
+          className="rounded-lg border border-destructive/20 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
+        >
           {hasFieldErrors ? "Revisá los campos marcados." : state.message}
         </p>
       )}
 
       {/* Importe primero (§5.2) y como protagonista: es lo único que siempre
           hay que escribir, y con el foco puesto el diálogo arranca listo para
-          tipear. Sin caja: una línea de base que se enciende con el foco. */}
+          tipear. */}
       <div className="space-y-1.5">
         <Label htmlFor={amountId} className="sr-only">
           Importe
         </Label>
         <div
           className={cn(
-            "flex items-center gap-3 border-b pb-2 transition-colors",
+            "flex items-center gap-3 rounded-xl border bg-foreground/[0.02] px-4 py-3 transition-colors",
             errors.amountCents
-              ? "border-destructive/70"
-              : "border-foreground/10 focus-within:border-primary/70",
+              ? "border-destructive/60 bg-destructive/[0.03]"
+              : "border-foreground/[0.08] focus-within:border-foreground/25 focus-within:bg-foreground/[0.03]",
           )}
         >
-          <span className="shrink-0 text-2xl font-medium text-muted-foreground tabular-nums">
+          <span
+            className={cn(
+              "shrink-0 text-xl font-medium tabular-nums transition-colors",
+              totalCents > 0 ? "text-foreground/70" : "text-muted-foreground/70",
+            )}
+          >
             {currency === "USD" ? "US$" : "$"}
           </span>
           <input
@@ -391,7 +399,7 @@ export function MovementForm({
             onChange={(e) => setAmount(formatAmountInput(e.target.value, amount))}
             required
             aria-invalid={errors.amountCents !== undefined}
-            className="h-12 w-full min-w-0 flex-1 bg-transparent text-[2rem] leading-none font-semibold tracking-tight text-paper tabular-nums outline-none placeholder:text-smoke"
+            className="h-11 w-full min-w-0 flex-1 bg-transparent text-[2rem] leading-none font-semibold tracking-tight text-paper tabular-nums outline-none placeholder:text-smoke sm:text-[2.25rem]"
           />
           <Segmented
             label="Moneda"
@@ -408,9 +416,11 @@ export function MovementForm({
         {errors.amountCents && <p className="text-destructive text-xs">{errors.amountCents[0]}</p>}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-3.5 sm:grid-cols-2">
         <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor={descriptionId}>Descripción</Label>
+          <Label htmlFor={descriptionId} className="text-xs font-medium text-muted-foreground">
+            Descripción
+          </Label>
           <Input
             ref={descriptionRef}
             id={descriptionId}
@@ -444,7 +454,9 @@ export function MovementForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor={categoryFieldId}>Categoría</Label>
+          <Label htmlFor={categoryFieldId} className="text-xs font-medium text-muted-foreground">
+            Categoría
+          </Label>
           {/* Editando arranca en la del movimiento, que puede ser una archivada:
               el selector la sigue ofreciendo (`keepId`). Sin eso, abrir el
               diálogo de un movimiento viejo lo movía de categoría con sólo
@@ -461,7 +473,9 @@ export function MovementForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor={dateId}>{isCard ? "Fecha de la compra" : "Fecha"}</Label>
+          <Label htmlFor={dateId} className="text-xs font-medium text-muted-foreground">
+            {isCard ? "Fecha de la compra" : "Fecha"}
+          </Label>
           <DateField
             id={dateId}
             hiddenName="date"
@@ -474,8 +488,8 @@ export function MovementForm({
         </div>
 
         <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor={tagsId} className="gap-1">
-            Etiquetas <span className="font-normal text-muted-foreground">(opcional)</span>
+          <Label htmlFor={tagsId} className="gap-1 text-xs font-medium text-muted-foreground">
+            Etiquetas <span className="font-normal text-muted-foreground/70">(opcional)</span>
           </Label>
           <TagInput
             id={tagsId}
@@ -491,8 +505,8 @@ export function MovementForm({
       {/* Medio de pago (§1.4 del plan v2). Sin tarjetas cargadas no aparece:
           sería una pregunta con una sola respuesta. */}
       {kind === "expense" && cardChoices.length > 0 && (
-        <div className="space-y-2">
-          <p aria-hidden className="text-xs text-muted-foreground">
+        <div className="space-y-2.5 border-t border-foreground/[0.06] pt-4">
+          <p aria-hidden className="text-xs font-medium text-muted-foreground">
             Medio de pago
           </p>
           <PaymentMethodPills value={cardId} onChange={setCardId} cards={cardChoices} />
@@ -500,10 +514,16 @@ export function MovementForm({
               sin esperar a cargar el importe. Sale de `assignStatements`, lo
               mismo que guarda la acción. */}
           {card && statementPlan?.[0] && (
-            <p className="text-muted-foreground text-xs" aria-live="polite">
-              {count > 1 ? "Primer resumen" : "Resumen"} {formatPeriod(statementPlan[0].period)} ·
-              cierra el {formatShortDate(statementPlan[0].closingDate, today)} · vence el{" "}
-              {formatShortDate(statementPlan[0].dueDate, today)}
+            <p
+              className="flex items-center gap-2 rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-3 py-2 text-xs text-muted-foreground tabular-nums"
+              aria-live="polite"
+            >
+              <CalendarClock aria-hidden className="size-3.5 shrink-0 text-foreground/60" />
+              <span>
+                {count > 1 ? "Primer resumen" : "Resumen"} {formatPeriod(statementPlan[0].period)} ·
+                cierra el {formatShortDate(statementPlan[0].closingDate, today)} · vence el{" "}
+                {formatShortDate(statementPlan[0].dueDate, today)}
+              </span>
             </p>
           )}
           {errors.creditCardId && (
@@ -518,13 +538,27 @@ export function MovementForm({
       {canSettle && (
         <label
           htmlFor={settledId}
-          className="flex cursor-pointer items-center gap-3 rounded-lg bg-foreground/[0.03] px-3.5 py-3 transition-colors hover:bg-foreground/[0.05]"
+          className={cn(
+            "flex cursor-pointer items-center gap-3 rounded-xl border border-foreground/[0.07] bg-foreground/[0.02] px-3.5 py-3 transition-colors",
+            isFutureDate ? "opacity-80" : "hover:border-foreground/[0.12] hover:bg-foreground/[0.035]",
+          )}
         >
+          <span
+            aria-hidden
+            className={cn(
+              "flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors",
+              isSettled
+                ? "bg-pulse-green/12 text-pulse-green"
+                : "bg-ember-orange/12 text-ember-orange",
+            )}
+          >
+            {isSettled ? <CheckCircle2 className="size-3.5" /> : <Clock className="size-3.5" />}
+          </span>
           <div className="min-w-0 flex-1">
-            <span className="block text-sm text-foreground">
+            <span className="block text-sm font-medium text-foreground">
               {kind === "income" ? "Ya está cobrado" : "Ya está pagado"}
             </span>
-            <span className="block text-xs text-muted-foreground">
+            <span className="block text-xs text-muted-foreground tabular-nums">
               {isFutureDate
                 ? kind === "income"
                   ? "Con fecha futura queda pendiente de cobro"
@@ -554,10 +588,12 @@ export function MovementForm({
       )}
 
       {kind === "expense" && !isSettled && (
-        <div className="space-y-1.5">
-          <Label htmlFor={countId}>Cuotas</Label>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex h-9 items-center rounded-lg bg-foreground/[0.04] p-0.5">
+        <div className="space-y-2">
+          <Label htmlFor={countId} className="text-xs font-medium text-muted-foreground">
+            Cuotas
+          </Label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex h-9 items-center rounded-lg border border-foreground/[0.08] bg-foreground/[0.02] p-0.5">
               <Button
                 type="button"
                 variant="ghost"
@@ -603,10 +639,10 @@ export function MovementForm({
                     aria-label={n === 1 ? "1 cuota" : `${n} cuotas`}
                     onClick={() => setCount(n)}
                     className={cn(
-                      "h-8 min-w-9 cursor-pointer rounded-full px-3 text-xs font-medium tabular-nums transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      "h-8 min-w-9 cursor-pointer rounded-full border px-3 text-xs font-medium tabular-nums transition-all duration-150 outline-none active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50",
                       on
-                        ? "bg-paper text-void"
-                        : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground",
+                        ? "border-transparent bg-paper text-void shadow-xs"
+                        : "border-foreground/[0.08] bg-foreground/[0.02] text-muted-foreground hover:border-foreground/15 hover:bg-foreground/[0.05] hover:text-foreground",
                     )}
                   >
                     {n}
@@ -624,21 +660,25 @@ export function MovementForm({
       )}
 
       {totalCents > 0 && !isSettled && (
-        <div className="space-y-3 rounded-lg bg-foreground/[0.03] px-3.5 py-3">
+        <div className="space-y-3 rounded-xl border border-foreground/[0.07] bg-foreground/[0.02] px-3.5 py-3">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm text-foreground" aria-live="polite">
+              <p className="truncate text-sm font-medium text-foreground tabular-nums" aria-live="polite">
                 {planSummary(installmentCents, dueDatesForSummary, currency, today)}
               </p>
             </div>
             <button
               type="button"
-              className="shrink-0 cursor-pointer rounded-md px-1.5 py-1 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-paper focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors outline-none hover:bg-foreground/[0.05] hover:text-paper focus-visible:ring-3 focus-visible:ring-ring/50"
               aria-expanded={showRows}
               aria-controls={rowsId}
               onClick={() => setPlanOpen((o) => !o)}
             >
               {showRows ? "Ocultar cuotas" : "Editar cuotas"}
+              <ChevronDown
+                aria-hidden
+                className={cn("size-3.5 transition-transform duration-150", showRows && "rotate-180")}
+              />
             </button>
           </div>
 
@@ -658,11 +698,11 @@ export function MovementForm({
               id={rowsId}
               // Sin scroll propio: el cuerpo del modal ya scrollea, y dos
               // barras anidadas se pelean por la rueda.
-              className="space-y-1.5 border-t border-foreground/[0.06] pt-3"
+              className="space-y-2 border-t border-foreground/[0.06] pt-3"
             >
               {rows.map((row, index) => (
                 <div key={index} className="flex items-center gap-2">
-                  <span className="text-muted-foreground w-5 shrink-0 text-center text-xs tabular-nums">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-foreground/[0.04] text-[11px] font-medium text-muted-foreground tabular-nums">
                     {index + 1}
                   </span>
                   {/* El que viaja: centavos, el formato que espera la acción. Vacío
@@ -731,7 +771,12 @@ export function MovementForm({
             </div>
           )}
           {countValid && (showRows || !sumMatches) && (
-            <p className={sumMatches ? "text-muted-foreground text-xs" : "text-destructive text-xs font-medium"}>
+            <p
+              className={cn(
+                "border-t border-foreground/[0.06] pt-2.5 text-xs tabular-nums",
+                sumMatches ? "text-muted-foreground" : "font-medium text-destructive",
+              )}
+            >
               Suma de cuotas: {formatMoney(rowsSum, currency)} de{" "}
               {formatMoney(totalCents, currency)}
               {!sumMatches && ` — faltan ${formatMoney(totalCents - rowsSum, currency)}`}
@@ -747,10 +792,10 @@ export function MovementForm({
 
       {/* Fijo abajo en el modal: header y botones quedan siempre accesibles
           aunque el plan de cuotas tenga muchas filas. */}
-      <div className="flex shrink-0 flex-col gap-1.5 border-t border-foreground/[0.06] px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] group-data-[keyboard-open]/sheet:pb-3 sm:flex-row-reverse sm:items-center sm:px-6 sm:py-4">
+      <div className="flex shrink-0 flex-col gap-2 border-t border-foreground/[0.06] bg-card/95 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-sm group-data-[keyboard-open]/sheet:pb-3 sm:flex-row-reverse sm:items-center sm:px-6 sm:py-3.5">
         <Button
           type="submit"
-          className="h-10 rounded-lg px-5 font-semibold sm:min-w-32"
+          className="h-10 rounded-lg px-5 font-semibold transition-transform active:scale-[0.99] sm:min-w-32"
           disabled={pending || !sumMatches || totalCents <= 0}
           onClick={() => {
             keepOpen.current = false
@@ -762,7 +807,7 @@ export function MovementForm({
           <Button
             type="submit"
             variant="ghost"
-            className="h-10 rounded-lg px-4 text-muted-foreground hover:text-foreground"
+            className="h-10 rounded-lg px-4 text-muted-foreground transition-colors hover:text-foreground"
             disabled={pending || !sumMatches || totalCents <= 0}
             onClick={() => {
               keepOpen.current = true

@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useRef, useState, type ComponentProps } from "react"
-import { Plus } from "lucide-react"
+import { ArrowDownLeft, ArrowUpRight, Plus } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -29,7 +29,7 @@ import type { Category, MovementListItem, TagSummary } from "@/server/queries"
  * scrollea es el cuerpo del formulario, no esta caja.
  */
 export const MOVEMENT_SHEET_CLASS =
-  "group/sheet top-auto bottom-0 left-0 flex max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-t-2xl rounded-b-none border-t border-foreground/[0.08] p-0 shadow-2xl shadow-black/60 ring-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-h-[calc(100dvh-2rem)] sm:max-w-[480px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-foreground/[0.08]"
+  "group/sheet top-auto bottom-0 left-0 flex max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-t-2xl rounded-b-none border-t border-foreground/[0.09] bg-card p-0 shadow-2xl shadow-black/50 ring-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-h-[calc(100dvh-2rem)] sm:max-w-[488px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-foreground/[0.09]"
 
 /**
  * Hoja de formulario adaptable al teclado virtual en móvil (`visualViewport`),
@@ -113,13 +113,23 @@ type Props = {
 
 function MovementFormSkeleton() {
   return (
-    <div className="space-y-4 px-5 py-5 sm:px-6" aria-busy aria-label="Cargando formulario">
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="space-y-1.5">
-          <div className="h-4 w-1/3 animate-pulse rounded bg-graphite" />
-          <div className="h-9 w-full animate-pulse rounded-lg bg-foreground/[0.03]" />
+    <div className="space-y-5 px-5 py-5 sm:px-6" aria-busy aria-label="Cargando formulario">
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-3.5">
+        <div className="h-9 w-2/5 animate-pulse rounded-md bg-graphite" />
+        <div className="h-7 w-24 animate-pulse rounded-full bg-graphite" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5 sm:col-span-2">
+          <div className="h-3.5 w-20 animate-pulse rounded bg-graphite" />
+          <div className="h-10 w-full animate-pulse rounded-lg bg-foreground/[0.03]" />
         </div>
-      ))}
+        {[0, 1].map((i) => (
+          <div key={i} className="space-y-1.5">
+            <div className="h-3.5 w-16 animate-pulse rounded bg-graphite" />
+            <div className="h-10 w-full animate-pulse rounded-lg bg-foreground/[0.03]" />
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -152,10 +162,28 @@ export function MovementFormDialog({
       )}
       {open && (
         <MovementSheetContent>
-          <div data-sheet-handle="" className="shrink-0 touch-none select-none px-5 pt-3 sm:px-6 sm:pt-5">
+          <div
+            data-sheet-handle=""
+            className="shrink-0 touch-none select-none border-b border-foreground/[0.06] px-5 pt-3 pb-3.5 sm:px-6 sm:pt-4.5 sm:pb-4"
+          >
             <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-foreground/15 sm:hidden" />
             <DialogHeader>
-              <DialogTitle className="text-[15px] font-medium text-paper">
+              <DialogTitle className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-paper">
+                <span
+                  aria-hidden
+                  className={cn(
+                    "flex size-6 shrink-0 items-center justify-center rounded-md",
+                    kind === "income"
+                      ? "bg-pulse-green/12 text-pulse-green"
+                      : "bg-coral-red/12 text-coral-red",
+                  )}
+                >
+                  {kind === "income" ? (
+                    <ArrowDownLeft className="size-3.5" />
+                  ) : (
+                    <ArrowUpRight className="size-3.5" />
+                  )}
+                </span>
                 {(movement ? EDIT_TITLES : TITLES)[kind]}
               </DialogTitle>
             </DialogHeader>

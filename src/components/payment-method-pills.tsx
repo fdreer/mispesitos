@@ -45,18 +45,18 @@ export function PaymentMethodPills({
           />
           <span
             className={cn(
-              "flex h-8 max-w-56 items-center gap-2 rounded-full border px-3 text-sm whitespace-nowrap transition-colors",
-              "border-foreground/[0.08] text-muted-foreground hover:border-foreground/15 hover:text-foreground",
-              "peer-checked:border-transparent peer-checked:bg-paper peer-checked:text-void",
+              "flex h-8 max-w-56 items-center gap-2 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-all duration-150 active:scale-[0.98]",
+              "border-foreground/[0.09] bg-foreground/[0.02] text-muted-foreground hover:border-foreground/20 hover:bg-foreground/[0.04] hover:text-foreground",
+              "peer-checked:border-transparent peer-checked:bg-paper peer-checked:text-void peer-checked:shadow-xs",
               "peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
             )}
           >
             {o.color === null ? (
-              <Wallet aria-hidden className="size-3.5 shrink-0" />
+              <Wallet aria-hidden className="size-3.5 shrink-0 opacity-80" />
             ) : (
               <span
                 aria-hidden
-                className="size-2.5 shrink-0 rounded-full"
+                className="size-2 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/15"
                 style={{ backgroundColor: o.color }}
               />
             )}

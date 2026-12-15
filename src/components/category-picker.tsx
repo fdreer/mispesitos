@@ -8,6 +8,7 @@ import { CategoryBadge } from "@/components/category-badge"
 import { Input } from "@/components/ui/input"
 import { useSheetSwipeDismiss } from "@/hooks/use-sheet-swipe-dismiss"
 import { isCoarsePointer, isNarrowViewport, useVisualViewport } from "@/hooks/use-visual-viewport"
+import { categoryHue, hueColor, hueTint } from "@/lib/category-color"
 import { categoryIcon } from "@/lib/category-icons"
 import {
   categoryLabels,
@@ -354,6 +355,7 @@ export function CategoryPicker({
     const index = optionIndexById.get(category.id) ?? -1
     const isSelected = category.id === value
     const Icon = categoryIcon(category.icon)
+    const hue = labels.get(category.id)?.hue ?? categoryHue(category.name)
     return (
       <li
         key={category.id}
@@ -361,11 +363,11 @@ export function CategoryPicker({
         role="option"
         aria-selected={isSelected}
         className={cn(
-          "flex cursor-pointer items-center gap-2 rounded-md text-sm",
-          mobileSheet ? "min-h-11 px-2.5" : "min-h-9 px-2",
-          indented && (mobileSheet ? "pl-6" : "pl-5"),
-          (mobileSheet ? isSelected : index === active) && "bg-foreground/[0.06]",
-          mobileSheet && isSelected && "text-paper",
+          "flex cursor-pointer items-center gap-2 rounded-lg text-sm transition-colors",
+          mobileSheet ? "min-h-10 px-2.5" : "min-h-8 px-2",
+          indented && (mobileSheet ? "pl-5" : "pl-4"),
+          (mobileSheet ? isSelected : index === active) && "bg-foreground/[0.07]",
+          isSelected ? "font-medium text-paper" : "text-foreground/90",
         )}
         // En escritorio usamos mousedown: con click, el blur del buscador llega
         // antes y cierra el panel. En la hoja móvil no cerramos por blur, así
@@ -381,13 +383,22 @@ export function CategoryPicker({
         onClick={mobileSheet ? () => choose(category.id) : undefined}
         onMouseMove={mobileSheet ? undefined : () => setActive(index)}
       >
-        {Icon ? (
-          <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        ) : (
-          <span aria-hidden className="size-4 shrink-0" />
-        )}
+        <span
+          aria-hidden
+          className="flex size-5 shrink-0 items-center justify-center rounded-md"
+          style={{
+            color: hueColor(hue),
+            backgroundColor: hueTint(hue),
+          }}
+        >
+          {Icon ? (
+            <Icon className="size-3" />
+          ) : (
+            <span className="size-1.5 rounded-full bg-current" />
+          )}
+        </span>
         <span className="min-w-0 flex-1 truncate">{category.name}</span>
-        {isSelected && <Check aria-hidden className="size-4 shrink-0" />}
+        {isSelected && <Check aria-hidden className="size-3.5 shrink-0 text-paper" />}
       </li>
     )
   }
@@ -395,18 +406,22 @@ export function CategoryPicker({
   function renderGroups() {
     return (
       <>
-        {groups.map((group) =>
+        {groups.map((group, groupIdx) =>
           group.type === "leaf" ? (
             renderOption(group.category, false)
           ) : (
-            <li key={group.parent.id} role="presentation">
-              <ul role="group" aria-labelledby={`${listId}-g-${group.parent.id}`}>
+            <li
+              key={group.parent.id}
+              role="presentation"
+              className={cn(groupIdx > 0 && "mt-1.5 border-t border-foreground/[0.06] pt-1")}
+            >
+              <ul role="group" aria-labelledby={`${listId}-g-${group.parent.id}`} className="space-y-0.5">
                 <li
                   id={`${listId}-g-${group.parent.id}`}
                   role="presentation"
                   className={cn(
-                    "text-xs font-medium text-muted-foreground",
-                    mobileSheet ? "px-2.5 pt-3 pb-1" : "px-2 pt-2 pb-1",
+                    "text-[11px] font-medium tracking-wide text-muted-foreground/80",
+                    mobileSheet ? "px-2.5 pt-1.5 pb-1" : "px-2 pt-1 pb-0.5",
                   )}
                 >
                   {group.parent.name}
@@ -417,7 +432,7 @@ export function CategoryPicker({
           ),
         )}
         {options.length === 0 && (
-          <li role="presentation" className="px-2.5 py-3 text-sm text-muted-foreground">
+          <li role="presentation" className="px-2.5 py-3 text-center text-xs text-muted-foreground">
             Ninguna categoría coincide.
           </li>
         )}
@@ -449,9 +464,9 @@ export function CategoryPicker({
         data-invalid={invalid || undefined}
         onClick={() => (open ? close() : openPanel())}
         className={cn(
-          "flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-transparent bg-foreground/[0.04] px-3 text-left text-sm outline-none transition-colors",
-          "hover:bg-foreground/[0.06] aria-expanded:bg-foreground/[0.06]",
-          "focus-visible:border-foreground/15 focus-visible:bg-foreground/[0.06]",
+          "flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-foreground/[0.08] bg-foreground/[0.025] px-2.5 text-left text-sm outline-none transition-colors",
+          "hover:border-foreground/[0.14] hover:bg-foreground/[0.04] aria-expanded:border-foreground/20 aria-expanded:bg-foreground/[0.04]",
+          "focus-visible:border-foreground/25 focus-visible:bg-foreground/[0.04]",
           "data-invalid:border-destructive/60",
         )}
       >
@@ -460,7 +475,13 @@ export function CategoryPicker({
         ) : (
           <span className="text-muted-foreground">Elegí una categoría</span>
         )}
-        <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <ChevronDown
+          aria-hidden
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform duration-150",
+            open && "rotate-180",
+          )}
+        />
       </button>
 
       {open &&
@@ -605,8 +626,26 @@ export function CategoryPicker({
                   onBlur={(e) => {
                     if (e.relatedTarget !== triggerRef.current) setOpen(false)
                   }}
-                  className="h-9 border-transparent bg-foreground/[0.04] pl-8 focus-visible:border-foreground/15"
+                  className={cn(
+                    "h-8 border-transparent bg-foreground/[0.04] pl-8 text-xs focus-visible:border-foreground/15",
+                    query && "pr-7",
+                  )}
                 />
+                {query && (
+                  <button
+                    type="button"
+                    aria-label="Limpiar búsqueda"
+                    onMouseDown={(e) => {
+                      e.preventDefault()
+                      setQuery("")
+                      setActive(0)
+                      searchInputRef.current?.focus()
+                    }}
+                    className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-paper"
+                  >
+                    <X className="size-3" />
+                  </button>
+                )}
               </div>
 
               <ul

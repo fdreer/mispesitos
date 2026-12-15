@@ -1,10 +1,9 @@
 "use client"
 
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react"
-import { Plus, X } from "lucide-react"
+import { Plus, Tag, X } from "lucide-react"
 
 import { TagBadge } from "@/components/tag-badges"
-import { Input } from "@/components/ui/input"
 import { MAX_TAGS_PER_MOVEMENT, normalizeTagName, TAG_MAX_LENGTH } from "@/lib/schemas"
 import { cn } from "@/lib/utils"
 import type { TagSummary } from "@/server/queries"
@@ -161,49 +160,71 @@ export function TagInput({
         <input key={t} type="hidden" name={name} value={t} />
       ))}
 
-      {value.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-1.5">
-          {value.map((t) => (
-            <TagBadge
-              key={t}
-              name={t}
-              color={colorByName.get(t)}
-              className="h-6 pr-1 pl-2.5 text-xs"
-            >
-              <button
-                type="button"
-                aria-label={`Quitar etiqueta ${t}`}
-                onClick={() => removeTag(t)}
-                className="inline-flex size-4 cursor-pointer items-center justify-center rounded-full opacity-75 transition-opacity hover:opacity-100"
-              >
-                <X className="size-3" />
-              </button>
-            </TagBadge>
-          ))}
-        </div>
-      )}
+      {/* Contenedor único: las etiquetas elegidas viven inline adentro del mismo
+          campo para no duplicar altura vertical. */}
+      <div
+        onClick={() => inputRef.current?.focus()}
+        className={cn(
+          "flex min-h-10 w-full cursor-text flex-wrap items-center gap-1.5 rounded-lg border bg-foreground/[0.025] px-2.5 py-1.5 transition-colors",
+          invalid || tooLong
+            ? "border-destructive/60"
+            : "border-foreground/[0.08] hover:border-foreground/[0.14] focus-within:border-foreground/25 focus-within:bg-foreground/[0.035]",
+          atLimit && "cursor-default opacity-85",
+        )}
+      >
+        {value.length === 0 && (
+          <Tag aria-hidden className="size-3.5 shrink-0 text-muted-foreground/70" />
+        )}
 
-      <Input
-        ref={inputRef}
-        id={id}
-        type="text"
-        role="combobox"
-        aria-expanded={showDropdown}
-        aria-controls={showDropdown ? listId : undefined}
-        aria-autocomplete="list"
-        aria-activedescendant={
-          showDropdown && clampedActive >= 0 ? `${listId}-${clampedActive}` : undefined
-        }
-        aria-invalid={invalid || tooLong || undefined}
-        autoComplete="off"
-        disabled={atLimit}
-        placeholder={atLimit ? `Máximo ${maxTags} etiquetas` : "Busca o añade etiquetas..."}
-        value={inputValue}
-        onFocus={() => setOpen(true)}
-        onChange={(e) => handleInputChange(e.target.value)}
-        onKeyDown={handleKeyDown}
-        className="h-10"
-      />
+        {value.map((t) => (
+          <TagBadge
+            key={t}
+            name={t}
+            color={colorByName.get(t)}
+            className="h-6 pr-1 pl-2 text-xs"
+          >
+            <button
+              type="button"
+              aria-label={`Quitar etiqueta ${t}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                removeTag(t)
+              }}
+              className="inline-flex size-4 cursor-pointer items-center justify-center rounded-full opacity-75 transition-opacity hover:opacity-100"
+            >
+              <X className="size-3" />
+            </button>
+          </TagBadge>
+        ))}
+
+        <input
+          ref={inputRef}
+          id={id}
+          type="text"
+          role="combobox"
+          aria-expanded={showDropdown}
+          aria-controls={showDropdown ? listId : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={
+            showDropdown && clampedActive >= 0 ? `${listId}-${clampedActive}` : undefined
+          }
+          aria-invalid={invalid || tooLong || undefined}
+          autoComplete="off"
+          disabled={atLimit}
+          placeholder={
+            atLimit
+              ? `Máximo ${maxTags} etiquetas`
+              : value.length > 0
+                ? "Añadir…"
+                : "Buscar o crear etiquetas…"
+          }
+          value={inputValue}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => handleInputChange(e.target.value)}
+          onKeyDown={handleKeyDown}
+          className="h-6 min-w-24 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/70 disabled:cursor-not-allowed"
+        />
+      </div>
 
       {tooLong && (
         <p className="mt-1 text-xs text-destructive">
@@ -212,13 +233,18 @@ export function TagInput({
       )}
 
       {showDropdown && (
-        <div className="absolute z-50 mt-1.5 w-full rounded-xl border border-foreground/[0.08] bg-obsidian p-2.5 shadow-2xl shadow-black/60">
-          <p className="px-0.5 pb-2 text-xs text-muted-foreground">Selecciona una opción</p>
+        <div className="absolute z-50 mt-1.5 w-full rounded-xl border border-foreground/[0.09] bg-obsidian p-2 shadow-2xl shadow-black/50 animate-in fade-in-0 zoom-in-95 duration-100">
+          <div className="flex items-center justify-between px-1 pb-1.5">
+            <span className="text-[11px] font-medium text-muted-foreground">
+              Elegí o creá una etiqueta
+            </span>
+            <span className="text-[10px] text-muted-foreground/70">Enter o ,</span>
+          </div>
           <ul
             id={listId}
             role="listbox"
             aria-label="Sugerencias de etiquetas"
-            className="flex max-h-44 flex-wrap gap-1.5 overflow-y-auto overscroll-contain p-0.5"
+            className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto overscroll-contain p-0.5"
           >
             {options.map((opt, idx) => {
               const active = idx === clampedActive
@@ -234,7 +260,7 @@ export function TagInput({
                   }}
                   onMouseMove={() => setActiveIndex(idx)}
                   className={cn(
-                    "inline-flex cursor-pointer items-center rounded-full transition-all",
+                    "inline-flex cursor-pointer items-center rounded-full transition-all duration-150 active:scale-[0.97]",
                     opt.type === "create"
                       ? cn(
                           "h-6 gap-1 border border-dashed border-foreground/20 px-2.5 text-xs text-muted-foreground hover:border-foreground/40 hover:text-paper",
