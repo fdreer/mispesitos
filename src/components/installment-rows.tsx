@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { AlertCircle, Check, CheckCircle2, Clock } from "lucide-react"
 
@@ -126,6 +127,41 @@ function CuotaLabel({ row, today }: { row: Row; today: IsoDate }) {
  * primera va vacía porque es la del chevron, que es del movimiento y no de la
  * cuota.
  */
+const COLLAPSE_MS = 200
+
+function AnimatedCell({
+  visible,
+  allowOverflow = false,
+  className,
+  children,
+}: {
+  visible: boolean
+  allowOverflow?: boolean
+  className?: string
+  children?: ReactNode
+}) {
+  return (
+    <div
+      className={cn(
+        "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+        visible ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+      )}
+    >
+      <div className={allowOverflow && visible ? "overflow-visible" : "overflow-hidden"}>
+        <div
+          className={cn(
+            "transition-[padding] duration-200 ease-out motion-reduce:transition-none",
+            visible ? "py-2" : "py-0",
+            className,
+          )}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function InstallmentTableRows({
   rows,
   currency,
@@ -134,19 +170,44 @@ export function InstallmentTableRows({
   kind,
   cardId,
   columns = DEFAULT_TABLE_COLUMNS,
-}: Props & { columns?: readonly string[] }) {
+  open = true,
+}: Props & { columns?: readonly string[]; open?: boolean }) {
+  const [rendered, setRendered] = useState(open)
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    if (open) {
+      setRendered(true)
+      let frame2 = 0
+      const frame1 = requestAnimationFrame(() => {
+        frame2 = requestAnimationFrame(() => setVisible(true))
+      })
+      return () => {
+        cancelAnimationFrame(frame1)
+        cancelAnimationFrame(frame2)
+      }
+    }
+    setVisible(false)
+    const timer = setTimeout(() => setRendered(false), COLLAPSE_MS)
+    return () => clearTimeout(timer)
+  }, [open])
+
+  if (!rendered) return null
+
   function cell(col: string, row: Row) {
     switch (col) {
       case "date":
         return (
-          <TableCell key={col} className="text-xs text-muted-foreground tabular-nums">
-            {formatIsoForDisplay(row.dueDate)}
+          <TableCell key={col} className="px-3 py-0 text-xs text-muted-foreground tabular-nums">
+            <AnimatedCell visible={visible}>{formatIsoForDisplay(row.dueDate)}</AnimatedCell>
           </TableCell>
         )
       case "description":
         return (
-          <TableCell key={col} className="pl-6">
-            <CuotaLabel row={row} today={today} />
+          <TableCell key={col} className="py-0 pr-3 pl-6">
+            <AnimatedCell visible={visible}>
+              <CuotaLabel row={row} today={today} />
+            </AnimatedCell>
           </TableCell>
         )
       case "amount":
@@ -154,28 +215,34 @@ export function InstallmentTableRows({
           <TableCell
             key={col}
             className={cn(
-              "tabular-nums text-right text-sm",
-              row.paid ? "text-muted-foreground" : "font-medium text-foreground",
+              "px-3 py-0 text-right text-sm tabular-nums",
+              row.paid ? "text-muted-foreground" : "font-medium text-paper",
             )}
           >
-            {formatMoney(row.amountCents, currency)}
+            <AnimatedCell visible={visible}>{formatMoney(row.amountCents, currency)}</AnimatedCell>
           </TableCell>
         )
       case "status":
         return (
-          <TableCell key={col} className="overflow-visible">
-            <PaymentControl
-              row={row}
-              today={today}
-              description={description}
-              kind={kind}
-              cardId={cardId}
-              align="start"
-            />
+          <TableCell key={col} className="overflow-visible px-3 py-0">
+            <AnimatedCell visible={visible} allowOverflow>
+              <PaymentControl
+                row={row}
+                today={today}
+                description={description}
+                kind={kind}
+                cardId={cardId}
+                align="start"
+              />
+            </AnimatedCell>
           </TableCell>
         )
       default:
-        return <TableCell key={col} />
+        return (
+          <TableCell key={col} className="px-3 py-0">
+            <AnimatedCell visible={visible} />
+          </TableCell>
+        )
     }
   }
 
@@ -184,11 +251,24 @@ export function InstallmentTableRows({
       {rows.map((row) => (
         <TableRow
           key={row.id}
-          className="border-foreground/[0.04] bg-foreground/[0.015] hover:bg-foreground/[0.025]"
+          aria-hidden={!open || undefined}
+          className={cn(
+            "border-b bg-muted/30 transition-colors duration-200 hover:bg-muted/50 dark:bg-foreground/[0.02] dark:hover:bg-foreground/[0.035]",
+            visible ? "border-border/40" : "border-transparent",
+          )}
         >
-          <TableCell className="border-l-2 border-foreground/[0.08]" />
+          <TableCell
+            className={cn(
+              "border-l-2 px-2 py-0 transition-colors duration-200",
+              visible ? "border-primary/50" : "border-transparent",
+            )}
+          >
+            <AnimatedCell visible={visible} />
+          </TableCell>
           {columns.map((col) => cell(col, row))}
-          <TableCell />
+          <TableCell className="px-3 py-0">
+            <AnimatedCell visible={visible} />
+          </TableCell>
         </TableRow>
       ))}
     </>

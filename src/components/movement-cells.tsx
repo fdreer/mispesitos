@@ -356,7 +356,7 @@ function AmountCell({
   const formatted = showSign
     ? formatSignedMoney(amount, currency, kind === "income" ? "+" : "-", 2)
     : formatMoney(amount, currency)
-  const amountClass = showSign && kind === "income" ? "text-pulse-green" : undefined
+  const amountClass = showSign && kind === "income" ? "text-pulse-green" : "text-paper"
 
   if (!editable) {
     return (
@@ -872,8 +872,8 @@ function DescriptionCell({
   }
 
   return (
-    <div className="group/desc flex min-w-0 items-center gap-1.5">
-      <span className="min-w-0 truncate">{movement.description}</span>
+    <div className="group/desc flex min-w-0 items-center gap-2">
+      <span className="min-w-0 truncate font-medium text-paper">{movement.description}</span>
       {tags.length > 0 && (
         <TagBadges
           tags={tags}
@@ -972,11 +972,29 @@ export function MovementCell({ column, ...ctx }: { column: ColumnId } & Movement
       )
 
     case "installments": {
-      if (total <= 1) return <span className="text-muted-foreground">—</span>
+      if (total <= 1) return <span className="text-muted-foreground/60">—</span>
       const paid = m.installments.filter((i) => i.paid).length
+      const pct = Math.round((paid / total) * 100)
       return (
-        <span className="tabular-nums" title={`${paid} de ${total} cuotas pagas`}>
-          {paid}/{total}
+        <span
+          className="inline-flex items-center gap-2 text-xs font-medium tabular-nums text-muted-foreground"
+          title={`${paid} de ${total} cuotas pagas`}
+        >
+          <span>
+            {paid}/{total}
+          </span>
+          <span
+            aria-hidden
+            className="h-1 w-7 overflow-hidden rounded-full bg-foreground/10"
+          >
+            <span
+              className={cn(
+                "block h-full rounded-full transition-all",
+                paid === total ? "bg-pulse-green" : "bg-foreground/50",
+              )}
+              style={{ width: `${pct}%` }}
+            />
+          </span>
         </span>
       )
     }

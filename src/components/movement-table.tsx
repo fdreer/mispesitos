@@ -2,7 +2,7 @@
 
 import { Fragment, memo, useCallback, useMemo, useRef, useTransition, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronDown, ChevronRight } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 
 import { ColumnHeader } from "@/components/data-table/column-header"
 import { useColumnReorder } from "@/components/data-table/use-column-reorder"
@@ -35,8 +35,8 @@ import { buildMovementHref, nextHeaderSort, type MovementQuery } from "@/lib/mov
 import { cn } from "@/lib/utils"
 import type { Category, MovementListItem, TagSummary } from "@/server/queries"
 
-/** Padding horizontal de una celda (`px-2`) más un respiro, para autoajustar. */
-const CELL_CHROME = 20
+/** Padding horizontal de una celda (`px-3`) más un respiro, para autoajustar. */
+const CELL_CHROME = 28
 
 export type MovementTableProps = {
   kind: MovementKind
@@ -119,7 +119,10 @@ const MovementTableRow = memo(function MovementTableRow({
   return (
     <Fragment>
       <TableRow
-        className="cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className={cn(
+          "group/row cursor-pointer border-b border-border/50 transition-colors hover:bg-foreground/[0.025] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          isOpen && "bg-foreground/[0.03] shadow-[inset_2px_0_0_var(--color-primary)]",
+        )}
         tabIndex={0}
         aria-expanded={isOpen}
         onClick={() => toggle(m.id)}
@@ -131,12 +134,14 @@ const MovementTableRow = memo(function MovementTableRow({
           }
         }}
       >
-        <TableCell>
-          {isOpen ? (
-            <ChevronDown className="text-muted-foreground size-4" />
-          ) : (
-            <ChevronRight className="text-muted-foreground size-4" />
-          )}
+        <TableCell className="px-2 py-2.5 text-center">
+          <ChevronRight
+            className={cn(
+              "mx-auto size-3.5 text-muted-foreground/60 transition-all duration-150 group-hover/row:text-foreground",
+              isOpen && "rotate-90 text-foreground",
+            )}
+            aria-hidden
+          />
           <span className="sr-only">
             {isOpen ? "Ocultar cuotas de" : "Ver cuotas de"} {m.description}
           </span>
@@ -146,10 +151,10 @@ const MovementTableRow = memo(function MovementTableRow({
             key={c.id}
             data-col={c.id}
             className={cn(
-              "overflow-hidden",
+              "overflow-hidden px-3 py-2.5",
               c.align === "right" && "text-right",
-              c.id === "date" && "text-muted-foreground tabular-nums",
-              c.id === "amount" && "tabular-nums",
+              c.id === "date" && "text-xs text-muted-foreground tabular-nums",
+              c.id === "amount" && "font-semibold tracking-tight tabular-nums",
             )}
           >
             <CellContent align={c.align}>
@@ -171,32 +176,34 @@ const MovementTableRow = memo(function MovementTableRow({
           </TableCell>
         ))}
         <TableCell
+          className="px-3 py-2"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-end gap-1">
             <PayNextButton movement={m} kind={kind} />
-            <MovementRowActions
-              movement={m}
-              kind={kind}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              deleting={deleting}
-            />
+            <div className="opacity-60 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
+              <MovementRowActions
+                movement={m}
+                kind={kind}
+                onEdit={onEdit}
+                onDelete={onDelete}
+                deleting={deleting}
+              />
+            </div>
           </div>
         </TableCell>
       </TableRow>
-      {isOpen && (
-        <InstallmentTableRows
-          rows={m.installments}
-          currency={currency}
-          today={today}
-          description={m.description}
-          kind={kind}
-          cardId={m.creditCardId}
-          columns={visibleIds}
-        />
-      )}
+      <InstallmentTableRows
+        open={isOpen}
+        rows={m.installments}
+        currency={currency}
+        today={today}
+        description={m.description}
+        kind={kind}
+        cardId={m.creditCardId}
+        columns={visibleIds}
+      />
     </Fragment>
   )
 })
@@ -281,7 +288,13 @@ export function MovementTable({
   )
 
   return (
-    <div className={cn("transition-opacity", sorting && "opacity-60")} aria-busy={sorting}>
+    <div
+      className={cn(
+        "overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-opacity dark:shadow-none",
+        sorting && "opacity-60",
+      )}
+      aria-busy={sorting}
+    >
       <Table ref={tableRef} className="table-fixed" style={{ minWidth: totalWidth }}>
         <colgroup>
           <col style={{ width: CHEVRON_WIDTH }} />
@@ -290,9 +303,12 @@ export function MovementTable({
           ))}
           <col />
         </colgroup>
-        <thead data-slot="table-header" className="[&_tr]:border-b">
-          <tr data-slot="table-row" className="border-b">
-            <th aria-hidden className="h-9" />
+        <thead
+          data-slot="table-header"
+          className="bg-muted/40 [&_tr]:border-b [&_tr]:border-border/80"
+        >
+          <tr data-slot="table-row" className="border-b border-border/80">
+            <th aria-hidden className="h-10" />
             {visibleColumns.map((c, i) => (
               <ColumnHeader
                 key={c.id}
@@ -317,7 +333,7 @@ export function MovementTable({
                 dropIndicator={reorder.indicatorFor(c.id)}
               />
             ))}
-            <th className="h-9">
+            <th className="h-10">
               <span className="sr-only">Acciones</span>
             </th>
           </tr>
@@ -352,9 +368,9 @@ export function MovementTable({
           ))}
         </TableBody>
         {(totals || (kind === "all" && summaryTotals)) && visibleIds.includes("amount") && (
-          <TableFooter>
+          <TableFooter className="border-t border-border/80 bg-muted/35">
             <TableRow className="hover:bg-transparent">
-              <TableCell className="text-xs font-medium text-muted-foreground">
+              <TableCell className="px-2 py-2.5 text-xs font-medium text-muted-foreground">
                 {visibleIds[0] === "amount" ? (kind === "all" ? "Balance" : "Total") : null}
               </TableCell>
               {visibleColumns.map((c, i) => (
@@ -362,9 +378,9 @@ export function MovementTable({
                   key={c.id}
                   data-col={c.id}
                   className={cn(
-                    "overflow-hidden",
+                    "overflow-hidden px-3 py-2.5",
                     c.align === "right" && "text-right",
-                    c.id === "amount" && "tabular-nums font-semibold",
+                    c.id === "amount" && "font-semibold tracking-tight text-paper tabular-nums",
                   )}
                 >
                   {c.id === "amount" ? (
@@ -390,7 +406,7 @@ export function MovementTable({
                   ) : null}
                 </TableCell>
               ))}
-              <TableCell />
+              <TableCell className="px-3 py-2.5" />
             </TableRow>
           </TableFooter>
         )}

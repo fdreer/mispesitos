@@ -89,15 +89,18 @@ const SKELETON_COLUMNS = ["Fecha", "Descripción", "Categoría", "Importe", "Est
 
 function SkeletonTableHeader() {
   return (
-    <TableHeader>
-      <TableRow>
-        <TableHead className="w-8" />
+    <TableHeader className="bg-muted/40 [&_tr]:border-b [&_tr]:border-border/80">
+      <TableRow className="border-b border-border/80 hover:bg-transparent">
+        <TableHead className="h-10 w-8 px-2" />
         {SKELETON_COLUMNS.map((c) => (
-          <TableHead key={c} className="text-xs text-muted-foreground">
+          <TableHead
+            key={c}
+            className="h-10 px-3 text-xs font-medium text-muted-foreground/85"
+          >
             {c}
           </TableHead>
         ))}
-        <TableHead>
+        <TableHead className="h-10 px-3">
           <span className="sr-only">Acciones</span>
         </TableHead>
       </TableRow>
@@ -580,19 +583,19 @@ export function MovementList({
 export function MovementListSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <>
-      <div className="hidden lg:block">
+      <div className="hidden overflow-hidden rounded-xl border border-border/80 bg-card lg:block">
         <Table>
           <SkeletonTableHeader />
           <TableBody>
             {Array.from({ length: rows }, (_, i) => (
-              <TableRow key={i} className="hover:bg-transparent">
-                <TableCell />
+              <TableRow key={i} className="border-b border-border/50 hover:bg-transparent">
+                <TableCell className="px-2 py-3" />
                 {SKELETON_COLUMNS.map((c) => (
-                  <TableCell key={c}>
+                  <TableCell key={c} className="px-3 py-3">
                     <div className="h-4 animate-pulse rounded bg-graphite" />
                   </TableCell>
                 ))}
-                <TableCell />
+                <TableCell className="px-3 py-3" />
               </TableRow>
             ))}
           </TableBody>

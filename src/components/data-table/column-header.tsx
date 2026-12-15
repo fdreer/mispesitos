@@ -91,13 +91,13 @@ export function ColumnHeader({
       aria-sort={onSort ? ariaSort : undefined}
       onPointerDown={onDragStart}
       className={cn(
-        "group/th relative h-9 select-none px-2 text-left align-middle text-xs font-medium whitespace-nowrap text-muted-foreground",
+        "group/th relative h-10 select-none px-3 text-left align-middle text-xs font-medium whitespace-nowrap text-muted-foreground/85",
         onDragStart && "cursor-grab active:cursor-grabbing",
         dragging && "opacity-40",
         dropIndicator === "before" &&
-          "before:absolute before:inset-y-1 before:-left-px before:w-0.5 before:rounded-full before:bg-primary",
+          "before:absolute before:inset-y-1.5 before:-left-px before:w-0.5 before:rounded-full before:bg-primary",
         dropIndicator === "after" &&
-          "after:absolute after:inset-y-1 after:-right-px after:z-10 after:w-0.5 after:rounded-full after:bg-primary",
+          "after:absolute after:inset-y-1.5 after:-right-px after:z-10 after:w-0.5 after:rounded-full after:bg-primary",
       )}
     >
       <div className={cn("flex min-w-0 items-center", align === "right" && "justify-end")}>
@@ -121,7 +121,7 @@ export function ColumnHeader({
             }}
             aria-keyshortcuts={onMoveBy ? "Alt+Shift+ArrowLeft Alt+Shift+ArrowRight" : undefined}
             className={cn(
-              "-mx-1 inline-flex min-w-0 cursor-pointer items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
+              "-mx-1.5 inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
               sorted && "text-foreground",
               align === "right" && "flex-row-reverse",
             )}
@@ -131,7 +131,7 @@ export function ColumnHeader({
               aria-hidden
               className={cn(
                 "size-3 shrink-0 transition-opacity",
-                sorted ? "opacity-100" : "opacity-0 group-hover/th:opacity-60",
+                sorted ? "text-primary opacity-100" : "opacity-0 group-hover/th:opacity-60",
               )}
             />
           </button>
