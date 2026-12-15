@@ -1,11 +1,7 @@
 import Link from "next/link"
 
-import {
-  BalanceAmount,
-  BalanceHeader,
-  BalanceNote,
-} from "@/components/dashboard/balance-cards"
 import { InfoHint } from "@/components/info-hint"
+import { KpiCard } from "@/components/kpi-card"
 import { PnlCategoryTableCard } from "@/components/reports/pnl-category-table-card"
 import { PnlChartCard } from "@/components/reports/pnl-chart-card"
 import { buttonVariants } from "@/components/ui/button"
@@ -41,47 +37,43 @@ export function PnlReport({
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card size="sm" className="gap-2 py-3">
-          <BalanceHeader title="Total ingresos" />
-          <CardContent>
-            <BalanceAmount>{formatMoney(summary.ars.incomeCents, "ARS", 0)}</BalanceAmount>
-            {summary.usd.incomeCents !== 0 && (
-              <BalanceNote>{formatMoney(summary.usd.incomeCents, "USD")}</BalanceNote>
-            )}
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <KpiCard
+          title="Total ingresos"
+          value={formatMoney(summary.ars.incomeCents, "ARS", 0)}
+          subtitle={
+            summary.usd.incomeCents !== 0
+              ? formatMoney(summary.usd.incomeCents, "USD")
+              : undefined
+          }
+        />
 
-        <Card size="sm" className="gap-2 py-3">
-          <BalanceHeader title="Total gastos" />
-          <CardContent>
-            <BalanceAmount>{formatMoney(summary.ars.expenseCents, "ARS", 0)}</BalanceAmount>
-            {summary.usd.expenseCents !== 0 && (
-              <BalanceNote>{formatMoney(summary.usd.expenseCents, "USD")}</BalanceNote>
-            )}
-          </CardContent>
-        </Card>
+        <KpiCard
+          title="Total gastos"
+          value={formatMoney(summary.ars.expenseCents, "ARS", 0)}
+          subtitle={
+            summary.usd.expenseCents !== 0
+              ? formatMoney(summary.usd.expenseCents, "USD")
+              : undefined
+          }
+        />
 
-        <Card size="sm" className="gap-2 py-3">
-          <BalanceHeader title="Resultado" />
-          <CardContent>
-            <BalanceAmount>{formatMoney(summary.ars.netCents, "ARS", 0)}</BalanceAmount>
-            {hasUsd && <BalanceNote>{formatMoney(summary.usd.netCents, "USD")}</BalanceNote>}
-          </CardContent>
-        </Card>
+        <KpiCard
+          title="Resultado"
+          value={formatMoney(summary.ars.netCents, "ARS", 0)}
+          subtitle={hasUsd ? formatMoney(summary.usd.netCents, "USD") : undefined}
+        />
 
-        <Card size="sm" className="gap-2 py-3">
-          <BalanceHeader
-            title="Tasa de ahorro"
-            hint="Resultado neto dividido entre el total de ingresos del período, por moneda."
-          />
-          <CardContent>
-            <BalanceAmount>{formatSavingsRate(summary.ars.savingsRatePct)}</BalanceAmount>
-            {summary.usd.savingsRatePct !== null && (
-              <BalanceNote>US$: {formatSavingsRate(summary.usd.savingsRatePct)}</BalanceNote>
-            )}
-          </CardContent>
-        </Card>
+        <KpiCard
+          title="Tasa de ahorro"
+          tooltip="Resultado neto dividido entre el total de ingresos del período, por moneda."
+          value={formatSavingsRate(summary.ars.savingsRatePct)}
+          subtitle={
+            summary.usd.savingsRatePct !== null
+              ? `US$: ${formatSavingsRate(summary.usd.savingsRatePct)}`
+              : undefined
+          }
+        />
       </div>
 
       {hasAnyData ? (

@@ -12,6 +12,14 @@ import {
 import Link from "next/link"
 
 import { LinkPending } from "@/components/link-pending"
+import {
+  SEGMENTED_INDICATOR_CLASS,
+  SEGMENTED_INDICATOR_SLIDE_CLASS,
+  SEGMENTED_ITEM_BASE_CLASS,
+  SEGMENTED_ITEM_SIZE_CLASS,
+  SEGMENTED_TRACK_CLASS,
+  SEGMENTED_TRACK_SIZE_CLASS,
+} from "@/components/segmented-styles"
 import { cn } from "@/lib/utils"
 
 export type PillLinkTabItem<T extends string = string> = {
@@ -27,6 +35,7 @@ type Props<T extends string> = {
   items: readonly PillLinkTabItem<T>[]
   size?: "default" | "sm"
   layout?: "equal" | "auto"
+  indicatorTestId?: string
   className?: string
 }
 
@@ -51,6 +60,7 @@ export function PillLinkTabs<T extends string>({
   items,
   size = "default",
   layout = "auto",
+  indicatorTestId = "pill-tabs-indicator",
   className,
 }: Props<T>) {
   const [optimistic, setOptimistic] = useState<{ from: T; to: T } | null>(null)
@@ -119,7 +129,8 @@ export function PillLinkTabs<T extends string>({
       ref={containerRef as React.Ref<never>}
       aria-label={label}
       className={cn(
-        "relative border border-foreground/[0.06] bg-foreground/[0.04] p-1",
+        SEGMENTED_TRACK_CLASS,
+        SEGMENTED_TRACK_SIZE_CLASS[size],
         layout === "equal"
           ? "grid w-full rounded-full"
           : "inline-flex max-w-full flex-nowrap items-center overflow-x-auto rounded-full [scrollbar-width:none]",
@@ -134,9 +145,13 @@ export function PillLinkTabs<T extends string>({
       {layout === "equal" && items.length > 0 && (
         <div
           aria-hidden="true"
-          data-testid="pill-tabs-indicator"
+          data-testid={indicatorTestId}
           data-active-index={activeIndex}
-          className="pointer-events-none absolute inset-y-1 left-1 rounded-full bg-card shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none dark:bg-foreground/[0.12]"
+          className={cn(
+            SEGMENTED_INDICATOR_CLASS,
+            SEGMENTED_INDICATOR_SLIDE_CLASS,
+            "left-1",
+          )}
           style={{
             width: `calc((100% - 0.5rem) / ${items.length})`,
             transform: `translateX(${activeIndex * 100}%)`,
@@ -147,9 +162,10 @@ export function PillLinkTabs<T extends string>({
       {layout === "auto" && rect !== null && (
         <div
           aria-hidden="true"
-          data-testid="pill-tabs-indicator"
+          data-testid={indicatorTestId}
           className={cn(
-            "pointer-events-none absolute inset-y-1 left-0 rounded-full bg-card shadow-xs will-change-transform motion-reduce:transition-none dark:bg-foreground/[0.12]",
+            SEGMENTED_INDICATOR_CLASS,
+            "left-0",
             rect.animate &&
               "transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
           )}
@@ -173,8 +189,9 @@ export function PillLinkTabs<T extends string>({
             aria-current={active ? "page" : undefined}
             onClick={(e) => handleClick(e, item.value)}
             className={cn(
-              "relative z-10 inline-flex shrink-0 items-center justify-center rounded-full whitespace-nowrap transition-colors",
-              size === "sm" ? "h-7 px-3 text-xs" : "h-9 px-3.5 text-sm",
+              SEGMENTED_ITEM_BASE_CLASS,
+              "shrink-0",
+              SEGMENTED_ITEM_SIZE_CLASS[size],
               active
                 ? "font-medium text-paper"
                 : "text-muted-foreground hover:text-foreground",

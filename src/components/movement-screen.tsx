@@ -175,7 +175,7 @@ function MovementScreenSkeleton() {
 
       <MovementFiltersSkeleton layout="toolbar" />
 
-      <div className="h-11 w-full animate-pulse rounded-full bg-foreground/[0.03] md:max-w-md" />
+      <div className="h-9 w-full animate-pulse rounded-full bg-foreground/[0.03] md:max-w-sm" />
       <div className="h-[74px] w-full animate-pulse rounded-2xl bg-foreground/[0.03]" />
 
       <MovementListSkeleton />

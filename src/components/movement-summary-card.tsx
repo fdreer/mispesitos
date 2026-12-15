@@ -48,7 +48,7 @@ export function MovementSummaryCard({ summary, className }: Props) {
     <section
       aria-label="Resumen de movimientos"
       className={cn(
-        "grid grid-cols-3 divide-x divide-border rounded-2xl border border-border bg-card py-3.5 text-center",
+        "grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-card py-3.5 text-center",
         className,
       )}
     >

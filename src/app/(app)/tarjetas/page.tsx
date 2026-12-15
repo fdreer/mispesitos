@@ -10,9 +10,9 @@ import {
   StatementBadge,
   statementState,
 } from "@/components/cards/statement-status"
-import { BalanceAmount, BalanceHeader, BalanceNote } from "@/components/dashboard/balance-cards"
+import { KpiCard } from "@/components/kpi-card"
 import { LinkPending } from "@/components/link-pending"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card } from "@/components/ui/card"
 import {
   availableCredit,
   cardColor,
@@ -217,63 +217,63 @@ function Overview({ views, today }: { views: CardView[]; today: IsoDate }) {
   const openCount = views.reduce((acc, v) => acc + v.open.totals.count, 0)
 
   return (
-    <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 sm:grid-cols-3 lg:max-w-4xl">
-      <Card size="sm" className="gap-2 py-3">
-        <BalanceHeader
-          title="A pagar"
-          hint="Resúmenes que ya cerraron y todavía no pagaste, de todas las tarjetas activas."
-        />
-        <CardContent>
-          <BalanceAmount>{formatMoney(toPayArs, "ARS", 0)}</BalanceAmount>
-          {toPayUsd > 0 && <BalanceNote>+ {formatMoney(toPayUsd, "USD")}</BalanceNote>}
-          <BalanceNote>
+    <div className="grid min-w-0 flex-1 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:max-w-4xl">
+      <KpiCard
+        title="A pagar"
+        tooltip="Resúmenes que ya cerraron y todavía no pagaste, de todas las tarjetas activas."
+        value={formatMoney(toPayArs, "ARS", 0)}
+        subtitle={
+          <>
+            {toPayUsd > 0 && <>{`+ ${formatMoney(toPayUsd, "USD")} · `}</>}
             {toPay.length === 0 ? (
               "Nada pendiente"
             ) : (
               <>
                 {pluralize(toPay.length, "resumen", "resúmenes")}
                 {overdue > 0 && (
-                  <span className="text-coral-red"> · {pluralize(overdue, "vencido", "vencidos")}</span>
+                  <span className="text-coral-red">
+                    {" "}
+                    · {pluralize(overdue, "vencido", "vencidos")}
+                  </span>
                 )}
               </>
             )}
-          </BalanceNote>
-        </CardContent>
-      </Card>
+          </>
+        }
+      />
 
-      <Card size="sm" className="order-last col-span-2 gap-2 py-3 sm:order-none sm:col-span-1">
-        <BalanceHeader title="Próximo vencimiento" />
-        <CardContent>
-          {next ? (
+      <KpiCard
+        title="Próximo vencimiento"
+        className="order-last col-span-2 sm:order-none sm:col-span-1"
+        value={next ? formatIsoForDisplay(next.s.dueDate) : "—"}
+        valueClassName={next ? undefined : "text-muted-foreground"}
+        subtitle={
+          next ? (
             <>
-              <BalanceAmount>{formatIsoForDisplay(next.s.dueDate)}</BalanceAmount>
-              <BalanceNote>
-                <span className={overdue > 0 ? "text-coral-red" : undefined}>
-                  {formatRelativeDue(next.s.dueDate, today, shortDate(next.s.dueDate))}
-                </span>{" "}
-                · {next.v.card.name}
-              </BalanceNote>
+              <span className={overdue > 0 ? "text-coral-red" : undefined}>
+                {formatRelativeDue(next.s.dueDate, today, shortDate(next.s.dueDate))}
+              </span>{" "}
+              · {next.v.card.name}
             </>
           ) : (
-            <>
-              <BalanceAmount>—</BalanceAmount>
-              <BalanceNote>Sin resúmenes por pagar</BalanceNote>
-            </>
-          )}
-        </CardContent>
-      </Card>
+            "Sin resúmenes por pagar"
+          )
+        }
+        href={next ? `/tarjetas/${next.v.card.id}?periodo=${next.s.period}` : undefined}
+        linkLabel={next ? `${next.v.card.name} · ${formatPeriod(next.s.period)}` : undefined}
+      />
 
-      <Card size="sm" className="gap-2 py-3">
-        <BalanceHeader
-          title="En curso"
-          hint="Lo que ya cargaste en los resúmenes abiertos. Se paga cuando cada uno cierre y venza."
-        />
-        <CardContent>
-          <BalanceAmount>{formatMoney(openArs, "ARS", 0)}</BalanceAmount>
-          {openUsd > 0 && <BalanceNote>+ {formatMoney(openUsd, "USD")}</BalanceNote>}
-          <BalanceNote>{pluralize(openCount, "compra", "compras")}</BalanceNote>
-        </CardContent>
-      </Card>
+      <KpiCard
+        title="En curso"
+        tooltip="Lo que ya cargaste en los resúmenes abiertos. Se paga cuando cada uno cierre y venza."
+        value={formatMoney(openArs, "ARS", 0)}
+        subtitle={
+          <>
+            {openUsd > 0 && <>{`+ ${formatMoney(openUsd, "USD")} · `}</>}
+            {pluralize(openCount, "compra", "compras")}
+          </>
+        }
+      />
     </div>
   )
 }
@@ -384,9 +384,9 @@ function TarjetasSkeleton() {
         <div className="order-first flex justify-end lg:order-last lg:shrink-0">
           <div className="h-9 w-36 animate-pulse rounded-lg bg-foreground/[0.03]" />
         </div>
-        <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 sm:grid-cols-3 lg:max-w-4xl">
+        <div className="grid min-w-0 flex-1 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:max-w-4xl">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-[100px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+            <div key={i} className="h-[84px] animate-pulse rounded-md bg-foreground/[0.03]" />
           ))}
         </div>
       </div>

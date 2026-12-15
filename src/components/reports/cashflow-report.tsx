@@ -1,12 +1,8 @@
 import Link from "next/link"
 import { AlertCircle, AlertTriangle, CreditCard } from "lucide-react"
 
-import {
-  BalanceAmount,
-  BalanceHeader,
-  BalanceNote,
-} from "@/components/dashboard/balance-cards"
 import { InfoHint } from "@/components/info-hint"
+import { KpiCard } from "@/components/kpi-card"
 import { DynamicCashflowChart } from "@/components/charts/dynamic-charts"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -91,50 +87,34 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
           </div>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Card
-            size="sm"
-            className="gap-2 py-3 ring-1 ring-signal-teal/25 bg-gradient-to-br from-signal-teal/[0.07] to-transparent"
-          >
-            <BalanceHeader
-              title="Punto de partida hoy"
-              hint="Saldo real en pesos más tu saldo en dólares valuado al oficial comprador."
-            />
-            <CardContent>
-              <BalanceAmount className="text-paper">
-                {formatMoney(currentBalanceCents, "ARS", 0)}
-              </BalanceAmount>
-            </CardContent>
-          </Card>
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          <KpiCard
+            title="Punto de partida hoy"
+            tooltip="Saldo real en pesos más tu saldo en dólares valuado al oficial comprador."
+            value={formatMoney(currentBalanceCents, "ARS", 0)}
+          />
 
-          <Card size="sm" className="gap-2 py-3">
-            <BalanceHeader
-              title="Comprometido"
-              hint="Egresos pendientes del período (cuotas, resúmenes de tarjeta, gastos fijos) más lo atrasado. Los dólares, al oficial vendedor."
-            />
-            <CardContent>
-              <BalanceAmount>{formatMoney(committedCents, "ARS", 0)}</BalanceAmount>
-              <BalanceNote className="tabular-nums">
+          <KpiCard
+            title="Comprometido"
+            tooltip="Egresos pendientes del período (cuotas, resúmenes de tarjeta, gastos fijos) más lo atrasado. Los dólares, al oficial vendedor."
+            value={formatMoney(committedCents, "ARS", 0)}
+            subtitle={
+              <>
                 Entran {formatMoney(incomingCents, "ARS", 0)} · neto{" "}
                 <span className={cn(periodNetCents < 0 ? "text-coral-red" : "text-pulse-green")}>
                   {formatMoney(periodNetCents, "ARS", 0)}
                 </span>
-              </BalanceNote>
-            </CardContent>
-          </Card>
+              </>
+            }
+          />
 
-          <Card size="sm" className="gap-2 py-3">
-            <BalanceHeader
-              title="Saldo al cierre del período"
-              hint="Saldo proyectado al final del último período visible, sin descontar cuotas atrasadas."
-            />
-            <CardContent>
-              <BalanceAmount className={cn(projectedEndBalanceCents < 0 && "text-coral-red")}>
-                {formatMoney(projectedEndBalanceCents, "ARS", 0)}
-              </BalanceAmount>
-              {rows.at(-1) && <BalanceNote>{rows.at(-1)!.label}</BalanceNote>}
-            </CardContent>
-          </Card>
+          <KpiCard
+            title="Saldo al cierre del período"
+            tooltip="Saldo proyectado al final del último período visible, sin descontar cuotas atrasadas."
+            value={formatMoney(projectedEndBalanceCents, "ARS", 0)}
+            valueClassName={cn(projectedEndBalanceCents < 0 && "text-coral-red")}
+            subtitle={rows.at(-1)?.label}
+          />
         </div>
 
         <Card size="sm">
