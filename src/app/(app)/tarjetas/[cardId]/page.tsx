@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ChevronLeft, ChevronRight, Info } from "lucide-react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import { z } from "zod"
 
 import { PageTitle } from "@/components/app-header"
@@ -21,6 +21,7 @@ import {
   type StatementState,
 } from "@/components/cards/statement-status"
 import { CategoryBadge } from "@/components/category-badge"
+import { InfoHint } from "@/components/info-hint"
 import { PillLinkTabs } from "@/components/pill-link-tabs"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
@@ -198,6 +199,37 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
                 arsCents={statement.totals.arsCents}
                 usdCents={statement.totals.usdCents}
                 size="xl"
+                equalSize
+                usdAddon={
+                  showUsdNote ? (
+                    <InfoHint label="Equivalente en pesos">
+                      {usdPaidArsCents !== null ? (
+                        <p className="tabular-nums">
+                          Los {formatMoney(statement.totals.usdCents, "USD")} se pagaron con{" "}
+                          <span className="text-foreground">
+                            {formatMoney(usdPaidArsCents, "ARS")}
+                          </span>
+                          {effRate !== null &&
+                            ` (TC efectivo ${formatMoney(Math.round(effRate * 100), "ARS")})`}
+                          .
+                        </p>
+                      ) : (
+                        <p className="tabular-nums">
+                          Si pagás los {formatMoney(statement.totals.usdCents, "USD")} en pesos
+                          serían{" "}
+                          <span className="text-foreground">
+                            ≈{" "}
+                            {formatMoney(
+                              convertToArs(statement.totals.usdCents, officialSellRate ?? 0),
+                              "ARS",
+                            )}
+                          </span>{" "}
+                          al oficial vendedor de hoy.
+                        </p>
+                      )}
+                    </InfoHint>
+                  ) : undefined
+                }
               />
             </div>
 
@@ -214,33 +246,6 @@ export default async function TarjetaPage({ params, searchParams }: Props) {
                 alert={state === "overdue"}
               />
             </dl>
-
-            {showUsdNote && (
-              <div className="text-muted-foreground mx-4 mb-4 flex gap-2 rounded-lg bg-foreground/[0.03] px-3 py-2.5 text-xs tabular-nums">
-                <Info className="mt-px size-3.5 shrink-0" aria-hidden />
-                {usdPaidArsCents !== null ? (
-                  <p>
-                    Los {formatMoney(statement.totals.usdCents, "USD")} se pagaron con{" "}
-                    <span className="text-foreground">{formatMoney(usdPaidArsCents, "ARS")}</span>
-                    {effRate !== null &&
-                      ` (TC efectivo ${formatMoney(Math.round(effRate * 100), "ARS")})`}
-                    .
-                  </p>
-                ) : (
-                  <p>
-                    Si pagás los {formatMoney(statement.totals.usdCents, "USD")} en pesos serían{" "}
-                    <span className="text-foreground">
-                      ≈{" "}
-                      {formatMoney(
-                        convertToArs(statement.totals.usdCents, officialSellRate ?? 0),
-                        "ARS",
-                      )}
-                    </span>{" "}
-                    al oficial vendedor de hoy.
-                  </p>
-                )}
-              </div>
-            )}
 
             <div className="flex flex-wrap gap-2 border-t border-foreground/[0.05] p-4 [&>button]:flex-1">
               <StatementDatesButton statement={forActions} />
