@@ -795,7 +795,7 @@ export function MovementForm({
       <div className="flex shrink-0 flex-col gap-2 border-t border-foreground/[0.06] bg-card/95 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-sm group-data-[keyboard-open]/sheet:pb-3 sm:flex-row-reverse sm:items-center sm:px-6 sm:py-3.5">
         <Button
           type="submit"
-          className="h-10 rounded-lg px-5 font-semibold transition-transform active:scale-[0.99] sm:min-w-32"
+          className="h-10 px-5 font-semibold transition-transform active:scale-[0.99] sm:min-w-32"
           disabled={pending || !sumMatches || totalCents <= 0}
           onClick={() => {
             keepOpen.current = false

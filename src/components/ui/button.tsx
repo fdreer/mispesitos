@@ -35,6 +35,13 @@ const buttonVariants = cva(
         "icon-lg": "size-10",
       },
     },
+    compoundVariants: [
+      { variant: "default", class: "rounded-full" },
+      { variant: "default", size: "default", class: "px-4" },
+      { variant: "default", size: "sm", class: "px-3" },
+      { variant: "default", size: "xs", class: "px-2.5" },
+      { variant: "default", size: "lg", class: "px-5" },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",
