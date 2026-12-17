@@ -25,7 +25,9 @@ export function FundsFlowInteractive({
   const [hoveredKey, setHoveredKey] = useState<string | null>(null)
   const [pinnedKey, setPinnedKey] = useState<string | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const [desktopTableOpen, setDesktopTableOpen] = useState(true)
   const detailsListId = useId()
+  const desktopTableId = useId()
 
   const activeKey = pinnedKey ?? hoveredKey
 
@@ -277,8 +279,25 @@ export function FundsFlowInteractive({
       </div>
 
       {/* Desktop (>= 640px): tabla de 4 columnas con micro-barras y sync bidireccional */}
-      <div className="hidden overflow-x-auto sm:block">
-        <table className="w-full text-sm tabular-nums">
+      <div className="hidden space-y-2 sm:block">
+        <div className="flex justify-end">
+          <button
+            type="button"
+            aria-expanded={desktopTableOpen}
+            aria-controls={desktopTableId}
+            onClick={() => setDesktopTableOpen((prev) => !prev)}
+            className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <span>{desktopTableOpen ? "Ocultar tabla" : `Ver tabla (${rows.length})`}</span>
+            <ChevronDown
+              className={cn("size-3.5 transition-transform", desktopTableOpen && "rotate-180")}
+              aria-hidden
+            />
+          </button>
+        </div>
+        {desktopTableOpen && (
+          <div id={desktopTableId} className="overflow-x-auto">
+            <table className="w-full text-sm tabular-nums">
           <thead>
             <tr className="text-muted-foreground border-b text-xs">
               <th className="py-2 pr-2 text-left font-medium">Mes</th>
@@ -366,7 +385,9 @@ export function FundsFlowInteractive({
               )
             })}
           </tbody>
-        </table>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   )

@@ -65,6 +65,32 @@ describe("CategoryPie", () => {
     expect(within(desglose).getByText("Expensas")).toBeTruthy()
     expect(screen.queryByRole("button", { name: /Ocio/ })).toBeNull()
   })
+
+  it("agrupa categorías más allá del top 5 en Otros y muestra el total en el centro", () => {
+    const seis = {
+      ars: [
+        { id: "1", name: "Hogar", hue: 190, arsCents: 40_000_00, children: [] },
+        { id: "2", name: "Comida", hue: 225, arsCents: 20_000_00, children: [] },
+        { id: "3", name: "Transporte", hue: 90, arsCents: 15_000_00, children: [] },
+        { id: "4", name: "Salud", hue: 45, arsCents: 10_000_00, children: [] },
+        { id: "5", name: "Ocio", hue: 155, arsCents: 5_000_00, children: [] },
+        { id: "6", name: "Educación", hue: 200, arsCents: 6_000_00, children: [] },
+        { id: "7", name: "Regalos", hue: 240, arsCents: 4_000_00, children: [] },
+      ],
+      usd: [],
+    }
+
+    render(<CategoryPie data={seis} />)
+    expect(screen.getByText(/\$\s*100\.000/)).toBeTruthy()
+
+    const otros = screen.getByRole("button", { name: /Otros/ })
+    expect(otros.textContent).toContain("10%")
+    fireEvent.click(otros)
+
+    const desglose = document.getElementById(otros.getAttribute("aria-controls")!)!
+    expect(within(desglose).getByText("Educación")).toBeTruthy()
+    expect(within(desglose).getByText("Regalos")).toBeTruthy()
+  })
 })
 
 describe("formatMonthTick", () => {

@@ -33,13 +33,7 @@ export function CategorySpendCard({ data }: { data: { ars: SpendGroup[]; usd: Sp
   return (
     <Card size="sm">
       <CardHeader>
-        <CardTitle className="flex items-center gap-1.5 text-base">
-          Gastos de este mes
-          <InfoHint label="Cómo se calcula: Gastos de este mes">
-            Suma lo que pagaste este mes, por la fecha de pago de cada cuota, separado por moneda.
-            Un resumen de tarjeta pagado con pesos cuenta en pesos; pagado con dólares, en dólares.
-          </InfoHint>
-        </CardTitle>
+        <CardTitle className="text-base">Gastos de este mes</CardTitle>
         <CardDescription className="text-xs">Por categoría</CardDescription>
         {hasAny && (
           <CardAction>

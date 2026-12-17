@@ -37,6 +37,8 @@ export function KeyFigures({
     <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
       <KpiCard
           title="Disponible hoy"
+          href="/movimientos"
+          linkLabel="Ver movimientos"
           value={
             consolidatedArsCents === null
               ? formatMoney(arsCents, "ARS", 0)
@@ -64,6 +66,8 @@ export function KeyFigures({
 
         <KpiCard
           title="Comprometido"
+          href="/informes?tab=flujo"
+          linkLabel="Ver flujo de fondos"
           value={formatMoney(committed.totalCents, "ARS", 0)}
           subtitle={
             committed.overdueCents > 0 ? (
@@ -101,6 +105,8 @@ export function KeyFigures({
 
         <KpiCard
           title="A pagar este mes"
+          href="/egresos?status=pending"
+          linkLabel="Ver egresos pendientes"
           value={formatMoney(paymentsThisMonth.arsCents, "ARS", 0)}
           subtitle={
             paymentsThisMonth.count === 0 ? (
@@ -118,17 +124,17 @@ export function KeyFigures({
             )
           }
           tooltip={
-            <div className="space-y-1">
-              <p>
-                Egresos pendientes que vencen este mes, más los vencidos de meses anteriores,
-                separados por moneda.
-              </p>
-              {paymentsThisMonth.usdCents > 0 && (
+            paymentsThisMonth.usdCents > 0 ? (
+              <div className="space-y-1">
+                <p>
+                  Egresos pendientes que vencen este mes, más los vencidos de meses anteriores,
+                  separados por moneda.
+                </p>
                 <p className="text-muted-foreground tabular-nums">
                   Además: + {formatMoney(paymentsThisMonth.usdCents, "USD", 0)}.
                 </p>
-              )}
-            </div>
+              </div>
+            ) : undefined
           }
       />
     </div>
@@ -140,10 +146,11 @@ function NextCardDueCard({ item, today }: { item: NextCardDue | null; today: Iso
     return (
       <KpiCard
         title="Próxima tarjeta"
+        href="/tarjetas"
+        linkLabel="Ver tarjetas"
         value="—"
         valueClassName="text-muted-foreground"
         subtitle="Sin resúmenes por pagar"
-        tooltip="Muestra el próximo resumen de tarjeta de crédito pendiente de pago."
       />
     )
   }

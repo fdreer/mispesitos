@@ -36,13 +36,13 @@ function ChartCardHeader({
   title: string
   subtitle?: string
   action?: React.ReactNode
-  children: React.ReactNode
+  children?: React.ReactNode
 }) {
   return (
     <CardHeader>
       <CardTitle className="flex items-center gap-1.5 text-base">
         {title}
-        <InfoHint label={`Cómo se calcula: ${title}`}>{children}</InfoHint>
+        {children && <InfoHint label={`Cómo se calcula: ${title}`}>{children}</InfoHint>}
       </CardTitle>
       {subtitle && <CardDescription className="text-xs">{subtitle}</CardDescription>}
       {action && <CardAction>{action}</CardAction>}
@@ -123,11 +123,7 @@ async function DashboardMain({ today, historyFrom }: { today: string; historyFro
         </Card>
 
         <Card size="sm">
-          <ChartCardHeader title="Pendientes">
-            Lo que vence este mes y el próximo, más lo vencido. Tocá el círculo para marcar una
-            cuota como pagada hoy (podés deshacerlo desde el aviso) o el calendario para elegir otra
-            fecha. Los resúmenes de tarjeta se pagan enteros, con el botón Pagar.
-          </ChartCardHeader>
+          <ChartCardHeader title="Pendientes" subtitle="Este mes y el próximo" />
           <CardContent>
             <QuickPay
               payments={view.upcomingPayments}
@@ -172,7 +168,7 @@ async function DashboardAnalysis({ today, historyFrom }: { today: string; histor
       <h2 id="analisis" className="text-muted-foreground text-xs font-medium">
         Análisis
       </h2>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <CategorySpendCard data={view.pie} />
         <MonthlyHistoryCard
           data={view.bars}
