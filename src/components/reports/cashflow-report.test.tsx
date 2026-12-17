@@ -24,7 +24,7 @@ global.ResizeObserver ??= class {
 afterEach(cleanup)
 
 describe("CashflowReport", () => {
-  it("muestra aviso de saldo proyectado negativo, panel lateral con saldos, cotización y atrasado", () => {
+  it("muestra aviso de saldo proyectado negativo, totales en tabla y panel lateral con saldos, cotización y atrasado", () => {
     const view = buildCashflowReport({
       today: "2026-11-15",
       from: "2026-11-15",
@@ -43,18 +43,24 @@ describe("CashflowReport", () => {
       ],
     })
 
-    render(<CashflowReport view={view} />)
+    const { container } = render(<CashflowReport view={view} />)
 
     const alerta = screen.getByRole("alert")
     expect(alerta.textContent).toContain("En diciembre te faltarían")
     expect(alerta.textContent).toContain("90.000")
 
+    expect(screen.getByText("Saldo proyectado")).toBeTruthy()
     expect(screen.getByText("Atrasado")).toBeTruthy()
     expect(screen.getByRole("link", { name: "Ver egresos vencidos" }).getAttribute("href")).toBe(
       "/egresos?status=overdue",
     )
     expect(screen.getByText("Saldos de hoy")).toBeTruthy()
     expect(screen.getByText(/Compra/)).toBeTruthy()
+
+    const tfoot = container.querySelector("tfoot")!
+    expect(tfoot).toBeTruthy()
+    expect(tfoot.textContent).toContain("Total")
+    expect(tfoot.textContent).toMatch(/200\.000/)
   })
 
   it("renderiza evolución semanal sin riel táctil móvil", () => {
@@ -75,26 +81,8 @@ describe("CashflowReport", () => {
     expect(screen.queryByRole("group", { name: "Seleccionar mes" })).toBeNull()
   })
 
-  it("adapta la banda de flujo de CashflowChart entre modo solo-salidas y modo divergente", () => {
+  it("renderiza CashflowChart únicamente con la banda de Saldo proyectado y referencia Hoy", () => {
     const weekly = buildCashflowReport({
-      today: "2026-11-15",
-      from: "2026-11-15",
-      to: "2027-02-15",
-      granularity: "semanal",
-      balances: { arsCents: 500_000_00, usdCents: 0 },
-      officialRate: null,
-      pending: [
-        { id: "p-1", dueDate: "2026-11-20", amountCents: 50_000_00, currency: "ARS", kind: "expense" },
-      ],
-    })
-
-    const { rerender } = render(
-      <CashflowChart rows={weekly.rows} granularity="semanal" interactiveMode="tooltip" />,
-    )
-    expect(screen.getByText("Saldo proyectado")).toBeTruthy()
-    expect(screen.getByText(/Salidas comprometidas/)).toBeTruthy()
-
-    const mixedWeekly = buildCashflowReport({
       today: "2026-11-15",
       from: "2026-11-15",
       to: "2027-02-15",
@@ -106,9 +94,20 @@ describe("CashflowReport", () => {
         { id: "p-out", dueDate: "2026-11-20", amountCents: 50_000_00, currency: "ARS", kind: "expense" },
       ],
     })
-    rerender(
-      <CashflowChart rows={mixedWeekly.rows} granularity="semanal" interactiveMode="tooltip" />,
+
+    render(
+      <CashflowChart
+        rows={weekly.rows}
+        currentBalanceCents={weekly.currentBalanceCents}
+        granularity="semanal"
+        interactiveMode="tooltip"
+        height={240}
+      />,
     )
-    expect(screen.getByText("Flujo semanal")).toBeTruthy()
+    expect(screen.getByText("Saldo proyectado")).toBeTruthy()
+    expect(screen.getByText("Hoy")).toBeTruthy()
+    expect(screen.queryByText(/Salidas comprometidas/)).toBeNull()
+    expect(screen.queryByText(/Flujo semanal/)).toBeNull()
+    expect(screen.queryByText(/Flujo mensual/)).toBeNull()
   })
 })

@@ -5,9 +5,7 @@ import {
   Area,
   AreaChart,
   Bar,
-  BarChart,
   CartesianGrid,
-  Cell,
   ComposedChart,
   Line,
   ReferenceLine,
@@ -38,7 +36,13 @@ import {
   type CashflowChartInputRow,
   type CashflowChartPoint,
 } from "@/lib/cashflow-chart-math"
-import { formatAxisPesos, formatAxisPesosCompact, formatMoney, type Currency } from "@/lib/money"
+import {
+  formatAxisPesos,
+  formatAxisPesosCompact,
+  formatMoney,
+  formatSignedMoney,
+  type Currency,
+} from "@/lib/money"
 import type { CashflowGranularity } from "@/lib/report-query"
 import { cn } from "@/lib/utils"
 
@@ -49,22 +53,29 @@ const PNL_CONFIG = {
 } satisfies ChartConfig
 
 const CASHFLOW_CONFIG = {
-  entradas: { label: "Entra", color: PULSE_GREEN },
-  salidasPos: { label: "Sale", color: CORAL_RED },
-  salidasNeg: { label: "Sale", color: CORAL_RED },
   saldo: { label: "Saldo proyectado", color: SIGNAL_TEAL },
 } satisfies ChartConfig
 
 const PNL_LINE_DOT = { r: 3 }
-const BALANCE_MARGIN = { left: 2, right: 6, top: 8, bottom: 2 }
-const FLOW_MARGIN = { left: 2, right: 6, top: 6, bottom: 0 }
+const BALANCE_MARGIN = { left: 2, right: 12, top: 22, bottom: 4 }
+const X_AXIS_PADDING = { left: 18, right: 18 }
 const AREA_ACTIVE_DOT = { r: 4.5, strokeWidth: 2, stroke: "var(--card)" }
-const BAR_TOP_RADIUS: [number, number, number, number] = [3, 3, 0, 0]
-const BAR_BOTTOM_RADIUS: [number, number, number, number] = [0, 0, 3, 3]
 const COMPACT_QUERY = "(max-width: 639px)"
 
 const formatArsTooltip = (cents: number) =>
   formatMoney(cents, "ARS", cents % 100 === 0 ? 0 : 2)
+
+const formatSignedArsTooltip = (cents: number) =>
+  cents === 0
+    ? formatArsTooltip(0)
+    : formatSignedMoney(cents, "ARS", cents < 0 ? "-" : "+", cents % 100 === 0 ? 0 : 2)
+
+function formatCompactPointLabel(pesos: number): string {
+  if (pesos < 0) {
+    return `-$ ${formatAxisPesosCompact(Math.abs(pesos))}`
+  }
+  return `$ ${formatAxisPesosCompact(pesos)}`
+}
 
 function subscribeCompactViewport(callback: () => void) {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
@@ -106,8 +117,8 @@ function CashflowUnifiedTooltip({
   if (!point) return null
 
   return (
-    <div className="border-border/60 bg-background grid min-w-[11rem] gap-1.5 rounded-lg border px-2.5 py-2 text-xs shadow-xl">
-      <div className="font-medium text-paper capitalize">{point.label}</div>
+    <div className="border-border/60 bg-background grid min-w-[11.5rem] gap-1.5 rounded-lg border px-2.5 py-2 text-xs shadow-xl">
+      <div className="font-medium text-paper">{point.periodLabel}</div>
       <div className="grid gap-1 tabular-nums">
         {point.initialCents !== undefined && (
           <div className="flex items-center justify-between gap-4">
@@ -134,7 +145,29 @@ function CashflowUnifiedTooltip({
             <span className="size-2 rounded-[2px] bg-coral-red" aria-hidden />
             Sale
           </span>
-          <span className="font-mono text-foreground">{formatArsTooltip(point.outflowsCents)}</span>
+          <span
+            className={cn(
+              "font-mono",
+              point.outflowsCents > 0 ? "text-coral-red/90" : "text-muted-foreground",
+            )}
+          >
+            {formatArsTooltip(point.outflowsCents)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-muted-foreground">Neto</span>
+          <span
+            className={cn(
+              "font-mono font-medium",
+              point.netCents > 0
+                ? "text-pulse-green"
+                : point.netCents < 0
+                  ? "text-coral-red"
+                  : "text-muted-foreground",
+            )}
+          >
+            {formatSignedArsTooltip(point.netCents)}
+          </span>
         </div>
         <div className="border-border/60 mt-0.5 flex items-center justify-between gap-4 border-t pt-1">
           <span className="flex items-center gap-1.5 text-muted-foreground">
@@ -216,6 +249,7 @@ export const PnlChart = memo(function PnlChart({
 
 export type CashflowChartProps = {
   rows: CashflowChartInputRow[]
+  currentBalanceCents?: number
   granularity?: CashflowGranularity
   interactiveMode?: "inspector" | "tooltip"
   activeKey?: string | null
@@ -223,61 +257,75 @@ export type CashflowChartProps = {
   onHoverKey?: (key: string | null) => void
   onSelectKey?: (key: string) => void
   showMonthRail?: boolean
-  balanceHeight?: number
-  flowHeight?: number
+  height?: number
 }
 
 /**
- * Bandas sincronizadas Stock + Flujo:
- * - Banda superior (Stock): Saldo proyectado (`Queda`) como área anclada en $ 0
- *   cuando todos los saldos son >= 0, o con split-gradient teal/coral + línea
- *   punteada en $ 0 cuando algún período cruza a negativo.
- * - Banda inferior (Flujo): `Entra` y `Sale` en su propia escala. Se adapta
- *   automáticamente a modo "Salidas comprometidas" cuando no hay ingresos
- *   futuros, a barras divergentes (+verde / -coral) cuando hay ingresos, o a un
- *   estado vacío limpio si no hay movimientos.
+ * Gráfico único de Saldo proyectado (`Queda`):
+ * - Zoom automático con pasos redondos (1-2-5) e inclusión de "Hoy" en el dominio visible.
+ * - Split-gradient teal/coral + línea punteada en $ 0 cuando algún período cruza a negativo.
+ * - Etiquetas directas sobre los puntos en desktop (<= 6 períodos) y riel táctil en móvil.
  */
 export const CashflowChart = memo(function CashflowChart({
   rows,
-  granularity = "mensual",
+  currentBalanceCents,
   interactiveMode = "tooltip",
   activeKey = null,
   pinnedKey = null,
   onHoverKey,
   onSelectKey,
   showMonthRail = false,
-  balanceHeight = 112,
-  flowHeight = 84,
+  height = 196,
 }: CashflowChartProps) {
   const isCompact = useIsCompactViewport()
   const instanceId = useId()
   const cleanId = instanceId.replace(/[^\w-]/g, "")
-  const syncId = `cashflow-${cleanId}`
   const strokeGradId = `saldo-stroke-${cleanId}`
   const fillGradId = `saldo-fill-${cleanId}`
 
-  const series = useMemo(() => buildCashflowChartSeries(rows), [rows])
+  const series = useMemo(
+    () => buildCashflowChartSeries(rows, currentBalanceCents),
+    [rows, currentBalanceCents],
+  )
   const shouldShowRail = showMonthRail && series.points.length > 0 && series.points.length <= 6
   const hideSvgXAxis = shouldShowRail && isCompact
+  const showDirectLabels = !isCompact && series.points.length > 0 && series.points.length <= 6
 
   const yAxisWidth = isCompact ? 46 : 54
   const tickFontSize = isCompact ? 10 : 11
-  const balanceTickCount = isCompact ? 3 : 4
-  const flowTickCount = isCompact ? 3 : 4
 
   const saldoTick = useMemo(
     () => ({ fill: SIGNAL_TEAL, fontSize: tickFontSize }),
     [tickFontSize],
   )
-  const flowTick = useMemo(
+  const xAxisTick = useMemo(
     () => ({ fill: FOG, fontSize: tickFontSize }),
     [tickFontSize],
+  )
+  const todayLabel = useMemo(
+    () => ({
+      value: "Hoy",
+      position: "insideTopRight" as const,
+      fill: FOG,
+      fontSize: 10,
+      offset: 4,
+    }),
+    [],
   )
 
   const activePoint = useMemo(
     () => (activeKey ? (series.points.find((p) => p.key === activeKey) ?? null) : null),
     [activeKey, series.points],
   )
+
+  const minKey =
+    series.points.length >= 2 && series.minPoint?.key !== series.maxPoint?.key
+      ? (series.minPoint?.key ?? null)
+      : null
+  const maxKey =
+    series.points.length >= 2 && series.minPoint?.key !== series.maxPoint?.key
+      ? (series.maxPoint?.key ?? null)
+      : null
 
   const resolveKeyFromEvent = useCallback(
     (state: { activeTooltipIndex?: number | string | null; activeLabel?: string | number }) => {
@@ -329,48 +377,84 @@ export const CashflowChart = memo(function CashflowChart({
         return <g key={`dot-empty-${index ?? 0}`} />
       }
       const isSelected = payload.key === activeKey
+      const isExtreme = payload.key === minKey || payload.key === maxKey
       const color = payload.closingCents < 0 ? CORAL_RED : SIGNAL_TEAL
+      const labelFill = isSelected
+        ? payload.closingCents < 0
+          ? CORAL_RED
+          : "var(--paper)"
+        : payload.closingCents < 0
+          ? CORAL_RED
+          : FOG
+
       return (
-        <circle
-          key={`dot-${payload.key}`}
-          cx={cx}
-          cy={cy}
-          r={isSelected ? 4.5 : 2.5}
-          fill={color}
-          stroke={isSelected ? "var(--card)" : "none"}
-          strokeWidth={isSelected ? 2 : 0}
-        />
+        <g key={`dot-${payload.key}`}>
+          {(isSelected || isExtreme) && (
+            <circle
+              cx={cx}
+              cy={cy}
+              r={isSelected ? 8 : 6}
+              fill={color}
+              fillOpacity={isSelected ? 0.2 : 0.14}
+            />
+          )}
+          <circle
+            cx={cx}
+            cy={cy}
+            r={isSelected ? 4.5 : isExtreme ? 3.25 : 2.75}
+            fill={color}
+            stroke={isSelected ? "var(--card)" : "none"}
+            strokeWidth={isSelected ? 2 : 0}
+          />
+          {showDirectLabels && (
+            <text
+              x={cx}
+              y={cy - 10}
+              textAnchor="middle"
+              fill={labelFill}
+              fontSize={10}
+              fontWeight={isSelected ? 600 : 500}
+              style={{ pointerEvents: "none" }}
+            >
+              {formatCompactPointLabel(payload.saldo)}
+            </text>
+          )}
+        </g>
       )
     },
-    [activeKey],
+    [activeKey, maxKey, minKey, showDirectLabels],
   )
 
   const offsetPct = `${Math.round(series.balanceGradientOffset * 1000) / 10}%`
-  const flowLabel = series.hasAnyInflows
-    ? granularity === "semanal"
-      ? "Flujo semanal"
-      : "Flujo mensual"
-    : "Salidas comprometidas"
 
   return (
     <div className="space-y-1.5">
-      {/* Banda 1: Stock (Saldo proyectado) */}
       <div>
         <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
           <span className="font-medium text-muted-foreground">Saldo proyectado</span>
-          <span className="hidden items-center gap-1.5 text-muted-foreground sm:inline-flex">
-            <span className="size-2 rounded-full bg-signal-teal" aria-hidden />
-            Queda
+          <span className="hidden items-center gap-3 text-muted-foreground sm:inline-flex">
+            {currentBalanceCents !== undefined && (
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="inline-block w-3 border-t border-dashed border-muted-foreground/70"
+                  aria-hidden
+                />
+                Hoy
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-signal-teal" aria-hidden />
+              Queda
+            </span>
           </span>
         </div>
         <ChartContainer
           config={CASHFLOW_CONFIG}
           className="aspect-auto w-full"
-          style={{ height: balanceHeight }}
+          style={{ height: hideSvgXAxis ? Math.max(140, height - 20) : height }}
         >
           <AreaChart
             data={series.points}
-            syncId={syncId}
             margin={BALANCE_MARGIN}
             onMouseMove={handleMouseMove}
             onMouseLeave={handleMouseLeave}
@@ -403,17 +487,35 @@ export const CashflowChart = memo(function CashflowChart({
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.6} />
-            <XAxis dataKey="shortLabel" hide />
+            <XAxis
+              dataKey="shortLabel"
+              hide={hideSvgXAxis}
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+              tick={xAxisTick}
+              padding={X_AXIS_PADDING}
+              interval={series.points.length <= 6 ? 0 : "preserveStartEnd"}
+            />
             <YAxis
               width={yAxisWidth}
               tickLine={false}
               axisLine={false}
               tick={saldoTick}
-              tickCount={balanceTickCount}
               domain={series.balanceDomain}
+              ticks={series.balanceTicks}
               tickFormatter={formatAxisPesosCompact}
             />
-            {series.goesNegative && (
+            {currentBalanceCents !== undefined && (
+              <ReferenceLine
+                y={currentBalanceCents / 100}
+                stroke="var(--muted-foreground)"
+                strokeDasharray="3 3"
+                strokeOpacity={0.5}
+                label={todayLabel}
+              />
+            )}
+            {series.showsZeroLine && (
               <ReferenceLine
                 y={0}
                 stroke={CORAL_RED}
@@ -437,7 +539,7 @@ export const CashflowChart = memo(function CashflowChart({
             <Area
               type="monotone"
               dataKey="saldo"
-              baseValue={0}
+              baseValue={series.areaBaseValue}
               stroke={
                 series.allNegative
                   ? CORAL_RED
@@ -453,141 +555,6 @@ export const CashflowChart = memo(function CashflowChart({
             />
           </AreaChart>
         </ChartContainer>
-      </div>
-
-      {/* Banda 2: Flujo (Entra / Sale) */}
-      <div>
-        {!series.hasAnyFlow ? (
-          <div className="flex min-h-9 items-center justify-center rounded-md border border-dashed border-border/70 px-3 py-2 text-center text-xs text-muted-foreground">
-            Sin ingresos ni egresos pendientes en el período.
-          </div>
-        ) : (
-          <>
-            <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px]">
-              <span className="font-medium text-muted-foreground">
-                {flowLabel}
-                {!series.hasAnyInflows && (
-                  <span className="font-normal text-muted-foreground/75">
-                    {" "}
-                    · sin ingresos futuros
-                  </span>
-                )}
-              </span>
-              <span className="inline-flex items-center gap-2.5 text-muted-foreground">
-                {series.hasAnyInflows && (
-                  <span className="inline-flex items-center gap-1">
-                    <span className="size-2 rounded-[2px] bg-pulse-green" aria-hidden />
-                    Entra
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1">
-                  <span className="size-2 rounded-[2px] bg-coral-red" aria-hidden />
-                  Sale
-                </span>
-              </span>
-            </div>
-            <ChartContainer
-              config={CASHFLOW_CONFIG}
-              className="aspect-auto w-full"
-              style={{ height: hideSvgXAxis ? Math.max(60, flowHeight - 20) : flowHeight }}
-            >
-              <BarChart
-                data={series.points}
-                syncId={syncId}
-                margin={FLOW_MARGIN}
-                stackOffset={series.hasAnyInflows ? "sign" : undefined}
-                onMouseMove={handleMouseMove}
-                onMouseLeave={handleMouseLeave}
-                onClick={handleClick}
-              >
-                <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.6} />
-                <XAxis
-                  dataKey="shortLabel"
-                  hide={hideSvgXAxis}
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={6}
-                  tick={flowTick}
-                  interval={series.points.length <= 6 ? 0 : "preserveStartEnd"}
-                />
-                <YAxis
-                  width={yAxisWidth}
-                  tickLine={false}
-                  axisLine={false}
-                  tick={flowTick}
-                  tickCount={flowTickCount}
-                  tickFormatter={formatAxisPesosCompact}
-                />
-                {series.hasAnyInflows && <ReferenceLine y={0} stroke="var(--border)" />}
-                {activePoint && (
-                  <ReferenceLine
-                    x={activePoint.shortLabel}
-                    stroke="var(--foreground)"
-                    strokeOpacity={0.22}
-                    strokeDasharray="2 2"
-                  />
-                )}
-                {interactiveMode === "tooltip" ? (
-                  <ChartTooltip content={<CashflowUnifiedTooltip />} />
-                ) : (
-                  <ChartTooltip cursor={false} content={<EmptyTooltipContent />} />
-                )}
-                {series.hasAnyInflows ? (
-                  <>
-                    <Bar
-                      dataKey="entradas"
-                      stackId="flow"
-                      fill={PULSE_GREEN}
-                      radius={BAR_TOP_RADIUS}
-                      maxBarSize={24}
-                      isAnimationActive={false}
-                    >
-                      {series.points.map((point) => (
-                        <Cell
-                          key={`in-${point.key}`}
-                          fill={PULSE_GREEN}
-                          fillOpacity={activeKey && point.key !== activeKey ? 0.35 : 0.88}
-                        />
-                      ))}
-                    </Bar>
-                    <Bar
-                      dataKey="salidasNeg"
-                      stackId="flow"
-                      fill={CORAL_RED}
-                      radius={BAR_BOTTOM_RADIUS}
-                      maxBarSize={24}
-                      isAnimationActive={false}
-                    >
-                      {series.points.map((point) => (
-                        <Cell
-                          key={`out-${point.key}`}
-                          fill={CORAL_RED}
-                          fillOpacity={activeKey && point.key !== activeKey ? 0.35 : 0.85}
-                        />
-                      ))}
-                    </Bar>
-                  </>
-                ) : (
-                  <Bar
-                    dataKey="salidasPos"
-                    fill={CORAL_RED}
-                    radius={BAR_TOP_RADIUS}
-                    maxBarSize={26}
-                    isAnimationActive={false}
-                  >
-                    {series.points.map((point) => (
-                      <Cell
-                        key={`out-only-${point.key}`}
-                        fill={CORAL_RED}
-                        fillOpacity={activeKey && point.key !== activeKey ? 0.35 : 0.82}
-                      />
-                    ))}
-                  </Bar>
-                )}
-              </BarChart>
-            </ChartContainer>
-          </>
-        )}
       </div>
 
       {/* Riel táctil de meses (móvil < 640px, <= 6 períodos) */}

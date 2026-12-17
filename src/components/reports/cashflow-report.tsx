@@ -9,11 +9,13 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
 import { formatPeriod } from "@/lib/cards"
+import { formatCashflowPeriodLabel } from "@/lib/cashflow-chart-math"
 import { formatIsoForDisplay } from "@/lib/dates"
 import { formatMoney } from "@/lib/money"
 import { formatOfficialRateLabel } from "@/lib/rate"
@@ -38,10 +40,11 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
     projectedEndBalanceCents,
   } = view
 
+  const totalInflowsCents = rows.reduce((acc, r) => acc + r.inflowsCents, 0)
+  const totalOutflowsCents = rows.reduce((acc, r) => acc + r.outflowsCents, 0)
   const periodNetCents = rows.reduce((acc, r) => acc + r.netCents, 0)
-  const committedCents =
-    rows.reduce((acc, r) => acc + r.outflowsCents, 0) + overdue.expenseCents
-  const incomingCents = rows.reduce((acc, r) => acc + r.inflowsCents, 0) + overdue.incomeCents
+  const committedCents = totalOutflowsCents + overdue.expenseCents
+  const incomingCents = totalInflowsCents + overdue.incomeCents
   const hasOverdue =
     overdue.expenseCount > 0 ||
     overdue.incomeCount > 0
@@ -120,7 +123,7 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
         <Card size="sm">
           <CardHeader>
             <CardTitle className="flex items-center gap-1.5 text-base">
-              Entradas, salidas y saldo
+              Saldo proyectado
               <InfoHint label="Cómo se calcula el flujo de caja">
                 Arranca desde hoy con tu saldo real en pesos más tus dólares valuados al oficial
                 comprador. Los cobros pendientes en dólares se valuán al oficial comprador y los
@@ -137,10 +140,10 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
             ) : (
               <DynamicCashflowChart
                 rows={rows}
+                currentBalanceCents={currentBalanceCents}
                 granularity={view.granularity}
                 interactiveMode="tooltip"
-                balanceHeight={140}
-                flowHeight={104}
+                height={240}
               />
             )}
           </CardContent>
@@ -168,7 +171,7 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
                 {rows.map((row) => (
                   <TableRow key={row.key}>
                     <TableCell className="sticky left-0 z-10 bg-card font-medium text-foreground">
-                      {row.label}
+                      {formatCashflowPeriodLabel(row.key, row.label)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatArs(row.initialCents)}
@@ -176,18 +179,27 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
                     <TableCell
                       className={cn(
                         "text-right tabular-nums",
-                        row.inflowsCents > 0 ? "text-pulse-green/90" : "text-muted-foreground",
+                        row.inflowsCents > 0 ? "text-pulse-green" : "text-muted-foreground",
                       )}
                     >
                       {formatArs(row.inflowsCents)}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell
+                      className={cn(
+                        "text-right tabular-nums",
+                        row.outflowsCents > 0 ? "text-coral-red/90" : "text-muted-foreground",
+                      )}
+                    >
                       {formatArs(row.outflowsCents)}
                     </TableCell>
                     <TableCell
                       className={cn(
                         "text-right tabular-nums",
-                        row.netCents < 0 ? "text-coral-red" : "text-muted-foreground",
+                        row.netCents > 0
+                          ? "text-pulse-green"
+                          : row.netCents < 0
+                            ? "text-coral-red"
+                            : "text-muted-foreground",
                       )}
                     >
                       {row.netCents > 0 && "+"}
@@ -204,6 +216,55 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
                   </TableRow>
                 ))}
               </TableBody>
+              {rows.length > 0 && (
+                <TableFooter>
+                  <TableRow>
+                    <TableCell className="sticky left-0 z-10 bg-muted/50 text-muted-foreground">
+                      Total
+                    </TableCell>
+                    <TableCell className="text-right text-muted-foreground tabular-nums">
+                      —
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        "text-right tabular-nums",
+                        totalInflowsCents > 0 ? "text-pulse-green" : "text-muted-foreground",
+                      )}
+                    >
+                      {formatArs(totalInflowsCents)}
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        "text-right tabular-nums",
+                        totalOutflowsCents > 0 ? "text-coral-red/90" : "text-muted-foreground",
+                      )}
+                    >
+                      {formatArs(totalOutflowsCents)}
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        "text-right tabular-nums",
+                        periodNetCents > 0
+                          ? "text-pulse-green"
+                          : periodNetCents < 0
+                            ? "text-coral-red"
+                            : "text-muted-foreground",
+                      )}
+                    >
+                      {periodNetCents > 0 && "+"}
+                      {formatArs(periodNetCents)}
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        "text-right font-semibold tabular-nums",
+                        projectedEndBalanceCents < 0 && "text-coral-red",
+                      )}
+                    >
+                      {formatArs(projectedEndBalanceCents)}
+                    </TableCell>
+                  </TableRow>
+                </TableFooter>
+              )}
             </Table>
           </CardContent>
         </Card>

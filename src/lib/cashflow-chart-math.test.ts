@@ -4,9 +4,11 @@ import {
   buildCashflowChartSeries,
   computeBalanceDomain,
   computeBalanceGradientOffset,
-  computeMicroBarPercent,
+  computeNiceTicks,
+  formatCashflowPeriodLabel,
   formatCashflowShortTick,
 } from "@/lib/cashflow-chart-math"
+import { formatAxisPesosCompact } from "@/lib/money"
 
 describe("computeBalanceGradientOffset", () => {
   it("devuelve 1 si el array está vacío o todos los saldos son >= 0", () => {
@@ -26,74 +28,172 @@ describe("computeBalanceGradientOffset", () => {
   })
 })
 
-describe("computeBalanceDomain", () => {
-  it("ancla en 0 cuando todos los saldos son >= 0", () => {
-    expect(computeBalanceDomain([2_780_000, 3_343_409])).toEqual([0, "auto"])
-    expect(computeBalanceDomain([0, 500_000])).toEqual([0, "auto"])
+describe("computeBalanceDomain y computeNiceTicks", () => {
+  it("aplica zoom automático 1-2-5 cuando todos los saldos son positivos y min > 25% del max", () => {
+    const domain = computeBalanceDomain([863_995, 1_106_982, 1_349_970, 1_031_266], 995_345)
+    expect(domain[0]).toBeGreaterThan(0)
+    expect(domain[0]).toBeLessThan(863_995)
+    expect(domain[1]).toBeGreaterThan(1_349_970)
+
+    const ticks = computeNiceTicks(domain)
+    expect(ticks[0]).toBe(domain[0])
+    expect(ticks[ticks.length - 1]).toBe(domain[1])
+    expect(ticks.length).toBeGreaterThanOrEqual(3)
+    expect(ticks.length).toBeLessThanOrEqual(6)
+
+    // Ningún tick repetido al formatear en forma compacta
+    const formatted = ticks.map(formatAxisPesosCompact)
+    expect(new Set(formatted).size).toBe(formatted.length)
+  })
+
+  it("incluye siempre referenceValue ('Hoy') dentro del dominio visible", () => {
+    const domain = computeBalanceDomain([1_100_000, 1_300_000], 850_000)
+    expect(domain[0]).toBeLessThanOrEqual(850_000)
+    expect(domain[1]).toBeGreaterThanOrEqual(1_300_000)
+  })
+
+  it("maneja serie plana positiva (span === 0) con ±15% alrededor del saldo", () => {
+    const domain = computeBalanceDomain([1_000_000, 1_000_000])
+    expect(domain[0]).toBeGreaterThan(0)
+    expect(domain[0]).toBeLessThan(1_000_000)
+    expect(domain[1]).toBeGreaterThan(1_000_000)
+  })
+
+  it("ancla en 0 cuando el mínimo cae por debajo o igual al 25% del máximo", () => {
+    const domain = computeBalanceDomain([100_000, 500_000])
+    expect(domain[0]).toBe(0)
+    expect(domain[1]).toBeGreaterThanOrEqual(500_000)
+
+    const ticks = computeNiceTicks(domain)
+    expect(ticks[0]).toBe(0)
   })
 
   it("abarca 0 arriba cuando todos los saldos son <= 0", () => {
-    expect(computeBalanceDomain([-50_000, -300_000])).toEqual(["auto", 0])
+    const domain = computeBalanceDomain([-50_000, -300_000])
+    expect(domain[0]).toBeLessThanOrEqual(-300_000)
+    expect(domain[1]).toBe(0)
+
+    const ticks = computeNiceTicks(domain)
+    expect(ticks[ticks.length - 1]).toBe(0)
   })
 
-  it("usa dominio automático cuando cruza cero y evita dominio degenerado en [0, 0]", () => {
-    expect(computeBalanceDomain([400_000, -142_000])).toEqual(["auto", "auto"])
+  it("incluye 0 exacto cuando cruza cero y evita dominio degenerado en [0, 0] o vacío", () => {
+    const cross = computeBalanceDomain([400_000, -142_000])
+    expect(cross[0]).toBeLessThanOrEqual(-142_000)
+    expect(cross[1]).toBeGreaterThanOrEqual(400_000)
+    expect(computeNiceTicks(cross)).toContain(0)
+
     expect(computeBalanceDomain([0, 0])).toEqual([0, 1])
     expect(computeBalanceDomain([])).toEqual([0, 1])
   })
 })
 
-describe("formatCashflowShortTick", () => {
-  it("formatea meses YYYY-MM con año abreviado solo en enero", () => {
+describe("formatCashflowPeriodLabel y formatCashflowShortTick", () => {
+  it("formatea meses YYYY-MM sin ambigüedad como \"Dic '26\", \"Ene '27\", \"May '27\"", () => {
+    expect(formatCashflowPeriodLabel("2026-12", "dic 26")).toBe("Dic '26")
+    expect(formatCashflowPeriodLabel("2027-01", "ene 27")).toBe("Ene '27")
+    expect(formatCashflowPeriodLabel("2027-05", "may 27")).toBe("May '27")
+  })
+
+  it("conserva el label original para granularidad semanal", () => {
+    expect(formatCashflowPeriodLabel("2026-11-15", "15/11 – 21/11")).toBe("15/11 – 21/11")
+  })
+
+  it("formatea ticks cortos mensuales con año solo en enero y semanales al inicio de semana", () => {
     expect(formatCashflowShortTick("2026-12", "dic 26")).toBe("Dic")
     expect(formatCashflowShortTick("2027-01", "ene 27")).toBe("Ene '27")
     expect(formatCashflowShortTick("2027-02", "feb 27")).toBe("Feb")
-  })
-
-  it("acorta etiquetas semanales al inicio de la semana", () => {
     expect(formatCashflowShortTick("2026-11-15", "15/11 – 21/11")).toBe("15/11")
   })
 })
 
-describe("computeMicroBarPercent", () => {
-  it("devuelve 0 sin monto y escala proporcionalmente con piso visual del 4%", () => {
-    expect(computeMicroBarPercent(0, 100_000)).toBe(0)
-    expect(computeMicroBarPercent(100_000, 0)).toBe(0)
-    expect(computeMicroBarPercent(1, 1_000_000)).toBe(4)
-    expect(computeMicroBarPercent(50_000, 100_000)).toBe(50)
-    expect(computeMicroBarPercent(100_000, 100_000)).toBe(100)
-  })
-})
-
 describe("buildCashflowChartSeries", () => {
-  it("detecta modo solo-salidas cuando Entra = 0 en todos los meses", () => {
-    const series = buildCashflowChartSeries([
-      {
-        key: "2026-12",
-        label: "dic 26",
-        inflowsCents: 0,
-        outflowsCents: 62_000_00,
-        closingCents: 3_281_409_00,
-      },
-      {
-        key: "2027-01",
-        label: "ene 27",
-        inflowsCents: 0,
-        outflowsCents: 116_000_00,
-        closingCents: 3_165_409_00,
-      },
-    ])
+  it("calcula minPoint, maxPoint, totales, areaBaseValue y zoom cuando los saldos son altos y positivos", () => {
+    const series = buildCashflowChartSeries(
+      [
+        {
+          key: "2026-12",
+          label: "dic 26",
+          inflowsCents: 0,
+          outflowsCents: 62_000_00,
+          closingCents: 3_281_409_00,
+        },
+        {
+          key: "2027-01",
+          label: "ene 27",
+          inflowsCents: 0,
+          outflowsCents: 116_000_00,
+          closingCents: 3_165_409_00,
+        },
+      ],
+      3_343_409_00,
+    )
 
     expect(series.hasAnyInflows).toBe(false)
     expect(series.hasAnyOutflows).toBe(true)
     expect(series.hasAnyFlow).toBe(true)
     expect(series.goesNegative).toBe(false)
-    expect(series.balanceDomain).toEqual([0, "auto"])
+    expect(series.showsZeroLine).toBe(false)
     expect(series.balanceGradientOffset).toBe(1)
+    expect(series.balanceDomain[0]).toBeGreaterThan(0)
+    expect(series.balanceDomain[1]).toBeGreaterThanOrEqual(3_343_409)
+    expect(series.areaBaseValue).toBe(series.balanceDomain[0])
+    expect(series.minPoint?.key).toBe("2027-01")
+    expect(series.maxPoint?.key).toBe("2026-12")
+    expect(series.totalInflowsCents).toBe(0)
+    expect(series.totalOutflowsCents).toBe(178_000_00)
+    expect(series.totalNetCents).toBe(-178_000_00)
+    expect(series.trailingZeroInflowRange).toBeNull()
+    expect(series.points[0]?.periodLabel).toBe("Dic '26")
+    expect(series.points[1]?.periodLabel).toBe("Ene '27")
     expect(series.points[0]?.shortLabel).toBe("Dic")
     expect(series.points[1]?.shortLabel).toBe("Ene '27")
-    expect(series.points[1]?.salidasPos).toBe(116_000)
-    expect(series.points[1]?.salidasNeg).toBe(-116_000)
+  })
+
+  it("detecta trailingZeroInflowRange cuando hay ingresos al inicio y >= 2 períodos finales sin ingresos", () => {
+    const series = buildCashflowChartSeries([
+      {
+        key: "2027-01",
+        label: "ene 27",
+        inflowsCents: 500_000_00,
+        outflowsCents: 200_000_00,
+        closingCents: 1_300_000_00,
+      },
+      {
+        key: "2027-02",
+        label: "feb 27",
+        inflowsCents: 500_000_00,
+        outflowsCents: 250_000_00,
+        closingCents: 1_550_000_00,
+      },
+      {
+        key: "2027-03",
+        label: "mar 27",
+        inflowsCents: 0,
+        outflowsCents: 100_000_00,
+        closingCents: 1_450_000_00,
+      },
+      {
+        key: "2027-04",
+        label: "abr 27",
+        inflowsCents: 0,
+        outflowsCents: 100_000_00,
+        closingCents: 1_350_000_00,
+      },
+      {
+        key: "2027-05",
+        label: "may 27",
+        inflowsCents: 0,
+        outflowsCents: 50_000_00,
+        closingCents: 1_300_000_00,
+      },
+    ])
+
+    expect(series.trailingZeroInflowRange).toEqual({
+      count: 3,
+      fromLabel: "Mar",
+      toLabel: "May",
+    })
   })
 
   it("detecta ausencia total de flujo cuando Entra = 0 y Sale = 0", () => {
@@ -110,10 +210,10 @@ describe("buildCashflowChartSeries", () => {
     expect(series.hasAnyFlow).toBe(false)
     expect(series.hasAnyInflows).toBe(false)
     expect(series.hasAnyOutflows).toBe(false)
-    expect(series.maxFlowCents).toBe(0)
+    expect(series.totalNetCents).toBe(0)
   })
 
-  it("maneja cruces a negativo y montos de 8 dígitos", () => {
+  it("maneja cruces a negativo con showsZeroLine y areaBaseValue = 0", () => {
     const series = buildCashflowChartSeries([
       {
         key: "2026-12",
@@ -133,11 +233,15 @@ describe("buildCashflowChartSeries", () => {
 
     expect(series.hasAnyInflows).toBe(true)
     expect(series.goesNegative).toBe(true)
+    expect(series.showsZeroLine).toBe(true)
     expect(series.allNegative).toBe(false)
     expect(series.balanceGradientOffset).toBeCloseTo(0.5, 5)
-    expect(series.balanceDomain).toEqual(["auto", "auto"])
-    expect(series.maxInflowCents).toBe(12_450_000_00)
-    expect(series.maxOutflowCents).toBe(20_900_000_00)
+    expect(series.areaBaseValue).toBe(0)
+    expect(series.balanceTicks).toContain(0)
+    expect(series.totalInflowsCents).toBe(12_450_000_00)
+    expect(series.totalOutflowsCents).toBe(22_900_000_00)
+    expect(series.totalNetCents).toBe(-10_450_000_00)
+    expect(series.trailingZeroInflowRange).toBeNull()
   })
 
   it("maneja todos los meses negativos y array vacío", () => {
@@ -158,13 +262,18 @@ describe("buildCashflowChartSeries", () => {
       },
     ])
     expect(allNeg.allNegative).toBe(true)
+    expect(allNeg.showsZeroLine).toBe(true)
     expect(allNeg.balanceGradientOffset).toBe(0)
-    expect(allNeg.balanceDomain).toEqual(["auto", 0])
+    expect(allNeg.balanceDomain[1]).toBe(0)
+    expect(allNeg.areaBaseValue).toBe(0)
 
     const empty = buildCashflowChartSeries([])
     expect(empty.points).toEqual([])
     expect(empty.hasAnyFlow).toBe(false)
+    expect(empty.minPoint).toBeNull()
+    expect(empty.maxPoint).toBeNull()
     expect(empty.balanceGradientOffset).toBe(1)
     expect(empty.balanceDomain).toEqual([0, 1])
+    expect(empty.balanceTicks).toEqual([0, 1])
   })
 })
