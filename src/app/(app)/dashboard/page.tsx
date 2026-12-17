@@ -50,7 +50,7 @@ function ChartCardHeader({
   )
 }
 
-async function DashboardMain({ today, historyFrom }: { today: string; historyFrom: string }) {
+async function DashboardContent({ today, historyFrom }: { today: string; historyFrom: string }) {
   const { user, settings } = await requireSettings()
 
   const [data, officialRate, suggested] = await Promise.all([
@@ -102,88 +102,63 @@ async function DashboardMain({ today, historyFrom }: { today: string; historyFro
         paymentsThisMonth={view.paymentsThisMonth}
       />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
-        <Card size="sm">
-          <ChartCardHeader
-            title="Flujo de fondos"
-            subtitle={`Próximos ${HORIZON_MONTHS} meses`}
-            action={
-              <Link href="/informes?tab=flujo" className={LINK_CLASS}>
-                Ver informe
-              </Link>
-            }
-          >
-            Arranca de lo que tenés hoy (pesos más dólares al oficial comprador) y aplica mes a mes
-            lo pendiente: cobros en USD al comprador, egresos en USD al vendedor y cada resumen de
-            tarjeta en su vencimiento. Lo vencido va en un renglón aparte.
-          </ChartCardHeader>
-          <CardContent>
-            <FundsFlow view={view.cashflow} />
-          </CardContent>
-        </Card>
+      {/* Masonry de 2 columnas en desktop: cada card se ajusta a su propio contenido */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card size="sm">
+            <ChartCardHeader
+              title="Flujo de fondos"
+              subtitle={`Próximos ${HORIZON_MONTHS} meses`}
+              action={
+                <Link href="/informes?tab=flujo" className={LINK_CLASS}>
+                  Ver informe
+                </Link>
+              }
+            >
+              Arranca de lo que tenés hoy (pesos más dólares al oficial comprador) y aplica mes a
+              mes lo pendiente: cobros en USD al comprador, egresos en USD al vendedor y cada
+              resumen de tarjeta en su vencimiento. Lo vencido va en un renglón aparte.
+            </ChartCardHeader>
+            <CardContent>
+              <FundsFlow view={view.cashflow} />
+            </CardContent>
+          </Card>
 
-        <Card size="sm">
-          <ChartCardHeader title="Pendientes" subtitle="Este mes y el próximo" />
-          <CardContent>
-            <QuickPay
-              payments={view.upcomingPayments}
-              receivables={view.upcomingReceivables}
-              today={today}
-              statementContext={{
-                officialSellRate: officialRate?.venta ?? null,
-                suggestedBuyRate: suggestedRate?.buyRate ?? null,
-                usdBalanceCents: view.usdCents,
-              }}
-            />
-          </CardContent>
-        </Card>
+          <MonthlyHistoryCard
+            data={view.bars}
+            historyMonths={HISTORY_MONTHS}
+            monthIncomeArsCents={view.monthIncomeArsCents}
+            monthIncomeUsdCents={view.monthIncomeUsdCents}
+            monthExpenseArsCents={view.monthExpenseArsCents}
+            monthExpenseUsdCents={view.monthExpenseUsdCents}
+          />
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card size="sm">
+            <ChartCardHeader title="Pendientes" subtitle="Este mes y el próximo" />
+            <CardContent>
+              <QuickPay
+                payments={view.upcomingPayments}
+                receivables={view.upcomingReceivables}
+                today={today}
+                statementContext={{
+                  officialSellRate: officialRate?.venta ?? null,
+                  suggestedBuyRate: suggestedRate?.buyRate ?? null,
+                  usdBalanceCents: view.usdCents,
+                }}
+              />
+            </CardContent>
+          </Card>
+
+          <CategorySpendCard data={view.pie} />
+        </div>
       </div>
     </>
   )
 }
 
-async function DashboardAnalysis({ today, historyFrom }: { today: string; historyFrom: string }) {
-  const { user, settings } = await requireSettings()
-  const data = await getDashboardData(user.id, settings, today, historyFrom)
-
-  const view = buildDashboardView({
-    today,
-    settings: {
-      initialBalanceArsCents: settings.initialBalanceArsCents,
-      initialBalanceUsdCents: settings.initialBalanceUsdCents,
-      initialBalanceDate: settings.initialBalanceDate,
-    },
-    officialRate: null,
-    balances: data.balances,
-    paid: data.paid,
-    pending: data.pending,
-    statements: data.unpaidStatements,
-    expenseCategories: data.expenseCategories,
-    horizonMonths: HORIZON_MONTHS,
-    historyMonths: HISTORY_MONTHS,
-  })
-
-  return (
-    <section aria-labelledby="analisis" className="space-y-3 pt-2">
-      <h2 id="analisis" className="text-muted-foreground text-xs font-medium">
-        Análisis
-      </h2>
-      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-        <CategorySpendCard data={view.pie} />
-        <MonthlyHistoryCard
-          data={view.bars}
-          historyMonths={HISTORY_MONTHS}
-          monthIncomeArsCents={view.monthIncomeArsCents}
-          monthIncomeUsdCents={view.monthIncomeUsdCents}
-          monthExpenseArsCents={view.monthExpenseArsCents}
-          monthExpenseUsdCents={view.monthExpenseUsdCents}
-        />
-      </div>
-    </section>
-  )
-}
-
-function DashboardMainSkeleton() {
+function DashboardSkeleton() {
   return (
     <div className="space-y-6" aria-hidden>
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
@@ -191,20 +166,16 @@ function DashboardMainSkeleton() {
           <div key={i} className="h-[84px] w-full min-w-0 animate-pulse rounded-lg bg-foreground/[0.03]" />
         ))}
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
-        <div className="h-[360px] animate-pulse rounded-xl bg-foreground/[0.03] lg:h-[520px]" />
-        <div className="h-[520px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="flex flex-col gap-4">
+          <div className="h-[460px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+          <div className="h-[320px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+        </div>
+        <div className="flex flex-col gap-4">
+          <div className="h-[300px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+          <div className="h-[360px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+        </div>
       </div>
-    </div>
-  )
-}
-
-function DashboardAnalysisSkeleton() {
-  return (
-    <div className="grid gap-4 pt-2 lg:grid-cols-2" aria-hidden>
-      {[0, 1].map((i) => (
-        <div key={i} className="h-[320px] animate-pulse rounded-xl bg-foreground/[0.03]" />
-      ))}
     </div>
   )
 }
@@ -215,11 +186,8 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <Suspense fallback={<DashboardMainSkeleton />}>
-        <DashboardMain today={today} historyFrom={historyFrom} />
-      </Suspense>
-      <Suspense fallback={<DashboardAnalysisSkeleton />}>
-        <DashboardAnalysis today={today} historyFrom={historyFrom} />
+      <Suspense fallback={<DashboardSkeleton />}>
+        <DashboardContent today={today} historyFrom={historyFrom} />
       </Suspense>
     </div>
   )
