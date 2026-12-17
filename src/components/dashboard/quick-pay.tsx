@@ -236,7 +236,7 @@ function InstallmentRow({
         disabled={pending || done}
         aria-label={`Marcar ${verb} hoy: ${item.description}, cuota ${item.number}`}
         title={`Marcar ${verb} hoy`}
-        className="group/check -m-2 mt-0.5 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default sm:mt-0"
+        className="group/check -m-3 mt-0.5 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default sm:mt-0"
       >
         <span
           className={cn(

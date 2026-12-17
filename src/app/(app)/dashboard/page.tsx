@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 import Link from "next/link"
 
-import { DynamicCategoryPie, DynamicMonthlyBars } from "@/components/charts/dynamic-charts"
+import { CategorySpendCard, MonthlyHistoryCard } from "@/components/dashboard/analysis-cards"
 import { KeyFigures } from "@/components/dashboard/balance-cards"
 import { FundsFlow } from "@/components/dashboard/funds-flow"
 import { QuickPay } from "@/components/dashboard/quick-pay"
@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/card"
 import { buildDashboardView, isUpcomingStatement } from "@/lib/dashboard-view"
 import { addMonthsClamped, monthKey, todayInAr } from "@/lib/dates"
-import { formatMoney } from "@/lib/money"
 import { fetchSuggestedRate, type RatePreference } from "@/lib/rate"
 import { getDashboardData } from "@/server/page-data"
 import { resolveOfficialRate } from "@/server/rate"
@@ -103,7 +102,7 @@ async function DashboardMain({ today, historyFrom }: { today: string; historyFro
         paymentsThisMonth={view.paymentsThisMonth}
       />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <Card size="sm">
           <ChartCardHeader
             title="Flujo de fondos"
@@ -174,47 +173,15 @@ async function DashboardAnalysis({ today, historyFrom }: { today: string; histor
         Análisis
       </h2>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card size="sm">
-          <ChartCardHeader title="Gastos de este mes" subtitle="Por categoría">
-            Suma lo que pagaste este mes, por la fecha de pago de cada cuota, separado por moneda.
-            Un resumen de tarjeta pagado con pesos cuenta en pesos; pagado con dólares, en dólares.
-          </ChartCardHeader>
-          <CardContent>
-            <DynamicCategoryPie data={view.pie} />
-          </CardContent>
-        </Card>
-
-        <Card size="sm">
-          <ChartCardHeader
-            title="Cobrado y pagado"
-            subtitle={`Últimos ${HISTORY_MONTHS} meses`}
-            action={
-              <Link href="/informes?tab=ingresos-gastos" className={LINK_CLASS}>
-                Ver informe
-              </Link>
-            }
-          >
-            Con el mismo criterio que la torta: cada cuota cobrada o pagada, en el mes de su fecha
-            de pago, sin mezclar monedas. Lo pendiente no entra hasta que lo marcás pagado.
-          </ChartCardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-xs text-muted-foreground tabular-nums">
-              Este mes · Ingresos:{" "}
-              <span className="font-medium text-foreground">
-                {formatMoney(view.monthIncomeArsCents, "ARS", 0)}
-                {view.monthIncomeUsdCents > 0 &&
-                  ` · ${formatMoney(view.monthIncomeUsdCents, "USD")}`}
-              </span>
-              {" · "}Gastos:{" "}
-              <span className="font-medium text-foreground">
-                {formatMoney(view.monthExpenseArsCents, "ARS", 0)}
-                {view.monthExpenseUsdCents > 0 &&
-                  ` · ${formatMoney(view.monthExpenseUsdCents, "USD")}`}
-              </span>
-            </p>
-            <DynamicMonthlyBars data={view.bars} />
-          </CardContent>
-        </Card>
+        <CategorySpendCard data={view.pie} />
+        <MonthlyHistoryCard
+          data={view.bars}
+          historyMonths={HISTORY_MONTHS}
+          monthIncomeArsCents={view.monthIncomeArsCents}
+          monthIncomeUsdCents={view.monthIncomeUsdCents}
+          monthExpenseArsCents={view.monthExpenseArsCents}
+          monthExpenseUsdCents={view.monthExpenseUsdCents}
+        />
       </div>
     </section>
   )
@@ -225,7 +192,7 @@ function DashboardMainSkeleton() {
     <div className="space-y-6" aria-hidden>
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-[84px] w-full min-w-0 animate-pulse rounded-md bg-foreground/[0.03]" />
+          <div key={i} className="h-[84px] w-full min-w-0 animate-pulse rounded-lg bg-foreground/[0.03]" />
         ))}
       </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">

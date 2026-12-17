@@ -33,7 +33,7 @@ export function KpiCard({
     <div
       data-slot="kpi-card"
       className={cn(
-        "group relative flex min-h-[84px] w-full min-w-0 flex-col justify-between rounded-md border border-border bg-card px-3 py-2.5 text-card-foreground",
+        "group relative flex min-h-[84px] w-full min-w-0 flex-col justify-between rounded-lg border border-border bg-card px-3 py-2.5 text-card-foreground",
         href &&
           "transition-colors hover:border-smoke has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring",
         className,
@@ -88,7 +88,7 @@ export function KpiCard({
         <Link
           href={href}
           aria-label={linkLabel ?? title}
-          className="absolute inset-0 rounded-md outline-none"
+          className="absolute inset-0 rounded-lg outline-none"
         />
       )}
     </div>

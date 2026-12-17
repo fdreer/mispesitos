@@ -91,7 +91,7 @@ export function FundsFlowInteractive({
       <div
         aria-live="polite"
         data-testid="cashflow-inspector"
-        className="flex min-h-[54px] flex-col justify-center gap-1 rounded-lg border border-border/60 bg-foreground/[0.02] px-3 py-2"
+        className="flex min-h-[48px] flex-col justify-center gap-1 border-b border-border/60 pb-2.5"
       >
         {activeRow ? (
           <>
@@ -118,7 +118,7 @@ export function FundsFlowInteractive({
                   type="button"
                   onClick={handleClearPin}
                   aria-label="Limpiar selección de mes"
-                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+                  className="-my-2 -mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
                 >
                   <X className="size-3.5" aria-hidden />
                 </button>
@@ -212,7 +212,7 @@ export function FundsFlowInteractive({
           aria-expanded={detailsOpen}
           aria-controls={detailsListId}
           onClick={() => setDetailsOpen((prev) => !prev)}
-          className="flex min-h-8 w-full items-center justify-center gap-1.5 rounded-md border border-border/60 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground"
+          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border/60 px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground"
         >
           <span>
             {detailsOpen ? "Ocultar detalle por mes" : `Ver detalle por mes (${rows.length})`}

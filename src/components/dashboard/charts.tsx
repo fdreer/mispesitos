@@ -21,7 +21,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart"
-import { categoryHue, hueColor } from "@/lib/category-color"
+import { hueColor } from "@/lib/category-color"
 import type { SpendGroup } from "@/lib/category-tree"
 import type { MonthlyBarPoint } from "@/lib/dashboard-view"
 import { formatAxisPesosCompact, formatMoney, type Currency } from "@/lib/money"
@@ -63,26 +63,65 @@ export function formatMonthTick(month: string): string {
   return idx === 0 ? `${label} ${match[1].slice(2)}` : label
 }
 
-const groupColor = (g: { name: string; hue: number | null }) =>
-  hueColor(g.hue ?? categoryHue(g.name))
+const BAR_TOP_RADIUS: [number, number, number, number] = [3, 3, 0, 0]
+
+// Paleta acotada sin violetas ni lavandas, alineada al sistema oklch de la app.
+const DONUT_HUES = [190, 225, 90, 45, 155] as const
+const MAX_DONUT_SLICES = 5
+
+const sliceColor = (index: number, isOther: boolean) =>
+  isOther ? "var(--muted-foreground)" : hueColor(DONUT_HUES[index % DONUT_HUES.length])
+
+function groupForDonut(items: SpendGroup[]): (SpendGroup & { isOther?: boolean })[] {
+  if (items.length <= MAX_DONUT_SLICES) return items
+  const top = items.slice(0, MAX_DONUT_SLICES)
+  const rest = items.slice(MAX_DONUT_SLICES)
+  const restCents = rest.reduce((acc, g) => acc + g.arsCents, 0)
+  const restChildren = rest.map((g) => ({
+    id: g.id ?? g.name,
+    name: g.name,
+    hue: g.hue ?? 0,
+    arsCents: g.arsCents,
+  }))
+  return [
+    ...top,
+    {
+      id: "__otros__",
+      name: "Otros",
+      hue: null,
+      arsCents: restCents,
+      children: restChildren,
+      isOther: true,
+    },
+  ]
+}
 
 export const CategoryPie = memo(function CategoryPie({
   data,
+  currency: controlledCurrency,
+  onCurrencyChange,
 }: {
   data: { ars: SpendGroup[]; usd: SpendGroup[] }
+  currency?: Currency
+  onCurrencyChange?: (c: Currency) => void
 }) {
-  const [currency, setCurrency] = useState<Currency>("ARS")
+  const [internalCurrency, setInternalCurrency] = useState<Currency>("ARS")
+  const currency = controlledCurrency ?? internalCurrency
+  const setCurrency = onCurrencyChange ?? setInternalCurrency
+  const isControlled = controlledCurrency !== undefined
+
   const active = currency === "USD" ? data.usd : data.ars
   const hasAny = data.ars.length > 0 || data.usd.length > 0
 
+  const grouped = useMemo(() => groupForDonut(active), [active])
   const chartData = useMemo(
     () =>
-      active.map((d) => ({
+      grouped.map((d, idx) => ({
         name: d.name,
         value: toUnits(d.arsCents),
-        fill: groupColor(d),
+        fill: sliceColor(idx, Boolean(d.isOther)),
       })),
-    [active],
+    [grouped],
   )
   const total = useMemo(() => active.reduce((acc, d) => acc + d.arsCents, 0), [active])
 
@@ -98,39 +137,55 @@ export const CategoryPie = memo(function CategoryPie({
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
-        <Segmented
-          label="Moneda de gastos por categoría"
-          size="sm"
-          value={currency}
-          onChange={setCurrency}
-          options={CURRENCY_OPTIONS}
-        />
-      </div>
+      {!isControlled && (
+        <div className="flex justify-end">
+          <Segmented
+            label="Moneda de gastos por categoría"
+            size="sm"
+            value={currency}
+            onChange={setCurrency}
+            options={CURRENCY_OPTIONS}
+          />
+        </div>
+      )}
       {active.length === 0 ? (
         <p className="text-muted-foreground py-8 text-center text-sm">
           Sin gastos pagados en {currency === "USD" ? "dólares" : "pesos"} este mes.
         </p>
       ) : (
         <>
-          <ChartContainer config={PIE_CONFIG} className="aspect-auto h-[200px] w-full">
-            <PieChart>
-              <Pie
-                data={chartData}
-                dataKey="value"
-                nameKey="name"
-                outerRadius={80}
-                stroke="var(--card)"
-                isAnimationActive={false}
-              >
-                {chartData.map((d) => (
-                  <Cell key={d.name} fill={d.fill} />
-                ))}
-              </Pie>
-              <ChartTooltip content={<ChartTooltipContent formatter={formatter} />} />
-            </PieChart>
-          </ChartContainer>
-          <CategoryBreakdown data={active} total={total} currency={currency} />
+          <div className="relative">
+            <ChartContainer config={PIE_CONFIG} className="aspect-auto h-[200px] w-full">
+              <PieChart>
+                <Pie
+                  data={chartData}
+                  dataKey="value"
+                  nameKey="name"
+                  innerRadius={56}
+                  outerRadius={82}
+                  paddingAngle={chartData.length > 1 ? 2 : 0}
+                  stroke="var(--card)"
+                  strokeWidth={2}
+                  isAnimationActive={false}
+                >
+                  {chartData.map((d) => (
+                    <Cell key={d.name} fill={d.fill} />
+                  ))}
+                </Pie>
+                <ChartTooltip content={<ChartTooltipContent formatter={formatter} />} />
+              </PieChart>
+            </ChartContainer>
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
+            >
+              <span className="text-muted-foreground text-[11px] font-medium">Total</span>
+              <span className="max-w-[100px] truncate text-sm font-semibold text-paper tabular-nums">
+                {formatMoney(total, currency, 0)}
+              </span>
+            </div>
+          </div>
+          <CategoryBreakdown data={grouped} total={total} currency={currency} />
         </>
       )}
     </div>
@@ -142,7 +197,7 @@ function CategoryBreakdown({
   total,
   currency,
 }: {
-  data: SpendGroup[]
+  data: (SpendGroup & { isOther?: boolean })[]
   total: number
   currency: Currency
 }) {
@@ -168,7 +223,7 @@ function CategoryBreakdown({
             <span
               aria-hidden
               className="size-2.5 shrink-0 rounded-[2px]"
-              style={{ backgroundColor: groupColor(group) }}
+              style={{ backgroundColor: sliceColor(index, Boolean(group.isOther)) }}
             />
             <span className="min-w-0 flex-1 truncate text-left">{group.name}</span>
             <span className="text-muted-foreground tabular-nums">{percent(group.arsCents)}%</span>
@@ -221,10 +276,18 @@ function CategoryBreakdown({
 
 export const MonthlyBars = memo(function MonthlyBars({
   data,
+  currency: controlledCurrency,
+  onCurrencyChange,
 }: {
   data: { ars: MonthlyBarPoint[]; usd: MonthlyBarPoint[] }
+  currency?: Currency
+  onCurrencyChange?: (c: Currency) => void
 }) {
-  const [currency, setCurrency] = useState<Currency>("ARS")
+  const [internalCurrency, setInternalCurrency] = useState<Currency>("ARS")
+  const currency = controlledCurrency ?? internalCurrency
+  const setCurrency = onCurrencyChange ?? setInternalCurrency
+  const isControlled = controlledCurrency !== undefined
+
   const active = currency === "USD" ? data.usd : data.ars
   const formatter = currency === "USD" ? TOOLTIP_FORMATTER_USD : TOOLTIP_FORMATTER_ARS
   const chartData = useMemo(
@@ -239,15 +302,17 @@ export const MonthlyBars = memo(function MonthlyBars({
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
-        <Segmented
-          label="Moneda de ingresos y gastos"
-          size="sm"
-          value={currency}
-          onChange={setCurrency}
-          options={CURRENCY_OPTIONS}
-        />
-      </div>
+      {!isControlled && (
+        <div className="flex justify-end">
+          <Segmented
+            label="Moneda de ingresos y gastos"
+            size="sm"
+            value={currency}
+            onChange={setCurrency}
+            options={CURRENCY_OPTIONS}
+          />
+        </div>
+      )}
       <ChartContainer config={MONTHLY_CONFIG} className="aspect-auto h-[220px] w-full">
         <BarChart data={chartData}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -268,8 +333,18 @@ export const MonthlyBars = memo(function MonthlyBars({
           />
           <ChartTooltip content={<ChartTooltipContent formatter={formatter} />} />
           <ChartLegend content={<ChartLegendContent />} />
-          <Bar dataKey="Ingresos" fill="var(--color-Ingresos)" radius={4} isAnimationActive={false} />
-          <Bar dataKey="Egresos" fill="var(--color-Egresos)" radius={4} isAnimationActive={false} />
+          <Bar
+            dataKey="Ingresos"
+            fill="var(--color-Ingresos)"
+            radius={BAR_TOP_RADIUS}
+            isAnimationActive={false}
+          />
+          <Bar
+            dataKey="Egresos"
+            fill="var(--color-Egresos)"
+            radius={BAR_TOP_RADIUS}
+            isAnimationActive={false}
+          />
         </BarChart>
       </ChartContainer>
     </div>
