@@ -543,7 +543,7 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
         data-expanded={expanded}
         className={cn(
           "sticky top-0 z-30 hidden h-screen shrink-0 self-start flex-col overflow-hidden border-r border-graphite bg-carbon transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] lg:flex",
-          expanded ? "w-56" : "w-14",
+          expanded ? "w-48" : "w-14",
         )}
       >
         <div className="flex h-12 shrink-0 items-center px-2">

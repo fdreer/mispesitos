@@ -47,7 +47,7 @@ describe("AppSidebar", () => {
     fireEvent.keyDown(window, { key: "b", ctrlKey: true })
 
     expect(rail.getAttribute("data-expanded")).toBe("true")
-    expect(rail.className).toContain("w-56")
+    expect(rail.className).toContain("w-48")
     expect(window.localStorage.getItem("mispesitos:sidebar-expanded")).toBe("true")
     expect(within(rail).getByRole("group", { name: "Principal" })).toBeTruthy()
     expect(within(rail).getByRole("group", { name: "Movimientos" })).toBeTruthy()
