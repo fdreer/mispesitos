@@ -6,11 +6,13 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { AppSidebar } from "@/components/app-sidebar"
 
 let mockPathname = "/dashboard"
+let mockSearchParams = new URLSearchParams()
 
 vi.mock("@/auth-client", () => ({ signOut: vi.fn().mockResolvedValue({}) }))
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
+  useSearchParams: () => mockSearchParams,
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }))
 
@@ -18,17 +20,19 @@ afterEach(() => {
   cleanup()
   window.localStorage.clear()
   mockPathname = "/dashboard"
+  mockSearchParams = new URLSearchParams()
 })
 
 describe("AppSidebar", () => {
-  it("muestra la marca antes de Dashboard en el riel de escritorio", () => {
+  it("muestra la marca antes de Inicio en el riel de escritorio", () => {
     const { container } = render(<AppSidebar />)
     const rail = container.querySelector("aside")!
     const railLogo = within(rail).getByRole("img", { name: "Mis Pesitos" })
-    const dashboard = within(rail).getByRole("link", { name: "Dashboard" })
+    const inicio = within(rail).getByRole("link", { name: "Inicio" })
 
     expect(railLogo.getAttribute("src")).toBe("/brand/mark.svg")
-    expect(railLogo.compareDocumentPosition(dashboard) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+    expect(inicio.getAttribute("href")).toBe("/dashboard")
+    expect(railLogo.compareDocumentPosition(inicio) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
   })
@@ -46,8 +50,8 @@ describe("AppSidebar", () => {
     expect(rail.className).toContain("w-56")
     expect(window.localStorage.getItem("mispesitos:sidebar-expanded")).toBe("true")
     expect(within(rail).getByRole("group", { name: "Principal" })).toBeTruthy()
+    expect(within(rail).getByRole("group", { name: "Movimientos" })).toBeTruthy()
     expect(within(rail).getByRole("group", { name: "Finanzas" })).toBeTruthy()
-    expect(within(rail).getByRole("group", { name: "Configuración" })).toBeTruthy()
 
     fireEvent.keyDown(window, { key: "b", ctrlKey: true })
 
@@ -55,14 +59,30 @@ describe("AppSidebar", () => {
     expect(window.localStorage.getItem("mispesitos:sidebar-expanded")).toBe("false")
   })
 
-  it("muestra el ítem unificado Movimientos en el riel de escritorio", () => {
+  it("muestra el árbol de Movimientos al expandir y Ajustes al final del riel", () => {
+    window.localStorage.setItem("mispesitos:sidebar-expanded", "true")
     const { container } = render(<AppSidebar />)
     const rail = container.querySelector("aside")!
-    expect(within(rail).getByRole("link", { name: "Movimientos" }).getAttribute("href")).toBe(
+
+    expect(within(rail).getByRole("link", { name: "Todos" }).getAttribute("href")).toBe(
       "/movimientos",
     )
-    expect(within(rail).queryByRole("link", { name: "Ingresos" })).toBeNull()
-    expect(within(rail).queryByRole("link", { name: "Egresos" })).toBeNull()
+    expect(within(rail).getByRole("link", { name: "Ingresos" }).getAttribute("href")).toBe(
+      "/movimientos?tipo=income",
+    )
+    expect(within(rail).getByRole("link", { name: "Gastos" }).getAttribute("href")).toBe(
+      "/movimientos?tipo=expense",
+    )
+    expect(within(rail).getByRole("link", { name: "Pendientes" }).getAttribute("href")).toBe(
+      "/movimientos?status=pending",
+    )
+
+    const categorias = within(rail).getByRole("link", { name: "Categorías" })
+    const ajustes = within(rail).getByRole("link", { name: "Ajustes" })
+    expect(ajustes.getAttribute("href")).toBe("/ajustes")
+    expect(categorias.compareDocumentPosition(ajustes) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
   })
 
   it("renderiza la barra inferior móvil con Inicio, Movs, +, Informes y Más", () => {

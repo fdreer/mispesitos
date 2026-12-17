@@ -82,7 +82,7 @@ function useHistoryAvailability() {
 }
 
 const iconButton =
-  "flex size-7 shrink-0 items-center justify-center rounded-md text-fog transition-colors hover:bg-primary/20 hover:text-acid-lime dark:hover:bg-primary/12 dark:hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35"
+  "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-fog transition-colors hover:bg-primary/20 hover:text-acid-lime dark:hover:bg-primary/12 dark:hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35"
 
 /* ------------------------------------------------------------------ */
 /* Header                                                               */

@@ -1,13 +1,18 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
-import { useEffect, useState, type MouseEvent } from "react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { Suspense, useEffect, useState, type MouseEvent } from "react"
 import {
+  ArrowDownLeft,
   ArrowLeftRight,
+  ArrowUpRight,
   BarChart3,
+  ChevronDown,
+  Clock,
+  Coins,
   CreditCard,
-  LayoutDashboard,
+  House,
   List,
   LogOut,
   MoreHorizontal,
@@ -32,29 +37,21 @@ import { isMoreMenuActive, isRouteActive, openQuickAddSheet } from "@/lib/mobile
 import { toggleSidebar, useSidebarExpanded } from "@/lib/sidebar-state"
 import { cn } from "@/lib/utils"
 
-const NAV_GROUPS = [
-  {
-    label: "Principal",
-    items: [
-      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/movimientos", label: "Movimientos", icon: List },
-    ],
-  },
-  {
-    label: "Finanzas",
-    items: [
-      { href: "/tarjetas", label: "Tarjetas", icon: CreditCard },
-      { href: "/cambios", label: "Cambios", icon: ArrowLeftRight },
-      { href: "/informes", label: "Informes", icon: BarChart3 },
-    ],
-  },
-  {
-    label: "Configuración",
-    items: [
-      { href: "/categorias", label: "Categorías", icon: Tags },
-      { href: "/ajustes", label: "Ajustes", icon: Settings },
-    ],
-  },
+const PRIMARY_LINKS = [
+  { href: "/dashboard", label: "Inicio", icon: House },
+  { href: "/informes", label: "Informes", icon: BarChart3 },
+] as const
+
+const MOVEMENT_SUB_LINKS = [
+  { href: "/movimientos?tipo=income", label: "Ingresos", icon: ArrowDownLeft, matchKey: "income" },
+  { href: "/movimientos?tipo=expense", label: "Gastos", icon: ArrowUpRight, matchKey: "expense" },
+  { href: "/movimientos?status=pending", label: "Pendientes", icon: Clock, matchKey: "pending" },
+] as const
+
+const FINANCE_LINKS = [
+  { href: "/tarjetas", label: "Tarjetas", icon: CreditCard },
+  { href: "/cambios", label: "Cambios", icon: ArrowLeftRight },
+  { href: "/categorias", label: "Categorías", icon: Tags },
 ] as const
 
 const MORE_LINKS = [
@@ -73,18 +70,176 @@ function MobileBrand() {
   )
 }
 
-function DesktopNavLinks({
+function navItemClass(active: boolean) {
+  return cn(
+    "group flex h-8 cursor-pointer items-center gap-2.5 overflow-hidden rounded-md px-[11px] text-[13px] whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    active
+      ? "bg-accent font-medium text-paper"
+      : "text-fog hover:bg-accent/50 hover:text-paper",
+  )
+}
+
+function navIconClass(active: boolean) {
+  return cn(
+    "size-4 shrink-0 transition-colors",
+    active
+      ? "text-acid-lime dark:text-primary"
+      : "text-fog group-hover:text-acid-lime dark:group-hover:text-primary",
+  )
+}
+
+function DesktopNavLinksInner({
   pathname,
   expanded,
 }: {
   pathname: string
   expanded: boolean
 }) {
+  const searchParams = useSearchParams()
+  const [movementsOpen, setMovementsOpen] = useState(true)
+  const [financesOpen, setFinancesOpen] = useState(true)
+
+  const onMovementsRoute = isRouteActive(pathname, "/movimientos")
+  const tipo = searchParams.get("tipo")
+  const status = searchParams.get("status")
+
+  const activeMovementKey = !onMovementsRoute
+    ? null
+    : tipo === "income"
+      ? "income"
+      : tipo === "expense"
+        ? "expense"
+        : status === "pending"
+          ? "pending"
+          : "all"
+
+  const allMovementsActive = expanded
+    ? activeMovementKey === "all"
+    : onMovementsRoute
+
   return (
     <nav aria-label="Navegación principal" className="flex flex-col gap-4 px-2">
-      {NAV_GROUPS.map((group) => (
-        <div key={group.label} role="group" aria-label={group.label} className="flex flex-col gap-px">
-          {group.items.map((link) => {
+      <div role="group" aria-label="Principal" className="flex flex-col gap-0.5">
+        {PRIMARY_LINKS.map((link) => {
+          const active = isRouteActive(pathname, link.href)
+          const Icon = link.icon
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              title={expanded ? undefined : link.label}
+              aria-current={active ? "page" : undefined}
+              className={navItemClass(active)}
+            >
+              <LinkPending className="flex min-w-0 items-center gap-2.5">
+                <Icon className={navIconClass(active)} />
+                <span
+                  className={cn(
+                    "truncate transition-opacity duration-200 ease-out",
+                    expanded ? "opacity-100 delay-75" : "opacity-0",
+                  )}
+                >
+                  {link.label}
+                </span>
+              </LinkPending>
+            </Link>
+          )
+        })}
+      </div>
+
+      <div role="group" aria-label="Movimientos" className="flex flex-col gap-0.5">
+        {expanded && (
+          <button
+            type="button"
+            onClick={() => setMovementsOpen((open) => !open)}
+            aria-expanded={movementsOpen}
+            className="mb-0.5 flex cursor-pointer items-center gap-1 px-[11px] py-1 text-[11px] font-medium tracking-wide text-fog transition-colors hover:text-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span>Movimientos</span>
+            <ChevronDown
+              className={cn(
+                "size-3 shrink-0 transition-transform duration-200",
+                !movementsOpen && "-rotate-90",
+              )}
+            />
+          </button>
+        )}
+
+        {(!expanded || movementsOpen) && (
+          <>
+            <Link
+              href="/movimientos"
+              title={expanded ? undefined : "Movimientos"}
+              aria-current={allMovementsActive ? "page" : undefined}
+              className={navItemClass(allMovementsActive)}
+            >
+              <LinkPending className="flex min-w-0 items-center gap-2.5">
+                <Coins className={navIconClass(allMovementsActive)} />
+                <span
+                  className={cn(
+                    "truncate transition-opacity duration-200 ease-out",
+                    expanded ? "opacity-100 delay-75" : "opacity-0",
+                  )}
+                >
+                  Todos
+                </span>
+              </LinkPending>
+            </Link>
+
+            {expanded && (
+              <div className="relative ml-[19px] mt-0.5 flex flex-col gap-0.5 pl-3">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 bottom-4 left-0 w-px bg-graphite"
+                />
+                {MOVEMENT_SUB_LINKS.map((sub) => {
+                  const active = activeMovementKey === sub.matchKey
+                  const Icon = sub.icon
+                  return (
+                    <div key={sub.href} className="relative">
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-0 -left-3 h-4 w-3 rounded-bl-md border-b border-l border-graphite"
+                      />
+                      <Link
+                        href={sub.href}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(navItemClass(active), "h-7.5 px-2.5")}
+                      >
+                        <LinkPending className="flex min-w-0 items-center gap-2">
+                          <Icon className={cn(navIconClass(active), "size-3.5")} />
+                          <span className="truncate">{sub.label}</span>
+                        </LinkPending>
+                      </Link>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      <div role="group" aria-label="Finanzas" className="flex flex-col gap-0.5">
+        {expanded && (
+          <button
+            type="button"
+            onClick={() => setFinancesOpen((open) => !open)}
+            aria-expanded={financesOpen}
+            className="mb-0.5 flex cursor-pointer items-center gap-1 px-[11px] py-1 text-[11px] font-medium tracking-wide text-fog transition-colors hover:text-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span>Finanzas</span>
+            <ChevronDown
+              className={cn(
+                "size-3 shrink-0 transition-transform duration-200",
+                !financesOpen && "-rotate-90",
+              )}
+            />
+          </button>
+        )}
+
+        {(!expanded || financesOpen) &&
+          FINANCE_LINKS.map((link) => {
             const active = isRouteActive(pathname, link.href)
             const Icon = link.icon
             return (
@@ -93,22 +248,10 @@ function DesktopNavLinks({
                 href={link.href}
                 title={expanded ? undefined : link.label}
                 aria-current={active ? "page" : undefined}
-                className={cn(
-                  "group flex h-8 items-center gap-2.5 overflow-hidden rounded-md px-[11px] text-[13px] whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  active
-                    ? "font-medium text-paper"
-                    : "text-fog hover:text-paper",
-                )}
+                className={navItemClass(active)}
               >
                 <LinkPending className="flex min-w-0 items-center gap-2.5">
-                  <Icon
-                    className={cn(
-                      "size-4 shrink-0 transition-colors",
-                      active
-                        ? "text-acid-lime dark:text-primary"
-                        : "text-fog group-hover:text-acid-lime dark:group-hover:text-primary",
-                    )}
-                  />
+                  <Icon className={navIconClass(active)} />
                   <span
                     className={cn(
                       "truncate transition-opacity duration-200 ease-out",
@@ -121,9 +264,16 @@ function DesktopNavLinks({
               </Link>
             )
           })}
-        </div>
-      ))}
+      </div>
     </nav>
+  )
+}
+
+function DesktopNavLinks(props: { pathname: string; expanded: boolean }) {
+  return (
+    <Suspense fallback={null}>
+      <DesktopNavLinksInner {...props} />
+    </Suspense>
   )
 }
 
@@ -253,7 +403,7 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
             )}
           >
             <LinkPending className="flex flex-col items-center justify-center gap-0.5">
-              <LayoutDashboard className={cn("size-5 shrink-0 transition-transform duration-200", dashboardActive && "scale-105")} />
+              <House className={cn("size-5 shrink-0 transition-transform duration-200", dashboardActive && "scale-105")} />
               <span>Inicio</span>
             </LinkPending>
           </Link>
@@ -419,7 +569,25 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
           <DesktopNavLinks pathname={pathname} expanded={expanded} />
         </div>
 
-        <div className="shrink-0 p-2">
+        <div className="shrink-0 flex flex-col gap-0.5 border-t border-graphite/60 p-2">
+          <Link
+            href="/ajustes"
+            title={expanded ? undefined : "Ajustes"}
+            aria-current={isRouteActive(pathname, "/ajustes") ? "page" : undefined}
+            className={navItemClass(isRouteActive(pathname, "/ajustes"))}
+          >
+            <LinkPending className="flex min-w-0 items-center gap-2.5">
+              <Settings className={navIconClass(isRouteActive(pathname, "/ajustes"))} />
+              <span
+                className={cn(
+                  "truncate transition-opacity duration-200 ease-out",
+                  expanded ? "opacity-100 delay-75" : "opacity-0",
+                )}
+              >
+                Ajustes
+              </span>
+            </LinkPending>
+          </Link>
           <Button
             type="button"
             variant="ghost"
@@ -427,7 +595,7 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
             disabled={pending}
             title={expanded ? undefined : cerrarSesion}
             aria-label={cerrarSesion}
-            className="h-8 w-full justify-start gap-2.5 overflow-hidden rounded-md px-[11px] text-[13px] font-normal whitespace-nowrap text-fog transition-colors hover:bg-coral-red/10 hover:text-coral-red"
+            className="h-8 w-full cursor-pointer justify-start gap-2.5 overflow-hidden rounded-md px-[11px] text-[13px] font-normal whitespace-nowrap text-fog transition-colors hover:bg-coral-red/10 hover:text-coral-red"
           >
             <LogOut className="size-4 shrink-0" />
             <span
