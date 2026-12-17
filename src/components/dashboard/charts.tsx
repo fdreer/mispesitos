@@ -72,22 +72,28 @@ const MAX_DONUT_SLICES = 5
 const sliceColor = (index: number, isOther: boolean) =>
   isOther ? "var(--muted-foreground)" : hueColor(DONUT_HUES[index % DONUT_HUES.length])
 
+function groupKey(group: SpendGroup & { isOther?: boolean }): string {
+  if (group.isOther) return "__otros__"
+  return group.id ?? `__sin_cat__:${group.name}`
+}
+
 function groupForDonut(items: SpendGroup[]): (SpendGroup & { isOther?: boolean })[] {
   if (items.length <= MAX_DONUT_SLICES) return items
   const top = items.slice(0, MAX_DONUT_SLICES)
   const rest = items.slice(MAX_DONUT_SLICES)
   const restCents = rest.reduce((acc, g) => acc + g.arsCents, 0)
   const restChildren = rest.map((g) => ({
-    id: g.id ?? g.name,
+    id: g.id ?? `__sin_cat__:${g.name}`,
     name: g.name,
     hue: g.hue ?? 0,
     arsCents: g.arsCents,
   }))
+  const hasOtrosInTop = top.some((g) => g.name.trim().toLowerCase() === "otros")
   return [
     ...top,
     {
       id: "__otros__",
-      name: "Otros",
+      name: hasOtrosInTop ? "Otras categorías" : "Otros",
       hue: null,
       arsCents: restCents,
       children: restChildren,
@@ -117,6 +123,7 @@ export const CategoryPie = memo(function CategoryPie({
   const chartData = useMemo(
     () =>
       grouped.map((d, idx) => ({
+        key: groupKey(d),
         name: d.name,
         value: toUnits(d.arsCents),
         fill: sliceColor(idx, Boolean(d.isOther)),
@@ -169,7 +176,7 @@ export const CategoryPie = memo(function CategoryPie({
                   isAnimationActive={false}
                 >
                   {chartData.map((d) => (
-                    <Cell key={d.name} fill={d.fill} />
+                    <Cell key={d.key} fill={d.fill} />
                   ))}
                 </Pie>
                 <ChartTooltip content={<ChartTooltipContent formatter={formatter} />} />
@@ -185,7 +192,7 @@ export const CategoryPie = memo(function CategoryPie({
               </span>
             </div>
           </div>
-          <CategoryBreakdown data={grouped} total={total} currency={currency} />
+          <CategoryBreakdown key={currency} data={grouped} total={total} currency={currency} />
         </>
       )}
     </div>
@@ -215,8 +222,9 @@ function CategoryBreakdown({
   return (
     <ul aria-label="Gastos por categoría" className="divide-y divide-border text-sm">
       {data.map((group, index) => {
+        const key = groupKey(group)
         const expandable = group.children.length > 0
-        const isOpen = open.has(group.name)
+        const isOpen = open.has(key)
         const detailsId = `${idPrefix}-desglose-${index}`
         const row = (
           <>
@@ -233,13 +241,13 @@ function CategoryBreakdown({
           </>
         )
         return (
-          <li key={group.name}>
+          <li key={key}>
             {expandable ? (
               <button
                 type="button"
                 aria-expanded={isOpen}
                 aria-controls={detailsId}
-                onClick={() => toggle(group.name)}
+                onClick={() => toggle(key)}
                 className="flex min-h-10 w-full items-center gap-2 rounded-sm hover:bg-accent/50"
               >
                 <ChevronRight
@@ -257,7 +265,7 @@ function CategoryBreakdown({
             {expandable && isOpen && (
               <ul id={detailsId} className="pb-2 pl-7 sm:pl-10">
                 {group.children.map((child) => (
-                  <li key={child.name} className="flex min-h-8 items-center gap-2 text-muted-foreground">
+                  <li key={child.id} className="flex min-h-8 items-center gap-2 text-muted-foreground">
                     <span className="min-w-0 flex-1 truncate">{child.name}</span>
                     <span className="tabular-nums">{percent(child.arsCents)}%</span>
                     <span className="w-auto min-w-[5.5rem] text-right font-mono tabular-nums sm:w-28">
