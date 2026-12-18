@@ -132,6 +132,7 @@ function SheetContent({
             render={
               <Button
                 variant="ghost"
+                sound="cancel"
                 className="absolute top-2.5 right-2.5 z-10 size-9 sm:size-7"
                 size="icon-sm"
               />
