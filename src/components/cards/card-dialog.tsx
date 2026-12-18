@@ -42,7 +42,7 @@ export function CardDialog({ card }: { card?: EditableCard }) {
           Editar tarjeta
         </Button>
       ) : (
-        <Button type="button" onClick={() => setOpen(true)}>
+        <Button sound type="button" onClick={() => setOpen(true)}>
           <Plus />
           Nueva tarjeta
         </Button>

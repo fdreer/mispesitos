@@ -17,7 +17,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
+import { useActionSuccess } from "@/hooks/use-action-success"
 import { API_TOKEN_EXPIRY_DEFAULT, API_TOKEN_NAME_MAX } from "@/lib/api-tokens"
+import { playSound } from "@/lib/click-sound"
 import { createApiToken, revokeApiToken } from "@/server/actions/api-tokens"
 
 const SCOPE_ITEMS = {
@@ -62,6 +64,10 @@ function clientConfig(endpoint: string, token: string): string {
 export function ApiTokenForm({ endpoint }: { endpoint: string }) {
   const [state, action, pending] = useActionState(createApiToken, null)
   const { copied, copy, reset } = useCopy()
+
+  useActionSuccess(state, () => {
+    playSound("success")
+  })
 
   const token = state?.ok && "token" in state ? state.token : null
   const nameError = state && !state.ok ? state.fieldErrors?.name?.[0] : undefined
@@ -214,7 +220,10 @@ export function RevokeApiTokenButton({ id, name }: { id: string; name: string })
             setError(null)
             const result = await revokeApiToken(id)
             if (!result.ok) setError(result.message)
-            else toast.success(`Token “${name}” revocado`)
+            else {
+              playSound("cancel")
+              toast.success(`Token “${name}” revocado`)
+            }
           })
         }
       >

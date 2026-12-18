@@ -18,6 +18,8 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useActionSuccess } from "@/hooks/use-action-success"
+import { playSound } from "@/lib/click-sound"
 import {
   createInvitation,
   revokeInvitation,
@@ -27,6 +29,10 @@ import {
 export function InviteForm() {
   const [state, action, pending] = useActionState(createInvitation, null)
   const [copied, setCopied] = useState(false)
+
+  useActionSuccess(state, () => {
+    playSound("success")
+  })
 
   const link = state?.ok && "link" in state ? state.link : null
   const emailError = state && !state.ok ? state.fieldErrors?.email?.[0] : undefined
@@ -100,7 +106,10 @@ export function RevokeInvitationButton({ id }: { id: string }) {
             setError(null)
             const result = await revokeInvitation(id)
             if (!result.ok) setError(result.message)
-            else toast.success("Invitación revocada")
+            else {
+              playSound("cancel")
+              toast.success("Invitación revocada")
+            }
           })
         }
       >
@@ -130,7 +139,10 @@ export function UserAccessButton({
     startTransition(async () => {
       const result = await setUserAccess(userId, enabled)
       if (!result.ok) setError(result.message)
-      else toast.success(enabled ? `${name} tiene acceso otra vez` : `${name} ya no tiene acceso`)
+      else {
+        playSound(enabled ? "success" : "cancel")
+        toast.success(enabled ? `${name} tiene acceso otra vez` : `${name} ya no tiene acceso`)
+      }
     })
   }
 

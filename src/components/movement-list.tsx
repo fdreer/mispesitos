@@ -27,6 +27,7 @@ import { useMediaQuery } from "@/hooks/use-media-query"
 import { categoryLabels, type CategoryLabel } from "@/lib/category-tree"
 import { type IsoDate } from "@/lib/dates"
 import { nextUnpaidInstallment } from "@/lib/installments"
+import { playSound } from "@/lib/click-sound"
 import { openQuickAddSheet } from "@/lib/mobile-nav"
 import { formatSignedMoney } from "@/lib/money"
 import { assertCurrency, assertInstallmentMovementKind } from "@/lib/movement-asserts"
@@ -378,8 +379,10 @@ export function MovementList({
       setDeletingId(target.id)
       const result = await deleteMovement(target.id)
       setDeletingId((curr) => (curr === target.id ? null : curr))
-      if (result.ok) toast.success("Borrado", { description: target.description })
-      else toast.error(result.message)
+      if (result.ok) {
+        playSound("cancel")
+        toast.success("Borrado", { description: target.description })
+      } else toast.error(result.message)
     })
   }
 
@@ -453,7 +456,7 @@ export function MovementList({
             Limpiar filtros
           </Link>
         ) : kind === "all" ? (
-          <Button type="button" onClick={() => openQuickAddSheet()}>
+          <Button sound type="button" onClick={() => openQuickAddSheet()}>
             <Plus />
             Cargar primer movimiento
           </Button>

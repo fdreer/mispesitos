@@ -16,6 +16,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
+import { useActionSuccess } from "@/hooks/use-action-success"
+import { playSound } from "@/lib/click-sound"
 import { formatIsoForDisplay, type IsoDate } from "@/lib/dates"
 import type { ActionResult } from "@/server/actions/result"
 import { saveSettings } from "@/server/actions/settings"
@@ -48,6 +50,10 @@ export function SettingsForm({ defaults, redirectTo, submitLabel }: Props) {
   function markDirty() {
     setSaved(false)
   }
+
+  useActionSuccess(state, () => {
+    playSound("success")
+  })
 
   useEffect(() => {
     if (state?.ok && redirectTo) {

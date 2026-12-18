@@ -577,7 +577,10 @@ export function MovementForm({
             aria-label={kind === "income" ? "Cobrado" : "Pagado"}
             checked={isSettled}
             disabled={isFutureDate}
-            onCheckedChange={setSettled}
+            onCheckedChange={(checked) => {
+              playSound("click")
+              setSettled(checked)
+            }}
           />
         </label>
       )}

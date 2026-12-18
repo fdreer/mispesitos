@@ -8,6 +8,12 @@ const SRC: Record<SoundName, string> = {
   success: "/sounds/success-v1.m4a",
 }
 
+const DEFAULT_VOLUME: Record<SoundName, number> = {
+  click: 0.18,
+  cancel: 0.2,
+  success: 0.32,
+}
+
 let ctx: AudioContext | null = null
 const buffers = new Map<SoundName, AudioBuffer>()
 const loading = new Map<SoundName, Promise<void>>()
@@ -43,7 +49,7 @@ export function preloadSound(name: SoundName): Promise<void> {
 }
 
 /** Reproduce un sonido. Falla en silencio si el audio no está disponible. */
-export function playSound(name: SoundName, volume = 0.6): void {
+export function playSound(name: SoundName, volume = DEFAULT_VOLUME[name]): void {
   const c = getCtx()
   if (!c) return
   if (c.state === "suspended") void c.resume()

@@ -155,7 +155,7 @@ export function MovementFormDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {!controlled && (
-        <DialogTrigger render={<Button type="button" />}>
+        <DialogTrigger render={<Button sound type="button" />}>
           <Plus />
           {triggerLabel}
         </DialogTrigger>

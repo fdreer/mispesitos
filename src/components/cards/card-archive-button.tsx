@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { Archive, ArchiveRestore } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { playSound } from "@/lib/click-sound"
 import { setCardArchived } from "@/server/actions/cards"
 
 export function CardArchiveButton({
@@ -30,6 +31,7 @@ export function CardArchiveButton({
         setError(result.message)
         return
       }
+      playSound(archived ? "success" : "cancel")
       toast.success(archived ? `${name} volvió a estar activa` : `${name} archivada`)
     })
   }

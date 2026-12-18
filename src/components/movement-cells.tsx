@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { formatPeriod } from "@/lib/cards"
 import { selectorGroups, type CategoryLabel } from "@/lib/category-tree"
+import { playSound } from "@/lib/click-sound"
 import { dateToIso, formatIsoForDisplay, isoToDate, type IsoDate } from "@/lib/dates"
 import { formatShortDate } from "@/lib/installments"
 import { formatAmountInput, formatMoney, formatSignedMoney, parseAmountToCents } from "@/lib/money"
@@ -106,9 +107,14 @@ async function savePatch(
     action: {
       label: "Deshacer",
       onClick: () =>
-        void patchMovement(movement.id, undo).then((r) =>
-          r.ok ? toast("Cambio deshecho") : toast.error(r.message),
-        ),
+        void patchMovement(movement.id, undo).then((r) => {
+          if (r.ok) {
+            playSound("cancel")
+            toast("Cambio deshecho")
+          } else {
+            toast.error(r.message)
+          }
+        }),
     },
   })
   return true
@@ -651,14 +657,20 @@ function StatusCell({
         toast.error(r.message)
         return
       }
+      playSound("cancel")
       toast(kind === "income" ? "Marcada como no cobrada" : "Marcada como no pagada", {
         description: movement.description,
         action: {
           label: "Deshacer",
           onClick: () =>
-            void setInstallmentPaid(single.id, true, previousDate).then((res) =>
-              res.ok ? toast("Cambio deshecho") : toast.error(res.message),
-            ),
+            void setInstallmentPaid(single.id, true, previousDate).then((res) => {
+              if (res.ok) {
+                playSound("success")
+                toast("Cambio deshecho")
+              } else {
+                toast.error(res.message)
+              }
+            }),
         },
       })
     })

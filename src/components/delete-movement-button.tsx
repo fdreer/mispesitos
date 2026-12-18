@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { playSound } from "@/lib/click-sound"
 import { deleteMovement } from "@/server/actions/movements"
 
 type DialogProps = {
@@ -45,8 +46,10 @@ export function DeleteMovementDialog({
     startTransition(async () => {
       const result = await deleteMovement(id)
       onPendingChange?.(false)
-      if (result.ok) toast.success("Borrado", { description })
-      else toast.error(result.message)
+      if (result.ok) {
+        playSound("cancel")
+        toast.success("Borrado", { description })
+      } else toast.error(result.message)
     })
   }
 

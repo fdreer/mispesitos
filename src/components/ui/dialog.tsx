@@ -105,6 +105,7 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
+                sound="cancel"
                 className="absolute top-2 right-2 z-10 size-9 sm:size-7"
                 size="icon-sm"
               />

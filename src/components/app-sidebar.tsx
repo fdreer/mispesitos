@@ -40,6 +40,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { playSound } from "@/lib/click-sound"
 import { isMoreMenuActive, isRouteActive, openQuickAddSheet } from "@/lib/mobile-nav"
 import { toggleSidebar, useSidebarExpanded } from "@/lib/sidebar-state"
 import { cn } from "@/lib/utils"
@@ -388,6 +389,7 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
             : -1
 
   function handleQuickAdd() {
+    playSound("click")
     if (onQuickAdd) {
       onQuickAdd()
     } else {

@@ -31,6 +31,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useActionSuccess } from "@/hooks/use-action-success"
 import { effectiveStatementRate, formatPeriod, type StatementPaymentMode } from "@/lib/cards"
+import { playSound } from "@/lib/click-sound"
 import { formatIsoForDisplay, type IsoDate } from "@/lib/dates"
 import {
   centsToAmountInput,
@@ -60,6 +61,7 @@ const centsToInput = centsToAmountInput
 
 function useOnSuccess(state: ActionResult | null, message: string, then: () => void) {
   useActionSuccess(state, () => {
+    playSound("success")
     toast.success(message)
     then()
   })
@@ -87,6 +89,7 @@ export function PayStatementButton({
   return (
     <>
       <Button
+        sound
         type="button"
         size={size}
         onClick={() => setOpen(true)}
@@ -393,6 +396,7 @@ export function UnpayStatementButton({ statement }: { statement: StatementForAct
         setError(result.message)
         return
       }
+      playSound("cancel")
       toast.success(`Resumen de ${formatPeriod(statement.period)} desmarcado`)
     })
   }

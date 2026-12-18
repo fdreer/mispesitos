@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input"
 import { hueColor, hueTint } from "@/lib/category-color"
 import { CategoryIcon, categoryIcon } from "@/lib/category-icons"
 import { buildCategoryTree, categoryLabels, normalizeSearch } from "@/lib/category-tree"
+import { playSound } from "@/lib/click-sound"
 import { cn, pluralize } from "@/lib/utils"
 import { archiveCategory, unarchiveCategory } from "@/server/actions/categories"
 import type { Category } from "@/server/queries"
@@ -149,6 +150,7 @@ export function CategoryManager({
       if (!result.ok) {
         setRowError({ id, message: result.message })
       } else {
+        playSound(archived ? "success" : "cancel")
         toast.success(archived ? "Categoría desarchivada" : "Categoría archivada")
       }
     })
@@ -242,7 +244,7 @@ export function CategoryManager({
             className="h-9 pl-9"
           />
         </div>
-        <Button type="button" onClick={() => setDialog({ type: "create" })}>
+        <Button sound type="button" onClick={() => setDialog({ type: "create" })}>
           <Plus />
           Nueva categoría
         </Button>

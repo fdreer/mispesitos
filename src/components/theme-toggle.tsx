@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { playSound } from "@/lib/click-sound"
 import { setTheme, useTheme, type Theme } from "@/lib/theme"
 import { cn } from "@/lib/utils"
 
@@ -44,7 +45,10 @@ export function ThemeToggle({ className }: Props) {
           return (
             <DropdownMenuItem
               key={option.value}
-              onClick={() => setTheme(option.value)}
+              onClick={() => {
+                if (option.value !== theme) playSound("click")
+                setTheme(option.value)
+              }}
               className="flex cursor-pointer items-center justify-between gap-2 px-2 py-1.5 text-[13px]"
             >
               <span className="flex items-center gap-2">

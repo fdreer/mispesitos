@@ -37,8 +37,10 @@ export async function markInstallmentPaid({
 
 async function undo(id: string, kind: InstallmentKind) {
   const result = await setInstallmentPaid(id, false)
-  if (result.ok) toast(kind === "income" ? "Cobro deshecho" : "Pago deshecho")
-  else toast.error(result.message)
+  if (result.ok) {
+    playSound("cancel")
+    toast(kind === "income" ? "Cobro deshecho" : "Pago deshecho")
+  } else toast.error(result.message)
 }
 
 export async function unmarkInstallmentPaid({
@@ -52,6 +54,7 @@ export async function unmarkInstallmentPaid({
 }): Promise<ActionResult> {
   const result = await setInstallmentPaid(id, false)
   if (result.ok) {
+    playSound("cancel")
     toast(kind === "income" ? "Marcada como no cobrada" : "Marcada como no pagada", {
       description,
     })
