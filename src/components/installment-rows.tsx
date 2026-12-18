@@ -175,9 +175,15 @@ export function InstallmentTableRows({
   const [rendered, setRendered] = useState(open)
   const [visible, setVisible] = useState(false)
 
+  if (open && !rendered) {
+    setRendered(true)
+  }
+  if (!open && visible) {
+    setVisible(false)
+  }
+
   useEffect(() => {
     if (open) {
-      setRendered(true)
       let frame2 = 0
       const frame1 = requestAnimationFrame(() => {
         frame2 = requestAnimationFrame(() => setVisible(true))
@@ -187,7 +193,6 @@ export function InstallmentTableRows({
         cancelAnimationFrame(frame2)
       }
     }
-    setVisible(false)
     const timer = setTimeout(() => setRendered(false), COLLAPSE_MS)
     return () => clearTimeout(timer)
   }, [open])
