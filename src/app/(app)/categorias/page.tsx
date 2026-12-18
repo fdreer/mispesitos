@@ -1,6 +1,7 @@
 import { Suspense } from "react"
 
 import { CategoryManager } from "@/components/category-manager"
+import { Skeleton } from "@/components/ui/skeleton"
 import { getCategoriesPageData } from "@/server/page-data"
 import { requireSettings } from "@/server/session"
 
@@ -14,15 +15,15 @@ async function CategoriasBody() {
 function CategoriasSkeleton() {
   return (
     <div className="space-y-4" aria-hidden>
-      <div className="h-9 animate-pulse rounded-lg bg-foreground/[0.03]" />
-      <div className="h-[420px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+      <Skeleton className="h-9 rounded-lg" />
+      <Skeleton className="h-[420px] rounded-xl" />
     </div>
   )
 }
 
 export default function CategoriasPage() {
   return (
-    <div className="max-w-3xl">
+    <div className="mx-auto max-w-3xl">
       <Suspense fallback={<CategoriasSkeleton />}>
         <CategoriasBody />
       </Suspense>

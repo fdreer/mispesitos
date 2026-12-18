@@ -1,5 +1,6 @@
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
 
+import { Progress } from "@/components/ui/progress"
 import { formatMoney } from "@/lib/money"
 import { cn } from "@/lib/utils"
 
@@ -97,22 +98,16 @@ export function CreditUsage({
           <span className="text-muted-foreground"> de {formatMoney(limitCents, "ARS", 0)}</span>
         </span>
       </div>
-      <div
-        role="meter"
+      <Progress
+        value={Math.round(ratio * 100)}
         aria-label="Límite usado"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(ratio * 100)}
-        className="h-1.5 overflow-hidden rounded-full bg-foreground/[0.06]"
-      >
-        <div
-          className="h-full rounded-full"
-          style={{
-            width: `${Math.max(ratio * 100, ratio > 0 ? 2 : 0)}%`,
-            backgroundColor: over ? "var(--color-coral-red)" : color,
-          }}
-        />
-      </div>
+        style={
+          {
+            "--progress-indicator": over ? "var(--color-coral-red)" : color,
+          } as CSSProperties
+        }
+        className="[&_[data-slot=progress-track]]:h-1.5 [&_[data-slot=progress-track]]:bg-foreground/[0.06] [&_[data-slot=progress-indicator]]:rounded-full [&_[data-slot=progress-indicator]]:bg-(--progress-indicator)"
+      />
       {unconvertedUsdCents > 0 && (
         <p className="text-muted-foreground text-xs">
           + {formatMoney(unconvertedUsdCents, "USD")} impagos sin convertir (no hay cotización)

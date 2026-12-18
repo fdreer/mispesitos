@@ -1,10 +1,12 @@
+import { Skeleton } from "@/components/ui/skeleton"
+
 export default function UsuariosLoading() {
   return (
-    <div className="max-w-2xl space-y-6" aria-hidden>
-      <div className="h-4 w-3/4 animate-pulse rounded bg-foreground/[0.04]" />
-      <div className="h-[136px] animate-pulse rounded-xl bg-foreground/[0.03]" />
-      <div className="h-[200px] animate-pulse rounded-xl bg-foreground/[0.03]" />
-      <div className="h-[180px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+    <div className="mx-auto max-w-2xl space-y-6" aria-hidden>
+      <Skeleton className="h-4 w-3/4 rounded" />
+      <Skeleton className="h-[136px] rounded-xl" />
+      <Skeleton className="h-[200px] rounded-xl" />
+      <Skeleton className="h-[180px] rounded-xl" />
     </div>
   )
 }

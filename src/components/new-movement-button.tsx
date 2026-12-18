@@ -103,6 +103,7 @@ export function NewMovementButton({
   if (circle) {
     return (
       <Button
+        sound
         type="button"
         size="icon-lg"
         onClick={() => openDialog?.()}
@@ -115,7 +116,7 @@ export function NewMovementButton({
     )
   }
   return (
-    <Button type="button" onClick={() => openDialog?.()} disabled={openDialog === null}>
+    <Button sound type="button" onClick={() => openDialog?.()} disabled={openDialog === null}>
       <Plus />
       {label}
     </Button>
@@ -134,6 +135,7 @@ export function QuickAddButton({
   if (circle) {
     return (
       <Button
+        sound
         type="button"
         size="icon-lg"
         onClick={() => openQuickAddSheet()}
@@ -145,7 +147,7 @@ export function QuickAddButton({
     )
   }
   return (
-    <Button type="button" onClick={() => openQuickAddSheet()}>
+    <Button sound type="button" onClick={() => openQuickAddSheet()}>
       <Plus />
       {label}
     </Button>

@@ -11,6 +11,7 @@ import {
   NewMovementProvider,
   QuickAddButton,
 } from "@/components/new-movement-button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { todayInAr, type IsoDate } from "@/lib/dates"
 import { pluralize } from "@/lib/movement-list-view"
 import {
@@ -164,19 +165,19 @@ function MovementScreenSkeleton() {
     <div className="space-y-4" aria-hidden>
       <div className="flex items-center justify-between gap-3">
         <div className="space-y-1.5">
-          <div className="h-7 w-36 animate-pulse rounded-md bg-graphite" />
-          <div className="h-3.5 w-20 animate-pulse rounded bg-graphite" />
+          <Skeleton className="h-7 w-36 rounded-md" />
+          <Skeleton className="h-3.5 w-20 rounded" />
         </div>
         <div className="flex items-center gap-2 lg:hidden">
-          <div className="size-10 animate-pulse rounded-full bg-graphite" />
-          <div className="size-10 animate-pulse rounded-full bg-graphite" />
+          <Skeleton className="size-10 rounded-full" />
+          <Skeleton className="size-10 rounded-full" />
         </div>
       </div>
 
       <MovementFiltersSkeleton layout="toolbar" />
 
-      <div className="h-9 w-full animate-pulse rounded-full bg-foreground/[0.03] md:max-w-sm" />
-      <div className="h-[74px] w-full animate-pulse rounded-2xl bg-foreground/[0.03]" />
+      <Skeleton className="h-9 w-full rounded-full md:max-w-sm" />
+      <Skeleton className="h-[74px] w-full rounded-2xl" />
 
       <MovementListSkeleton />
     </div>

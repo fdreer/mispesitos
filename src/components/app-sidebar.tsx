@@ -25,6 +25,7 @@ import { signOut } from "@/auth-client"
 import { BrandMark } from "@/components/brand-mark"
 import { LinkPending } from "@/components/link-pending"
 import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
 import {
   Sheet,
   SheetContent,
@@ -33,6 +34,12 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { isMoreMenuActive, isRouteActive, openQuickAddSheet } from "@/lib/mobile-nav"
 import { toggleSidebar, useSidebarExpanded } from "@/lib/sidebar-state"
 import { cn } from "@/lib/utils"
@@ -88,6 +95,24 @@ function navIconClass(active: boolean) {
   )
 }
 
+function CollapsedTooltip({
+  expanded,
+  label,
+  children,
+}: {
+  expanded: boolean
+  label: string
+  children: React.ReactElement
+}) {
+  if (expanded) return children
+  return (
+    <Tooltip>
+      <TooltipTrigger render={children} />
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 function DesktopNavLinksInner({
   pathname,
   expanded,
@@ -124,25 +149,25 @@ function DesktopNavLinksInner({
           const active = isRouteActive(pathname, link.href)
           const Icon = link.icon
           return (
-            <Link
-              key={link.href}
-              href={link.href}
-              title={expanded ? undefined : link.label}
-              aria-current={active ? "page" : undefined}
-              className={navItemClass(active)}
-            >
-              <LinkPending className="flex min-w-0 items-center gap-2.5">
-                <Icon className={navIconClass(active)} />
-                <span
-                  className={cn(
-                    "truncate transition-opacity duration-200 ease-out",
-                    expanded ? "opacity-100 delay-75" : "opacity-0",
-                  )}
-                >
-                  {link.label}
-                </span>
-              </LinkPending>
-            </Link>
+            <CollapsedTooltip key={link.href} expanded={expanded} label={link.label}>
+              <Link
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                className={navItemClass(active)}
+              >
+                <LinkPending className="flex min-w-0 items-center gap-2.5">
+                  <Icon className={navIconClass(active)} />
+                  <span
+                    className={cn(
+                      "truncate transition-opacity duration-200 ease-out",
+                      expanded ? "opacity-100 delay-75" : "opacity-0",
+                    )}
+                  >
+                    {link.label}
+                  </span>
+                </LinkPending>
+              </Link>
+            </CollapsedTooltip>
           )
         })}
       </div>
@@ -167,24 +192,25 @@ function DesktopNavLinksInner({
 
         {(!expanded || movementsOpen) && (
           <>
-            <Link
-              href="/movimientos"
-              title={expanded ? undefined : "Movimientos"}
-              aria-current={allMovementsActive ? "page" : undefined}
-              className={navItemClass(allMovementsActive)}
-            >
-              <LinkPending className="flex min-w-0 items-center gap-2.5">
-                <Coins className={navIconClass(allMovementsActive)} />
-                <span
-                  className={cn(
-                    "truncate transition-opacity duration-200 ease-out",
-                    expanded ? "opacity-100 delay-75" : "opacity-0",
-                  )}
-                >
-                  Todos
-                </span>
-              </LinkPending>
-            </Link>
+            <CollapsedTooltip expanded={expanded} label="Movimientos">
+              <Link
+                href="/movimientos"
+                aria-current={allMovementsActive ? "page" : undefined}
+                className={navItemClass(allMovementsActive)}
+              >
+                <LinkPending className="flex min-w-0 items-center gap-2.5">
+                  <Coins className={navIconClass(allMovementsActive)} />
+                  <span
+                    className={cn(
+                      "truncate transition-opacity duration-200 ease-out",
+                      expanded ? "opacity-100 delay-75" : "opacity-0",
+                    )}
+                  >
+                    Todos
+                  </span>
+                </LinkPending>
+              </Link>
+            </CollapsedTooltip>
 
             {expanded && (
               <div className="relative ml-[19px] mt-0.5 flex flex-col gap-0.5 pl-3">
@@ -243,25 +269,25 @@ function DesktopNavLinksInner({
             const active = isRouteActive(pathname, link.href)
             const Icon = link.icon
             return (
-              <Link
-                key={link.href}
-                href={link.href}
-                title={expanded ? undefined : link.label}
-                aria-current={active ? "page" : undefined}
-                className={navItemClass(active)}
-              >
-                <LinkPending className="flex min-w-0 items-center gap-2.5">
-                  <Icon className={navIconClass(active)} />
-                  <span
-                    className={cn(
-                      "truncate transition-opacity duration-200 ease-out",
-                      expanded ? "opacity-100 delay-75" : "opacity-0",
-                    )}
-                  >
-                    {link.label}
-                  </span>
-                </LinkPending>
-              </Link>
+              <CollapsedTooltip key={link.href} expanded={expanded} label={link.label}>
+                <Link
+                  href={link.href}
+                  aria-current={active ? "page" : undefined}
+                  className={navItemClass(active)}
+                >
+                  <LinkPending className="flex min-w-0 items-center gap-2.5">
+                    <Icon className={navIconClass(active)} />
+                    <span
+                      className={cn(
+                        "truncate transition-opacity duration-200 ease-out",
+                        expanded ? "opacity-100 delay-75" : "opacity-0",
+                      )}
+                    >
+                      {link.label}
+                    </span>
+                  </LinkPending>
+                </Link>
+              </CollapsedTooltip>
             )
           })}
       </div>
@@ -520,7 +546,7 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
                         </Link>
                       )
                     })}
-                    <div className="my-1.5 border-t border-graphite" />
+                    <Separator className="my-1.5" />
                     <Button
                       type="button"
                       variant="ghost"
@@ -539,76 +565,81 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
         </div>
       </nav>
 
-      <aside
-        data-expanded={expanded}
-        className={cn(
-          "sticky top-0 z-30 hidden h-screen shrink-0 self-start flex-col overflow-hidden border-r border-graphite bg-carbon transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] lg:flex",
-          expanded ? "w-48" : "w-14",
-        )}
-      >
-        <div className="flex h-12 shrink-0 items-center px-2">
-          <Link
-            href="/dashboard"
-            title={expanded ? undefined : "Mis Pesitos"}
-            className="flex h-8 min-w-0 items-center gap-2.5 overflow-hidden rounded-md px-2 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <BrandMark alt="Mis Pesitos" className="h-[22px] w-auto shrink-0" />
-            <span
-              aria-hidden={!expanded}
-              className={cn(
-                "truncate font-heading text-sm font-semibold tracking-tight whitespace-nowrap text-paper transition-opacity duration-200 ease-out",
-                expanded ? "opacity-100 delay-75" : "pointer-events-none opacity-0",
-              )}
-            >
-              Mis Pesitos
-            </span>
-          </Link>
-        </div>
-
-        <div className="flex-1 overflow-x-hidden overflow-y-auto pt-2 pb-3">
-          <DesktopNavLinks pathname={pathname} expanded={expanded} />
-        </div>
-
-        <div className="shrink-0 flex flex-col gap-0.5 border-t border-graphite/60 p-2">
-          <Link
-            href="/ajustes"
-            title={expanded ? undefined : "Ajustes"}
-            aria-current={isRouteActive(pathname, "/ajustes") ? "page" : undefined}
-            className={navItemClass(isRouteActive(pathname, "/ajustes"))}
-          >
-            <LinkPending className="flex min-w-0 items-center gap-2.5">
-              <Settings className={navIconClass(isRouteActive(pathname, "/ajustes"))} />
-              <span
-                className={cn(
-                  "truncate transition-opacity duration-200 ease-out",
-                  expanded ? "opacity-100 delay-75" : "opacity-0",
-                )}
+      <TooltipProvider>
+        <aside
+          data-expanded={expanded}
+          className={cn(
+            "sticky top-0 z-30 hidden h-screen shrink-0 self-start flex-col overflow-hidden border-r border-graphite bg-carbon transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] lg:flex",
+            expanded ? "w-48" : "w-14",
+          )}
+        >
+          <div className="flex h-12 shrink-0 items-center px-2">
+            <CollapsedTooltip expanded={expanded} label="Mis Pesitos">
+              <Link
+                href="/dashboard"
+                className="flex h-8 min-w-0 items-center gap-2.5 overflow-hidden rounded-md px-2 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                Ajustes
-              </span>
-            </LinkPending>
-          </Link>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={handleSignOut}
-            disabled={pending}
-            title={expanded ? undefined : cerrarSesion}
-            aria-label={cerrarSesion}
-            className="h-8 w-full cursor-pointer justify-start gap-2.5 overflow-hidden rounded-md px-[11px] text-[13px] font-normal whitespace-nowrap text-fog transition-colors hover:bg-coral-red/10 hover:text-coral-red"
-          >
-            <LogOut className="size-4 shrink-0" />
-            <span
-              className={cn(
-                "truncate transition-opacity duration-200 ease-out",
-                expanded ? "opacity-100 delay-75" : "opacity-0",
-              )}
-            >
-              {cerrarSesion}
-            </span>
-          </Button>
-        </div>
-      </aside>
+                <BrandMark alt="Mis Pesitos" className="h-[22px] w-auto shrink-0" />
+                <span
+                  aria-hidden={!expanded}
+                  className={cn(
+                    "truncate font-heading text-sm font-semibold tracking-tight whitespace-nowrap text-paper transition-opacity duration-200 ease-out",
+                    expanded ? "opacity-100 delay-75" : "pointer-events-none opacity-0",
+                  )}
+                >
+                  Mis Pesitos
+                </span>
+              </Link>
+            </CollapsedTooltip>
+          </div>
+
+          <div className="flex-1 overflow-x-hidden overflow-y-auto pt-2 pb-3">
+            <DesktopNavLinks pathname={pathname} expanded={expanded} />
+          </div>
+
+          <div className="shrink-0 flex flex-col gap-0.5 border-t border-graphite/60 p-2">
+            <CollapsedTooltip expanded={expanded} label="Ajustes">
+              <Link
+                href="/ajustes"
+                aria-current={isRouteActive(pathname, "/ajustes") ? "page" : undefined}
+                className={navItemClass(isRouteActive(pathname, "/ajustes"))}
+              >
+                <LinkPending className="flex min-w-0 items-center gap-2.5">
+                  <Settings className={navIconClass(isRouteActive(pathname, "/ajustes"))} />
+                  <span
+                    className={cn(
+                      "truncate transition-opacity duration-200 ease-out",
+                      expanded ? "opacity-100 delay-75" : "opacity-0",
+                    )}
+                  >
+                    Ajustes
+                  </span>
+                </LinkPending>
+              </Link>
+            </CollapsedTooltip>
+            <CollapsedTooltip expanded={expanded} label={cerrarSesion}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleSignOut}
+                disabled={pending}
+                aria-label={cerrarSesion}
+                className="h-8 w-full cursor-pointer justify-start gap-2.5 overflow-hidden rounded-md px-[11px] text-[13px] font-normal whitespace-nowrap text-fog transition-colors hover:bg-coral-red/10 hover:text-coral-red"
+              >
+                <LogOut className="size-4 shrink-0" />
+                <span
+                  className={cn(
+                    "truncate transition-opacity duration-200 ease-out",
+                    expanded ? "opacity-100 delay-75" : "opacity-0",
+                  )}
+                >
+                  {cerrarSesion}
+                </span>
+              </Button>
+            </CollapsedTooltip>
+          </div>
+        </aside>
+      </TooltipProvider>
     </>
   )
 }

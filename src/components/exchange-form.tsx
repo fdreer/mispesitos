@@ -5,8 +5,9 @@ import { toast } from "sonner"
 
 import { DateField } from "@/components/date-field"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { Spinner } from "@/components/ui/spinner"
 import { Segmented } from "@/components/segmented"
 import { useActionSuccess } from "@/hooks/use-action-success"
 import { formatIsoForDisplay, type IsoDate } from "@/lib/dates"
@@ -30,7 +31,7 @@ export function ExchangeForm({ buyRate, sellRate, today }: Props) {
   })
 
   return (
-    <form action={action} className="max-w-lg space-y-4 rounded-lg border p-4">
+    <form action={action} className="w-full space-y-4 rounded-lg border p-4">
       <input type="hidden" name="direction" value={direction} />
 
       <Segmented
@@ -43,9 +44,9 @@ export function ExchangeForm({ buyRate, sellRate, today }: Props) {
         ]}
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="space-y-1">
-          <Label htmlFor="date">Fecha</Label>
+      <FieldGroup className="grid gap-3 sm:grid-cols-3">
+        <Field>
+          <FieldLabel htmlFor="date">Fecha</FieldLabel>
           <DateField
             id="date"
             hiddenName="date"
@@ -54,36 +55,43 @@ export function ExchangeForm({ buyRate, sellRate, today }: Props) {
             ariaLabel={`Fecha: ${formatIsoForDisplay(date)}`}
             className="w-full justify-start font-normal"
           />
-        </div>
+        </Field>
 
-        <div className="space-y-1">
-          <Label htmlFor="usdCents">Dólares</Label>
-          <Input id="usdCents" name="usdCents" inputMode="decimal" required />
-        </div>
+        <Field>
+          <FieldLabel htmlFor="usdCents">Dólares</FieldLabel>
+          <InputGroup>
+            <InputGroupAddon align="inline-start">US$</InputGroupAddon>
+            <InputGroupInput id="usdCents" name="usdCents" inputMode="decimal" required />
+          </InputGroup>
+        </Field>
 
-        <div className="space-y-1">
-          <Label htmlFor="rate">Tipo de cambio</Label>
-          {/* key fuerza el remonte para que el sugerido cambie al alternar. */}
-          <Input
-            key={direction}
-            id="rate"
-            name="rate"
-            inputMode="decimal"
-            defaultValue={suggested ?? ""}
-            required
-          />
-        </div>
-      </div>
+        <Field>
+          <FieldLabel htmlFor="rate">Tipo de cambio</FieldLabel>
+          <InputGroup>
+            <InputGroupAddon align="inline-start">$</InputGroupAddon>
+            {/* key fuerza el remonte para que el sugerido cambie al alternar. */}
+            <InputGroupInput
+              key={direction}
+              id="rate"
+              name="rate"
+              inputMode="decimal"
+              defaultValue={suggested ?? ""}
+              required
+            />
+          </InputGroup>
+        </Field>
+      </FieldGroup>
 
       {!suggested && (
-        <p className="text-muted-foreground text-xs">
+        <FieldDescription className="text-xs">
           No pudimos traer la cotización. Escribila a mano.
-        </p>
+        </FieldDescription>
       )}
 
       {state && !state.ok && <p className="text-destructive text-sm">{state.message}</p>}
 
       <Button type="submit" disabled={pending}>
+        {pending && <Spinner />}
         {pending ? "Guardando…" : "Registrar operación"}
       </Button>
     </form>

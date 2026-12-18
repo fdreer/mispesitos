@@ -24,7 +24,7 @@ const CURRENCY_OPTIONS = [
 ] as const
 
 const LINK_CLASS =
-  "text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
+  "whitespace-nowrap text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
 
 export function CategorySpendCard({ data }: { data: { ars: SpendGroup[]; usd: SpendGroup[] } }) {
   const [currency, setCurrency] = useState<Currency>("ARS")

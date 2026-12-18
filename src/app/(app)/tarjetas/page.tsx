@@ -14,6 +14,15 @@ import { KpiCard } from "@/components/kpi-card"
 import { LinkPending } from "@/components/link-pending"
 import { Card } from "@/components/ui/card"
 import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
   availableCredit,
   cardColor,
   cardOverview,
@@ -291,19 +300,21 @@ async function TarjetasBody() {
 
   if (cards.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-xl bg-foreground/[0.02] px-6 py-12 text-center">
-        <span className="flex size-10 items-center justify-center rounded-full bg-foreground/[0.04]">
-          <CreditCardIcon className="text-muted-foreground size-5" aria-hidden />
-        </span>
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-paper">Todavía no cargaste ninguna tarjeta</p>
-          <p className="text-muted-foreground mx-auto max-w-sm text-sm">
+      <Empty className="rounded-xl bg-foreground/[0.02] px-6 py-12">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <CreditCardIcon aria-hidden />
+          </EmptyMedia>
+          <EmptyTitle>Todavía no cargaste ninguna tarjeta</EmptyTitle>
+          <EmptyDescription>
             Cada compra con tarjeta cae en su resumen y cuenta como gasto el día que pagás el
             resumen.
-          </p>
-        </div>
-        <CardDialog />
-      </div>
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <CardDialog />
+        </EmptyContent>
+      </Empty>
     )
   }
 
@@ -382,17 +393,17 @@ function TarjetasSkeleton() {
     <div className="space-y-6" aria-hidden>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="order-first flex justify-end lg:order-last lg:shrink-0">
-          <div className="h-9 w-36 animate-pulse rounded-lg bg-foreground/[0.03]" />
+          <Skeleton className="h-9 w-36 rounded-lg" />
         </div>
         <div className="grid min-w-0 flex-1 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:max-w-4xl">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-[84px] animate-pulse rounded-md bg-foreground/[0.03]" />
+            <Skeleton key={i} className="h-[84px] rounded-md" />
           ))}
         </div>
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {[0, 1].map((i) => (
-          <div key={i} className="h-[260px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+          <Skeleton key={i} className="h-[260px] rounded-xl" />
         ))}
       </div>
     </div>

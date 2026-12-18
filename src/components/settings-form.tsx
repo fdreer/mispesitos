@@ -5,15 +5,17 @@ import { useRouter } from "next/navigation"
 
 import { DateField } from "@/components/date-field"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import { formatIsoForDisplay, type IsoDate } from "@/lib/dates"
 import type { ActionResult } from "@/server/actions/result"
 import { saveSettings } from "@/server/actions/settings"
@@ -55,73 +57,83 @@ export function SettingsForm({ defaults, redirectTo, submitLabel }: Props) {
 
   return (
     <form action={action} className="space-y-4" onChange={markDirty}>
-      <div className="space-y-1.5">
-        <Label htmlFor="initialBalanceArs">¿Cuántos pesos tenés hoy?</Label>
-        <Input
-          id="initialBalanceArs"
-          name="initialBalanceArs"
-          inputMode="decimal"
-          defaultValue={defaults.initialBalanceArs}
-          required
-        />
-      </div>
+      <FieldGroup className="gap-4">
+        <Field>
+          <FieldLabel htmlFor="initialBalanceArs">¿Cuántos pesos tenés hoy?</FieldLabel>
+          <InputGroup>
+            <InputGroupAddon align="inline-start">$</InputGroupAddon>
+            <InputGroupInput
+              id="initialBalanceArs"
+              name="initialBalanceArs"
+              inputMode="decimal"
+              defaultValue={defaults.initialBalanceArs}
+              required
+            />
+          </InputGroup>
+        </Field>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="initialBalanceUsd">¿Y cuántos dólares?</Label>
-        <Input
-          id="initialBalanceUsd"
-          name="initialBalanceUsd"
-          inputMode="decimal"
-          defaultValue={defaults.initialBalanceUsd}
-          required
-        />
-      </div>
+        <Field>
+          <FieldLabel htmlFor="initialBalanceUsd">¿Y cuántos dólares?</FieldLabel>
+          <InputGroup>
+            <InputGroupAddon align="inline-start">US$</InputGroupAddon>
+            <InputGroupInput
+              id="initialBalanceUsd"
+              name="initialBalanceUsd"
+              inputMode="decimal"
+              defaultValue={defaults.initialBalanceUsd}
+              required
+            />
+          </InputGroup>
+        </Field>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="initialBalanceDate">¿Desde qué fecha?</Label>
-        <DateField
-          id="initialBalanceDate"
-          hiddenName="initialBalanceDate"
-          value={initialBalanceDate}
-          onChange={(next) => {
-            setInitialBalanceDate(next)
-            markDirty()
-          }}
-          ariaLabel={`Desde qué fecha: ${formatIsoForDisplay(initialBalanceDate)}`}
-          className="w-full justify-start font-normal"
-        />
-        <p className="text-muted-foreground text-xs">
-          Los movimientos anteriores a esta fecha no afectan tu saldo.
-        </p>
-      </div>
+        <Field>
+          <FieldLabel htmlFor="initialBalanceDate">¿Desde qué fecha?</FieldLabel>
+          <DateField
+            id="initialBalanceDate"
+            hiddenName="initialBalanceDate"
+            value={initialBalanceDate}
+            onChange={(next) => {
+              setInitialBalanceDate(next)
+              markDirty()
+            }}
+            ariaLabel={`Desde qué fecha: ${formatIsoForDisplay(initialBalanceDate)}`}
+            className="w-full justify-start font-normal"
+          />
+          <FieldDescription className="text-xs">
+            Los movimientos anteriores a esta fecha no afectan tu saldo.
+          </FieldDescription>
+        </Field>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="preferredRate">¿Qué dólar usás de referencia?</Label>
-        {/* El div de más es el mismo truco que en la barra de filtros: en el
-            HTML del servidor el Select de Radix deja un tercer hijo acá, y
-            `space-y-1.5` se lo cobraba como 6px de aire de más hasta que
-            hidrataba. Ver el comentario largo en `movement-filters.tsx`. */}
-        <div>
-          <Select
-            name="preferredRate"
-            defaultValue={defaults.preferredRate}
-            items={{ blue: "Blue", oficial: "Oficial", mep: "MEP" }}
-            onValueChange={markDirty}
-          >
-            <SelectTrigger id="preferredRate" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="blue">Blue</SelectItem>
-              <SelectItem value="oficial">Oficial</SelectItem>
-              <SelectItem value="mep">MEP</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <p className="text-muted-foreground text-xs">
-          Sólo se usa para precargar el tipo de cambio cuando registrás una compra o venta de dólares.
-        </p>
-      </div>
+        <Field>
+          <FieldLabel htmlFor="preferredRate">¿Qué dólar usás de referencia?</FieldLabel>
+          {/* El div de más es el mismo truco que en la barra de filtros: en el
+              HTML del servidor el Select deja un tercer hijo acá, y
+              `space-y-1.5` se lo cobraba como aire de más hasta que
+              hidrataba. Ver el comentario largo en `movement-filters.tsx`. */}
+          <div>
+            <Select
+              name="preferredRate"
+              defaultValue={defaults.preferredRate}
+              items={{ blue: "Blue", oficial: "Oficial", mep: "MEP" }}
+              onValueChange={markDirty}
+            >
+              <SelectTrigger id="preferredRate" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="blue">Blue</SelectItem>
+                  <SelectItem value="oficial">Oficial</SelectItem>
+                  <SelectItem value="mep">MEP</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+          <FieldDescription className="text-xs">
+            Sólo se usa para precargar el tipo de cambio cuando registrás una compra o venta de dólares.
+          </FieldDescription>
+        </Field>
+      </FieldGroup>
 
       {state && !state.ok && <p className="text-destructive text-sm">{state.message}</p>}
       {/*
@@ -139,6 +151,7 @@ export function SettingsForm({ defaults, redirectTo, submitLabel }: Props) {
       )}
 
       <Button type="submit" className="w-full" disabled={pending}>
+        {pending && <Spinner />}
         {pending ? "Guardando…" : submitLabel}
       </Button>
     </form>

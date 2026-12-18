@@ -15,7 +15,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import { useActionSuccess } from "@/hooks/use-action-success"
 import { isCoarsePointer } from "@/hooks/use-visual-viewport"
 import { hueColor, hueTint, paletteHue, resolveCategoryHue } from "@/lib/category-color"
@@ -45,8 +55,7 @@ type Props = {
   onClose: () => void
 }
 
-const SELECT_CLASS =
-  "h-10 w-full cursor-pointer rounded-lg border border-transparent bg-foreground/[0.04] px-3 text-sm outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:border-foreground/15"
+const ROOT_PARENT_VALUE = "__root__"
 
 export function CategoryDialog({ mode, onClose, ...rest }: Props) {
   return (
@@ -221,24 +230,39 @@ function CategoryDialogForm({
       {mode.type !== "edit" && (
         <div className="space-y-2">
           <Label htmlFor="category-parent">{mode.type === "move" ? "Mover a" : "Ubicación"}</Label>
-          {/* Un <select> nativo: es una lista corta de padres, y en el
-              teléfono abre el selector del sistema, que es el más cómodo. */}
-          <select
-            id="category-parent"
-            value={parentId}
-            onChange={(e) => setParentId(e.target.value)}
-            className={SELECT_CLASS}
-            disabled={mode.type === "move" && !isLeafCategory(categories, mode.category.id)}
-          >
-            <option value="">
-              {mode.type === "move" ? "Primer nivel (sin categoría padre)" : "Categoría principal"}
-            </option>
-            {parentOptions.map((c) => (
-              <option key={c.id} value={c.id}>
-                {mode.type === "move" ? c.name : `Subcategoría de ${c.name}`}
-              </option>
-            ))}
-          </select>
+          <div>
+            <Select
+              value={parentId || ROOT_PARENT_VALUE}
+              onValueChange={(value) => setParentId(!value || value === ROOT_PARENT_VALUE ? "" : value)}
+              disabled={mode.type === "move" && !isLeafCategory(categories, mode.category.id)}
+              items={Object.fromEntries([
+                [
+                  ROOT_PARENT_VALUE,
+                  mode.type === "move" ? "Primer nivel (sin categoría padre)" : "Categoría principal",
+                ],
+                ...parentOptions.map((c) => [
+                  c.id,
+                  mode.type === "move" ? c.name : `Subcategoría de ${c.name}`,
+                ]),
+              ])}
+            >
+              <SelectTrigger id="category-parent" className="h-10 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value={ROOT_PARENT_VALUE}>
+                    {mode.type === "move" ? "Primer nivel (sin categoría padre)" : "Categoría principal"}
+                  </SelectItem>
+                  {parentOptions.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {mode.type === "move" ? c.name : `Subcategoría de ${c.name}`}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
           {mode.type === "move" && !isLeafCategory(categories, mode.category.id) && (
             <p className="text-muted-foreground text-xs">
               Tiene subcategorías, así que sólo puede estar en el primer nivel.
@@ -288,6 +312,7 @@ function CategoryDialogForm({
           Cancelar
         </Button>
         <Button type="submit" disabled={pending}>
+          {pending && <Spinner />}
           {mode.type === "create" ? "Crear" : mode.type === "edit" ? "Guardar" : "Mover"}
         </Button>
       </DialogFooter>
@@ -317,12 +342,11 @@ function IconField({ defaultValue }: { defaultValue: string | null }) {
     <fieldset className="space-y-2">
       <div className="flex items-center justify-between gap-3">
         <legend className="text-xs text-muted-foreground">Icono</legend>
-        <div className="relative w-44">
-          <Search
-            aria-hidden
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
-          />
-          <Input
+        <InputGroup className="w-44">
+          <InputGroupAddon align="inline-start">
+            <Search aria-hidden className="size-3.5" />
+          </InputGroupAddon>
+          <InputGroupInput
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -330,9 +354,9 @@ function IconField({ defaultValue }: { defaultValue: string | null }) {
             onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
             placeholder="Buscar icono"
             aria-label="Buscar icono"
-            className="h-8 pl-8 text-xs"
+            className="text-xs"
           />
-        </div>
+        </InputGroup>
       </div>
 
       <div className="max-h-64 space-y-3 overflow-y-auto rounded-lg bg-foreground/[0.02] p-2">

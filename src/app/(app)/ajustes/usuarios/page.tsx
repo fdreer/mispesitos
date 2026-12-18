@@ -1,8 +1,19 @@
 import { Suspense } from "react"
+import { Lock, Mail } from "lucide-react"
 
 import { InviteForm, RevokeInvitationButton, UserAccessButton } from "@/components/access-manager"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
+import { Skeleton } from "@/components/ui/skeleton"
 import { invitationStatus, type InvitationStatus } from "@/lib/invitations"
 import { listInvitations, listUsers } from "@/server/access"
 import { requireAdmin } from "@/server/session"
@@ -21,6 +32,13 @@ const STATUS_BADGE: Record<InvitationStatus, { label: string; variant: "warning"
   vencida: { label: "Vencida", variant: "secondary" },
 }
 
+function initials(name: string, email: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+  if (parts.length === 1 && parts[0].length >= 2) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0]?.[0] ?? email[0] ?? "?").toUpperCase()
+}
+
 async function UsuariosLists({ adminId }: { adminId: string }) {
   const [users, invitations] = await Promise.all([listUsers(), listInvitations()])
   const now = new Date()
@@ -36,15 +54,20 @@ async function UsuariosLists({ adminId }: { adminId: string }) {
           <ul className="divide-y divide-border">
             {users.map((u) => (
               <li key={u.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                <div className="min-w-0 space-y-0.5">
-                  <p className="flex flex-wrap items-center gap-2 text-sm text-paper">
-                    <span className="truncate">{u.name}</span>
-                    {u.role === "admin" && <Badge variant="outline">Admin</Badge>}
-                    {u.disabledAt && <Badge variant="destructive">Sin acceso</Badge>}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {u.email} · desde {DATE.format(u.createdAt)}
-                  </p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar size="sm">
+                    <AvatarFallback>{initials(u.name, u.email)}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="flex flex-wrap items-center gap-2 text-sm text-paper">
+                      <span className="truncate">{u.name}</span>
+                      {u.role === "admin" && <Badge variant="outline">Admin</Badge>}
+                      {u.disabledAt && <Badge variant="destructive">Sin acceso</Badge>}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {u.email} · desde {DATE.format(u.createdAt)}
+                    </p>
+                  </div>
                 </div>
                 {u.role !== "admin" && u.id !== adminId && (
                   <UserAccessButton userId={u.id} name={u.name} disabled={Boolean(u.disabledAt)} />
@@ -62,7 +85,15 @@ async function UsuariosLists({ adminId }: { adminId: string }) {
         </CardHeader>
         <CardContent>
           {invitations.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Todavía no generaste ninguna.</p>
+            <Empty className="border-0 py-8">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Mail aria-hidden />
+                </EmptyMedia>
+                <EmptyTitle>Sin invitaciones</EmptyTitle>
+                <EmptyDescription>Todavía no generaste ninguna invitación.</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : (
             <ul className="divide-y divide-border">
               {invitations.map((inv) => {
@@ -96,8 +127,8 @@ async function UsuariosLists({ adminId }: { adminId: string }) {
 function UsuariosListsSkeleton() {
   return (
     <div className="space-y-6" aria-hidden>
-      <div className="h-[200px] animate-pulse rounded-xl bg-foreground/[0.03]" />
-      <div className="h-[180px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+      <Skeleton className="h-[200px] rounded-xl" />
+      <Skeleton className="h-[180px] rounded-xl" />
     </div>
   )
 }
@@ -106,10 +137,13 @@ export default async function UsuariosPage() {
   const admin = await requireAdmin()
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <p className="text-sm text-muted-foreground">
-        La instalación es privada: solo entra quien invitás. Cada persona ve únicamente sus propias finanzas.
-      </p>
+    <div className="mx-auto max-w-2xl space-y-6">
+      <Alert>
+        <Lock aria-hidden />
+        <AlertDescription>
+          La instalación es privada: solo entra quien invitás. Cada persona ve únicamente sus propias finanzas.
+        </AlertDescription>
+      </Alert>
 
       <Card size="sm">
         <CardHeader>

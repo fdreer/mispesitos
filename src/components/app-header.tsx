@@ -7,6 +7,22 @@ import { ChevronLeft, ChevronRight, PanelLeft } from "lucide-react"
 
 import { BrandMark } from "@/components/brand-mark"
 import { ThemeToggle } from "@/components/theme-toggle"
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
+import { Kbd } from "@/components/ui/kbd"
+import { Separator } from "@/components/ui/separator"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { buildBreadcrumbs } from "@/lib/breadcrumbs"
 import { toggleSidebar, useSidebarExpanded } from "@/lib/sidebar-state"
 import { cn } from "@/lib/utils"
@@ -107,39 +123,50 @@ export function AppHeader() {
   return (
     <header className="fixed inset-x-0 top-0 z-20 shrink-0 border-b border-graphite bg-background pt-[env(safe-area-inset-top)] lg:sticky lg:inset-x-auto lg:bg-background/85 lg:backdrop-blur lg:supports-[backdrop-filter]:bg-background/70">
       <div className="flex h-12 items-center gap-1 px-3 sm:px-4 lg:px-3">
-      <div className="hidden items-center gap-0.5 lg:flex">
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          aria-expanded={expanded}
-          aria-label={expanded ? "Contraer barra lateral" : "Expandir barra lateral"}
-          title={expanded ? "Contraer barra lateral (Ctrl+B)" : "Expandir barra lateral (Ctrl+B)"}
-          className={iconButton}
-        >
-          <PanelLeft className="size-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => router.back()}
-          disabled={!history.back}
-          aria-label="Atrás"
-          title="Atrás"
-          className={iconButton}
-        >
-          <ChevronLeft className="size-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => router.forward()}
-          disabled={!history.forward}
-          aria-label="Adelante"
-          title="Adelante"
-          className={iconButton}
-        >
-          <ChevronRight className="size-4" />
-        </button>
-        <div aria-hidden className="mx-2 h-4 w-px bg-graphite" />
-      </div>
+      <TooltipProvider>
+        <div className="hidden items-center gap-0.5 lg:flex">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={toggleSidebar}
+                  aria-expanded={expanded}
+                  aria-label={expanded ? "Contraer barra lateral" : "Expandir barra lateral"}
+                  className={iconButton}
+                />
+              }
+            >
+              <PanelLeft className="size-4" />
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="flex items-center gap-1.5">
+              <span>{expanded ? "Contraer barra lateral" : "Expandir barra lateral"}</span>
+              <Kbd>Ctrl+B</Kbd>
+            </TooltipContent>
+          </Tooltip>
+          <button
+            type="button"
+            onClick={() => router.back()}
+            disabled={!history.back}
+            aria-label="Atrás"
+            title="Atrás"
+            className={iconButton}
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => router.forward()}
+            disabled={!history.forward}
+            aria-label="Adelante"
+            title="Adelante"
+            className={iconButton}
+          >
+            <ChevronRight className="size-4" />
+          </button>
+          <Separator orientation="vertical" className="mx-2 h-4" />
+        </div>
+      </TooltipProvider>
 
       <Link
         href="/dashboard"
@@ -149,36 +176,40 @@ export function AppHeader() {
         <BrandMark alt="" className="h-[22px] w-auto" />
       </Link>
 
-      <nav aria-label="Ubicación" className="min-w-0 flex-1">
-        <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
+      <Breadcrumb aria-label="Ubicación" className="min-w-0 flex-1">
+        <BreadcrumbList className="min-w-0 flex-nowrap gap-1.5 text-[13px]">
           {crumbs.map((crumb, i) => {
             const last = i === crumbs.length - 1
             return (
               <Fragment key={crumb.href}>
                 {i > 0 ? (
-                  <li aria-hidden className="shrink-0 text-smoke">
+                  <BreadcrumbSeparator className="shrink-0 text-smoke">
                     /
-                  </li>
+                  </BreadcrumbSeparator>
                 ) : null}
-                <li className={cn("min-w-0", last ? "truncate" : "shrink-0")}>
+                <BreadcrumbItem className={cn("min-w-0", last ? "truncate" : "shrink-0")}>
                   {last ? (
-                    <span aria-current="page" className="truncate font-medium text-paper">
+                    <BreadcrumbPage className="truncate font-medium text-paper">
                       {crumb.label}
-                    </span>
+                    </BreadcrumbPage>
                   ) : (
-                    <Link
-                      href={crumb.href}
-                      className="rounded-sm text-fog transition-colors hover:text-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    <BreadcrumbLink
+                      render={
+                        <Link
+                          href={crumb.href}
+                          className="rounded-sm text-fog transition-colors hover:text-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        />
+                      }
                     >
                       {crumb.label}
-                    </Link>
+                    </BreadcrumbLink>
                   )}
-                </li>
+                </BreadcrumbItem>
               </Fragment>
             )
           })}
-        </ol>
-      </nav>
+        </BreadcrumbList>
+      </Breadcrumb>
       <ThemeToggle />
       </div>
     </header>

@@ -5,6 +5,7 @@ import { ChevronRight, Users } from "lucide-react"
 import { ApiTokenForm, RevokeApiTokenButton } from "@/components/api-token-manager"
 import { SettingsForm } from "@/components/settings-form"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import { listApiTokens } from "@/server/api-tokens"
 import { requireSettings, requireUser } from "@/server/session"
 
@@ -100,18 +101,18 @@ function AjustesSkeleton() {
     <div className="space-y-4" aria-hidden>
       {[0, 1, 2, 3, 4].map((i) => (
         <div key={i} className="space-y-1.5">
-          <div className="h-4 w-2/3 animate-pulse rounded bg-graphite" />
-          <div className="h-8 w-full animate-pulse rounded-lg bg-foreground/[0.03]" />
+          <Skeleton className="h-4 w-2/3 rounded" />
+          <Skeleton className="h-8 w-full rounded-lg" />
         </div>
       ))}
-      <div className="h-8 w-full animate-pulse rounded-lg bg-graphite" />
+      <Skeleton className="h-8 w-full rounded-lg" />
     </div>
   )
 }
 
 export default function AjustesPage() {
   return (
-    <div className="max-w-md space-y-6">
+    <div className="mx-auto max-w-lg space-y-6">
       <Card size="sm">
         <CardContent>
           <Suspense fallback={<AjustesSkeleton />}>
@@ -129,7 +130,7 @@ export default function AjustesPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Suspense fallback={<div className="h-10 animate-pulse rounded-lg bg-foreground/[0.03]" />}>
+          <Suspense fallback={<Skeleton className="h-10 rounded-lg" />}>
             <AgentesBody />
           </Suspense>
         </CardContent>

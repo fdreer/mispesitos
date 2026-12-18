@@ -131,7 +131,7 @@ export function ColumnHeader({
               aria-hidden
               className={cn(
                 "size-3 shrink-0 transition-opacity",
-                sorted ? "text-primary opacity-100" : "opacity-0 group-hover/th:opacity-60",
+                sorted ? "text-acid-lime opacity-100 dark:text-primary" : "opacity-0 group-hover/th:opacity-60",
               )}
             />
           </button>

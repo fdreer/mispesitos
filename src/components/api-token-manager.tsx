@@ -4,14 +4,33 @@ import { useActionState, useState, useTransition } from "react"
 import { Check, Copy } from "lucide-react"
 import { toast } from "sonner"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import { API_TOKEN_EXPIRY_DEFAULT, API_TOKEN_NAME_MAX } from "@/lib/api-tokens"
 import { createApiToken, revokeApiToken } from "@/server/actions/api-tokens"
 
-const SELECT_CLASS =
-  "h-10 w-full cursor-pointer rounded-lg border border-transparent bg-foreground/[0.04] px-3 text-sm outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:border-foreground/15"
+const SCOPE_ITEMS = {
+  write: "Consultar y cargar",
+  read: "Sólo consultar",
+} as const
+
+const EXPIRY_ITEMS = {
+  "30": "En 30 días",
+  "90": "En 90 días",
+  "365": "En un año",
+  never: "Nunca",
+} as const
 
 function useCopy() {
   const [copied, setCopied] = useState<string | null>(null)
@@ -52,53 +71,78 @@ export function ApiTokenForm({ endpoint }: { endpoint: string }) {
 
   return (
     <div className="space-y-4">
-      <form action={action} className="space-y-2" onSubmit={reset}>
-        <Label htmlFor="api-token-name">Nombre</Label>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Input
-            id="api-token-name"
-            name="name"
-            placeholder="Claude Desktop, notebook…"
-            maxLength={API_TOKEN_NAME_MAX}
-            aria-invalid={nameError ? true : undefined}
-            className="h-10"
-          />
-          <Button type="submit" className="h-10 shrink-0" disabled={pending}>
-            {pending ? "Creando…" : "Crear token"}
-          </Button>
-        </div>
-        {nameError && <p className="text-destructive text-xs">{nameError}</p>}
-        <div className="grid grid-cols-2 gap-2 pt-1">
-          <div className="space-y-1.5">
-            <Label htmlFor="api-token-scope">Puede</Label>
-            <select id="api-token-scope" name="scope" defaultValue="write" className={SELECT_CLASS}>
-              <option value="write">Consultar y cargar</option>
-              <option value="read">Sólo consultar</option>
-            </select>
+      <form action={action} className="space-y-3" onSubmit={reset}>
+        <FieldGroup className="gap-3">
+          <Field data-invalid={nameError ? true : undefined}>
+            <FieldLabel htmlFor="api-token-name">Nombre</FieldLabel>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                id="api-token-name"
+                name="name"
+                placeholder="Claude Desktop, notebook…"
+                maxLength={API_TOKEN_NAME_MAX}
+                aria-invalid={nameError ? true : undefined}
+                className="h-10"
+              />
+              <Button type="submit" className="h-10 shrink-0" disabled={pending}>
+                {pending && <Spinner />}
+                {pending ? "Creando…" : "Crear token"}
+              </Button>
+            </div>
+            {nameError && <FieldError>{nameError}</FieldError>}
+          </Field>
+
+          <div className="grid grid-cols-2 gap-2">
+            <Field>
+              <FieldLabel htmlFor="api-token-scope">Puede</FieldLabel>
+              <div>
+                <Select name="scope" defaultValue="write" items={SCOPE_ITEMS}>
+                  <SelectTrigger id="api-token-scope" className="h-10 w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="write">Consultar y cargar</SelectItem>
+                      <SelectItem value="read">Sólo consultar</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="api-token-expiry">Vence</FieldLabel>
+              <div>
+                <Select name="expiry" defaultValue={API_TOKEN_EXPIRY_DEFAULT} items={EXPIRY_ITEMS}>
+                  <SelectTrigger id="api-token-expiry" className="h-10 w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="30">En 30 días</SelectItem>
+                      <SelectItem value="90">En 90 días</SelectItem>
+                      <SelectItem value="365">En un año</SelectItem>
+                      <SelectItem value="never">Nunca</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+            </Field>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="api-token-expiry">Vence</Label>
-            <select
-              id="api-token-expiry"
-              name="expiry"
-              defaultValue={API_TOKEN_EXPIRY_DEFAULT}
-              className={SELECT_CLASS}
-            >
-              <option value="30">En 30 días</option>
-              <option value="90">En 90 días</option>
-              <option value="365">En un año</option>
-              <option value="never">Nunca</option>
-            </select>
-          </div>
-        </div>
+        </FieldGroup>
+
         {state && !state.ok && !nameError && (
-          <p role="alert" className="text-destructive text-xs">{state.message}</p>
+          <Alert variant="destructive">
+            <AlertDescription>{state.message}</AlertDescription>
+          </Alert>
         )}
       </form>
 
       {token && (
         <div className="space-y-3 rounded-lg bg-foreground/[0.03] px-3.5 py-3" aria-live="polite">
-          <p className="text-sm text-paper">Copiá el token ahora: no se vuelve a mostrar.</p>
+          <Alert>
+            <AlertTitle>Copiá el token ahora</AlertTitle>
+            <AlertDescription>No se vuelve a mostrar una vez que salgas de esta pantalla.</AlertDescription>
+          </Alert>
           <div className="flex gap-2">
             <Input
               value={token}
@@ -174,6 +218,7 @@ export function RevokeApiTokenButton({ id, name }: { id: string; name: string })
           })
         }
       >
+        {pending && <Spinner />}
         {pending ? "Revocando…" : "Revocar"}
       </Button>
       {error && <p className="text-destructive text-xs">{error}</p>}

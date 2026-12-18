@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Select,
   SelectContent,
@@ -692,10 +693,10 @@ export function MovementFiltersSkeleton({
   if (layout === "toolbar") {
     return (
       <div className="flex flex-wrap items-center gap-2" aria-hidden>
-        <div className="h-11 w-full animate-pulse rounded-full bg-foreground/[0.03] lg:h-9 lg:w-72" />
-        <div className="hidden h-9 w-[248px] animate-pulse rounded-lg bg-foreground/[0.03] lg:block" />
-        <div className="hidden h-9 w-20 animate-pulse rounded-lg bg-foreground/[0.03] lg:block" />
-        <div className="hidden h-9 w-48 animate-pulse rounded-lg bg-foreground/[0.03] lg:ml-auto lg:block" />
+        <Skeleton className="h-11 w-full rounded-full lg:h-9 lg:w-72" />
+        <Skeleton className="hidden h-9 w-[248px] rounded-lg lg:block" />
+        <Skeleton className="hidden h-9 w-20 rounded-lg lg:block" />
+        <Skeleton className="hidden h-9 w-48 rounded-lg lg:ml-auto lg:block" />
       </div>
     )
   }
@@ -713,7 +714,7 @@ export function MovementFiltersSkeleton({
       {fields.map((f) => (
         <div key={f.label} className={cn(f.width, "space-y-1.5")}>
           <Label className={LABEL_CLASS}>{f.label}</Label>
-          <div className="h-8 w-full animate-pulse rounded-lg bg-foreground/[0.03]" />
+          <Skeleton className="h-8 w-full rounded-lg" />
         </div>
       ))}
     </div>

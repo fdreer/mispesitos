@@ -4,6 +4,7 @@ import { MovementFilters, MovementFiltersSkeleton } from "@/components/movement-
 import { CashflowReport } from "@/components/reports/cashflow-report"
 import { PnlReport } from "@/components/reports/pnl-report"
 import { ReportControls } from "@/components/reports/report-controls"
+import { Skeleton } from "@/components/ui/skeleton"
 import { addMonthsClamped, formatIsoForDisplay, monthKey, todayInAr, type IsoDate } from "@/lib/dates"
 import { hayFiltrosActivos } from "@/lib/movement-query"
 import {
@@ -136,11 +137,11 @@ function InformeSkeleton({ isFlow }: { isFlow: boolean }) {
     <div className="space-y-6" aria-hidden>
       <div className={isFlow ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-4"}>
         {(isFlow ? [0, 1, 2] : [0, 1, 2, 3]).map((i) => (
-          <div key={i} className="h-[92px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+          <Skeleton key={i} className="h-[92px] rounded-xl" />
         ))}
       </div>
-      <div className="h-[310px] animate-pulse rounded-xl bg-foreground/[0.03]" />
-      <div className="h-[280px] animate-pulse rounded-xl bg-foreground/[0.03]" />
+      <Skeleton className="h-[310px] rounded-xl" />
+      <Skeleton className="h-[280px] rounded-xl" />
     </div>
   )
 }

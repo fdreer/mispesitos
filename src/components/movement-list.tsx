@@ -22,6 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useMediaQuery } from "@/hooks/use-media-query"
 import { categoryLabels, type CategoryLabel } from "@/lib/category-tree"
 import { type IsoDate } from "@/lib/dates"
@@ -592,7 +593,7 @@ export function MovementListSkeleton({ rows = 5 }: { rows?: number }) {
                 <TableCell className="px-2 py-3" />
                 {SKELETON_COLUMNS.map((c) => (
                   <TableCell key={c} className="px-3 py-3">
-                    <div className="h-4 animate-pulse rounded bg-graphite" />
+                    <Skeleton className="h-4 rounded" />
                   </TableCell>
                 ))}
                 <TableCell className="px-3 py-3" />
@@ -603,20 +604,20 @@ export function MovementListSkeleton({ rows = 5 }: { rows?: number }) {
       </div>
       <div className="space-y-3 lg:hidden" aria-hidden>
         <div className="flex items-center justify-between px-1">
-          <div className="h-3.5 w-12 animate-pulse rounded bg-graphite" />
-          <div className="h-3.5 w-16 animate-pulse rounded bg-graphite" />
+          <Skeleton className="h-3.5 w-12 rounded" />
+          <Skeleton className="h-3.5 w-16 rounded" />
         </div>
         {Array.from({ length: 3 }, (_, i) => (
           <div
             key={i}
             className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5"
           >
-            <div className="size-10 shrink-0 animate-pulse rounded-xl bg-graphite" />
+            <Skeleton className="size-10 shrink-0 rounded-xl" />
             <div className="min-w-0 flex-1 space-y-2">
-              <div className="h-4 w-40 animate-pulse rounded bg-graphite" />
-              <div className="h-3 w-24 animate-pulse rounded bg-graphite" />
+              <Skeleton className="h-4 w-40 rounded" />
+              <Skeleton className="h-3 w-24 rounded" />
             </div>
-            <div className="h-4 w-20 shrink-0 animate-pulse rounded bg-graphite" />
+            <Skeleton className="h-4 w-20 shrink-0 rounded" />
           </div>
         ))}
       </div>
