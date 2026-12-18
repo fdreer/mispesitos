@@ -178,3 +178,20 @@
     scrollbar-width: thin;
   }
 }
+
+::view-transition-old(root) {
+  mix-blend-mode: normal;
+  animation: none;
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: none;
+  z-index: 2;
+}
+
+.theme-transitioning,
+.theme-transitioning * {
+  transition: none !important;
+}
