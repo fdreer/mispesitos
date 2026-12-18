@@ -579,9 +579,11 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
             <CollapsedTooltip expanded={expanded} label="Mis Pesitos">
               <Link
                 href="/dashboard"
-                className="flex h-8 min-w-0 items-center gap-2.5 overflow-hidden rounded-md px-2 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-8 min-w-0 items-center gap-2.5 overflow-hidden rounded-md px-[11px] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <BrandMark alt="Mis Pesitos" className="h-[22px] w-auto shrink-0" />
+                <span className="flex w-4 shrink-0 items-center justify-center">
+                  <BrandMark alt="Mis Pesitos" className="h-[22px] w-auto max-w-none shrink-0" />
+                </span>
                 <span
                   aria-hidden={!expanded}
                   className={cn(
