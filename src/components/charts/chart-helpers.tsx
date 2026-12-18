@@ -6,6 +6,7 @@ import type { ChartTooltipContent } from "@/components/ui/chart"
 import { formatMoney, type Currency } from "@/lib/money"
 
 export const FOG = "var(--fog)"
+export const PAPER = "var(--paper)"
 export const SIGNAL_TEAL = "var(--signal-teal)"
 export const PULSE_GREEN = "var(--pulse-green)"
 export const CORAL_RED = "var(--coral-red)"

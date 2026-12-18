@@ -18,21 +18,15 @@ vi.mock("next/link", () => ({
 vi.mock("@/components/charts/dynamic-charts", () => ({
   DynamicCashflowChart: ({
     rows,
-    activeKey,
     currentBalanceCents,
-    onSelectKey,
+    interactiveMode,
   }: CashflowChartProps) => (
     <div
       data-testid="cashflow-chart"
-      data-active-key={activeKey ?? ""}
+      data-interactive-mode={interactiveMode ?? ""}
       data-current-balance={currentBalanceCents ?? ""}
-    >
-      {rows.map((r) => (
-        <button key={r.key} type="button" onClick={() => onSelectKey?.(r.key)}>
-          rail-{r.key}
-        </button>
-      ))}
-    </div>
+      data-row-count={rows.length}
+    />
   ),
 }))
 
@@ -84,33 +78,14 @@ const BASE_VIEW: CashflowReportView = {
 }
 
 describe("FundsFlow", () => {
-  it("muestra el inspector en reposo (cierre, Hoy, delta %, Mínimo/Máximo) y muta al seleccionar un mes con Neto", () => {
+  it("renderiza el gráfico combinado en modo tooltip sin inspector superior", () => {
     render(<FundsFlow view={BASE_VIEW} />)
 
-    const inspector = screen.getByTestId("cashflow-inspector")
-    expect(inspector.textContent).toContain("Hoy")
-    expect(inspector.textContent).toMatch(/1\.000\.000/)
-    expect(inspector.textContent).toMatch(/1\.200\.000/)
-    expect(inspector.textContent).toMatch(/\+\$\s*200\.000/)
-    expect(inspector.textContent).toContain("(+20%)")
-    expect(inspector.textContent).toMatch(/Mínimo.*1\.200\.000.*Ene '27/)
-    expect(inspector.textContent).toMatch(/Máximo.*1\.300\.000.*Dic '26/)
-    expect(screen.getByTestId("cashflow-chart").getAttribute("data-current-balance")).toBe(
-      String(1_000_000_00),
-    )
-
-    // Tocar un mes desde el gráfico/riel fija la selección en el inspector incluyendo Neto
-    fireEvent.click(screen.getByRole("button", { name: "rail-2026-12" }))
-    expect(inspector.textContent).toContain("Dic '26")
-    expect(inspector.textContent).toMatch(/Entra.*\$\s*500\.000/)
-    expect(inspector.textContent).toMatch(/Sale.*\$\s*200\.000/)
-    expect(inspector.textContent).toMatch(/Neto.*\+\$\s*300\.000/)
-    expect(screen.getByTestId("cashflow-chart").getAttribute("data-active-key")).toBe("2026-12")
-
-    // Botón limpiar vuelve al estado de reposo
-    fireEvent.click(screen.getByRole("button", { name: "Limpiar selección de mes" }))
-    expect(inspector.textContent).toContain("Hoy")
-    expect(screen.getByTestId("cashflow-chart").getAttribute("data-active-key")).toBe("")
+    expect(screen.queryByTestId("cashflow-inspector")).toBeNull()
+    const chart = screen.getByTestId("cashflow-chart")
+    expect(chart.getAttribute("data-interactive-mode")).toBe("tooltip")
+    expect(chart.getAttribute("data-current-balance")).toBe(String(1_000_000_00))
+    expect(chart.getAttribute("data-row-count")).toBe("2")
   })
 
   it("renderiza tabla desktop de 5 columnas, etiquetas sin ambigüedad y fila de totales en tfoot", () => {
@@ -191,26 +166,7 @@ describe("FundsFlow", () => {
     expect(within(totalItem).getByText(/Neto \+\$\s*300\.000/)).toBeTruthy()
   })
 
-  it("sincroniza hover y click de la tabla desktop con el gráfico y el inspector", () => {
-    const { container } = render(<FundsFlow view={BASE_VIEW} />)
-
-    const table = container.querySelector("table")!
-    const decRow = within(table).getByText("Dic '26").closest("tr")!
-
-    fireEvent.mouseEnter(decRow)
-    expect(decRow.getAttribute("data-active")).toBe("true")
-    expect(screen.getByTestId("cashflow-chart").getAttribute("data-active-key")).toBe("2026-12")
-
-    fireEvent.click(decRow)
-    expect(decRow.getAttribute("aria-selected")).toBe("true")
-
-    // Segundo click suelta la selección
-    fireEvent.click(decRow)
-    expect(decRow.getAttribute("aria-selected")).toBe("false")
-  })
-
   it("saca Vencido de la tabla y lo muestra como strip accionable apuntando a /egresos o /ingresos", () => {
-    // Sólo ingresos vencidos -> /ingresos?status=overdue
     const { container, rerender } = render(
       <FundsFlow
         view={{
@@ -234,7 +190,6 @@ describe("FundsFlow", () => {
     const incomeLink = screen.getByRole("link", { name: /Vencido:.*Entra/ })
     expect(incomeLink.getAttribute("href")).toBe("/ingresos?status=overdue")
 
-    // Egresos + ingresos vencidos -> /egresos?status=overdue
     rerender(
       <FundsFlow
         view={{

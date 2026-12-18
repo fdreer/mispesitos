@@ -3,7 +3,6 @@
 import { memo, useCallback, useId, useMemo, useSyncExternalStore } from "react"
 import {
   Area,
-  AreaChart,
   Bar,
   CartesianGrid,
   ComposedChart,
@@ -17,6 +16,7 @@ import {
   AXIS_TICK,
   CORAL_RED,
   FOG,
+  PAPER,
   PULSE_GREEN,
   SIGNAL_TEAL,
   TOOLTIP_FORMATTER_ARS_COMPACT as TOOLTIP_FORMATTER_ARS,
@@ -40,7 +40,6 @@ import {
   formatAxisPesos,
   formatAxisPesosCompact,
   formatMoney,
-  formatSignedMoney,
   type Currency,
 } from "@/lib/money"
 import type { CashflowGranularity } from "@/lib/report-query"
@@ -53,22 +52,23 @@ const PNL_CONFIG = {
 } satisfies ChartConfig
 
 const CASHFLOW_CONFIG = {
-  saldo: { label: "Saldo proyectado", color: SIGNAL_TEAL },
+  ingresos: { label: "Ingresos", color: PULSE_GREEN },
+  egresos: { label: "Egresos", color: CORAL_RED },
+  saldo: { label: "Saldo acumulado", color: PAPER },
 } satisfies ChartConfig
 
 const PNL_LINE_DOT = { r: 3 }
-const BALANCE_MARGIN = { left: 2, right: 12, top: 22, bottom: 4 }
-const X_AXIS_PADDING = { left: 18, right: 18 }
-const AREA_ACTIVE_DOT = { r: 4.5, strokeWidth: 2, stroke: "var(--card)" }
+const BALANCE_MARGIN = { left: 2, right: 2, top: 24, bottom: 4 }
+const BAR_RADIUS: [number, number, number, number] = [4, 4, 0, 0]
+const X_AXIS_PADDING = { left: 10, right: 10 }
+const AREA_ACTIVE_DOT = { r: 5, strokeWidth: 2, stroke: "var(--card)" }
 const COMPACT_QUERY = "(max-width: 639px)"
 
 const formatArsTooltip = (cents: number) =>
   formatMoney(cents, "ARS", cents % 100 === 0 ? 0 : 2)
 
-const formatSignedArsTooltip = (cents: number) =>
-  cents === 0
-    ? formatArsTooltip(0)
-    : formatSignedMoney(cents, "ARS", cents < 0 ? "-" : "+", cents % 100 === 0 ? 0 : 2)
+const formatNegativeArsTooltip = (cents: number) =>
+  cents > 0 ? `−${formatArsTooltip(cents)}` : formatArsTooltip(0)
 
 function formatCompactPointLabel(pesos: number): string {
   if (pesos < 0) {
@@ -117,23 +117,17 @@ function CashflowUnifiedTooltip({
   if (!point) return null
 
   return (
-    <div className="border-border/60 bg-background grid min-w-[11.5rem] gap-1.5 rounded-lg border px-2.5 py-2 text-xs shadow-xl">
-      <div className="font-medium text-paper">{point.periodLabel}</div>
+    <div className="border-border/60 bg-background grid min-w-[12.5rem] gap-1.5 rounded-lg border px-3 py-2.5 text-xs shadow-xl">
+      <div className="font-semibold text-paper">{point.periodLabel}</div>
       <div className="grid gap-1 tabular-nums">
-        {point.initialCents !== undefined && (
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-muted-foreground">Saldo inicial</span>
-            <span className="font-mono text-foreground">{formatArsTooltip(point.initialCents)}</span>
-          </div>
-        )}
         <div className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 text-muted-foreground">
             <span className="size-2 rounded-[2px] bg-pulse-green" aria-hidden />
-            Entra
+            Ingresos
           </span>
           <span
             className={cn(
-              "font-mono",
+              "font-mono font-medium",
               point.inflowsCents > 0 ? "text-pulse-green" : "text-muted-foreground",
             )}
           >
@@ -143,46 +137,31 @@ function CashflowUnifiedTooltip({
         <div className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 text-muted-foreground">
             <span className="size-2 rounded-[2px] bg-coral-red" aria-hidden />
-            Sale
+            Egresos
           </span>
-          <span
-            className={cn(
-              "font-mono",
-              point.outflowsCents > 0 ? "text-coral-red/90" : "text-muted-foreground",
-            )}
-          >
-            {formatArsTooltip(point.outflowsCents)}
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-4">
-          <span className="text-muted-foreground">Neto</span>
           <span
             className={cn(
               "font-mono font-medium",
-              point.netCents > 0
-                ? "text-pulse-green"
-                : point.netCents < 0
-                  ? "text-coral-red"
-                  : "text-muted-foreground",
+              point.outflowsCents > 0 ? "text-coral-red" : "text-muted-foreground",
             )}
           >
-            {formatSignedArsTooltip(point.netCents)}
+            {formatNegativeArsTooltip(point.outflowsCents)}
           </span>
         </div>
         <div className="border-border/60 mt-0.5 flex items-center justify-between gap-4 border-t pt-1">
           <span className="flex items-center gap-1.5 text-muted-foreground">
             <span
               className={cn(
-                "size-2 rounded-[2px]",
-                point.closingCents < 0 ? "bg-coral-red" : "bg-signal-teal",
+                "size-2 rounded-full",
+                point.closingCents < 0 ? "bg-coral-red" : "bg-paper",
               )}
               aria-hidden
             />
-            Queda
+            Saldo acumulado
           </span>
           <span
             className={cn(
-              "font-mono font-medium",
+              "font-mono font-semibold",
               point.closingCents < 0 ? "text-coral-red" : "text-paper",
             )}
           >
@@ -261,10 +240,12 @@ export type CashflowChartProps = {
 }
 
 /**
- * Gráfico único de Saldo proyectado (`Queda`):
- * - Zoom automático con pasos redondos (1-2-5) e inclusión de "Hoy" en el dominio visible.
- * - Split-gradient teal/coral + línea punteada en $ 0 cuando algún período cruza a negativo.
- * - Etiquetas directas sobre los puntos en desktop (<= 6 períodos) y riel táctil en móvil.
+ * Gráfico combinado de flujo de fondos:
+ * - Barras agrupadas (eje Y izquierdo desde 0): Ingresos (`pulse-green`) y Egresos (`coral-red`).
+ * - Línea con área suave (eje Y derecho con zoom automático 1-2-5): Saldo acumulado (`paper`,
+ *   con split-gradient a `coral-red` y línea punteada en $ 0 si cruza a negativo).
+ * - Línea de referencia punteada para "Hoy", etiquetas directas sobre los puntos (<= 6 períodos
+ *   en desktop) y tooltip flotante unificado.
  */
 export const CashflowChart = memo(function CashflowChart({
   rows,
@@ -275,7 +256,7 @@ export const CashflowChart = memo(function CashflowChart({
   onHoverKey,
   onSelectKey,
   showMonthRail = false,
-  height = 196,
+  height = 260,
 }: CashflowChartProps) {
   const isCompact = useIsCompactViewport()
   const instanceId = useId()
@@ -291,12 +272,16 @@ export const CashflowChart = memo(function CashflowChart({
   const hideSvgXAxis = shouldShowRail && isCompact
   const showDirectLabels = !isCompact && series.points.length > 0 && series.points.length <= 6
 
-  const yAxisWidth = isCompact ? 46 : 54
+  const yAxisWidth = isCompact ? 44 : 56
   const tickFontSize = isCompact ? 10 : 11
 
-  const saldoTick = useMemo(
-    () => ({ fill: SIGNAL_TEAL, fontSize: tickFontSize }),
+  const flowTick = useMemo(
+    () => ({ fill: FOG, fontSize: tickFontSize }),
     [tickFontSize],
+  )
+  const saldoTick = useMemo(
+    () => ({ fill: series.allNegative ? CORAL_RED : PAPER, fontSize: tickFontSize }),
+    [series.allNegative, tickFontSize],
   )
   const xAxisTick = useMemo(
     () => ({ fill: FOG, fontSize: tickFontSize }),
@@ -317,15 +302,6 @@ export const CashflowChart = memo(function CashflowChart({
     () => (activeKey ? (series.points.find((p) => p.key === activeKey) ?? null) : null),
     [activeKey, series.points],
   )
-
-  const minKey =
-    series.points.length >= 2 && series.minPoint?.key !== series.maxPoint?.key
-      ? (series.minPoint?.key ?? null)
-      : null
-  const maxKey =
-    series.points.length >= 2 && series.minPoint?.key !== series.maxPoint?.key
-      ? (series.maxPoint?.key ?? null)
-      : null
 
   const resolveKeyFromEvent = useCallback(
     (state: { activeTooltipIndex?: number | string | null; activeLabel?: string | number }) => {
@@ -377,34 +353,22 @@ export const CashflowChart = memo(function CashflowChart({
         return <g key={`dot-empty-${index ?? 0}`} />
       }
       const isSelected = payload.key === activeKey
-      const isExtreme = payload.key === minKey || payload.key === maxKey
-      const color = payload.closingCents < 0 ? CORAL_RED : SIGNAL_TEAL
-      const labelFill = isSelected
-        ? payload.closingCents < 0
-          ? CORAL_RED
-          : "var(--paper)"
-        : payload.closingCents < 0
-          ? CORAL_RED
-          : FOG
+      const color = payload.closingCents < 0 ? CORAL_RED : PAPER
+      const labelFill =
+        payload.closingCents < 0 ? CORAL_RED : isSelected ? "var(--paper)" : "var(--foreground)"
 
       return (
         <g key={`dot-${payload.key}`}>
-          {(isSelected || isExtreme) && (
-            <circle
-              cx={cx}
-              cy={cy}
-              r={isSelected ? 8 : 6}
-              fill={color}
-              fillOpacity={isSelected ? 0.2 : 0.14}
-            />
+          {isSelected && (
+            <circle cx={cx} cy={cy} r={8} fill={color} fillOpacity={0.2} />
           )}
           <circle
             cx={cx}
             cy={cy}
-            r={isSelected ? 4.5 : isExtreme ? 3.25 : 2.75}
+            r={isSelected ? 4.5 : 3.5}
             fill={color}
-            stroke={isSelected ? "var(--card)" : "none"}
-            strokeWidth={isSelected ? 2 : 0}
+            stroke="var(--card)"
+            strokeWidth={2}
           />
           {showDirectLabels && (
             <text
@@ -413,7 +377,7 @@ export const CashflowChart = memo(function CashflowChart({
               textAnchor="middle"
               fill={labelFill}
               fontSize={10}
-              fontWeight={isSelected ? 600 : 500}
+              fontWeight={600}
               style={{ pointerEvents: "none" }}
             >
               {formatCompactPointLabel(payload.saldo)}
@@ -422,7 +386,7 @@ export const CashflowChart = memo(function CashflowChart({
         </g>
       )
     },
-    [activeKey, maxKey, minKey, showDirectLabels],
+    [activeKey, showDirectLabels],
   )
 
   const offsetPct = `${Math.round(series.balanceGradientOffset * 1000) / 10}%`
@@ -430,58 +394,68 @@ export const CashflowChart = memo(function CashflowChart({
   return (
     <div className="space-y-1.5">
       <div>
-        <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
-          <span className="font-medium text-muted-foreground">Saldo proyectado</span>
-          <span className="hidden items-center gap-3 text-muted-foreground sm:inline-flex">
-            {currentBalanceCents !== undefined && (
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className="inline-block w-3 border-t border-dashed border-muted-foreground/70"
-                  aria-hidden
-                />
-                Hoy
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-signal-teal" aria-hidden />
-              Queda
-            </span>
+        <div className="mb-1.5 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[2px] bg-pulse-green" aria-hidden />
+            Ingresos
           </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[2px] bg-coral-red" aria-hidden />
+            Egresos
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="relative inline-flex w-4 items-center justify-center" aria-hidden>
+              <span className="h-[2px] w-full rounded-full bg-paper" />
+              <span className="absolute size-2 rounded-full border-[1.5px] border-card bg-paper" />
+            </span>
+            Saldo acumulado
+          </span>
+          {currentBalanceCents !== undefined && (
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="inline-block w-3 border-t border-dashed border-muted-foreground/70"
+                aria-hidden
+              />
+              Hoy
+            </span>
+          )}
         </div>
         <ChartContainer
           config={CASHFLOW_CONFIG}
           className="aspect-auto w-full"
-          style={{ height: hideSvgXAxis ? Math.max(140, height - 20) : height }}
+          style={{ height: hideSvgXAxis ? Math.max(160, height - 20) : height }}
         >
-          <AreaChart
+          <ComposedChart
             data={series.points}
             margin={BALANCE_MARGIN}
+            barGap={3}
+            barCategoryGap="22%"
             onMouseMove={handleMouseMove}
             onMouseLeave={handleMouseLeave}
             onClick={handleClick}
           >
             <defs>
               <linearGradient id={strokeGradId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset={offsetPct} stopColor={SIGNAL_TEAL} />
+                <stop offset={offsetPct} stopColor={PAPER} />
                 <stop offset={offsetPct} stopColor={CORAL_RED} />
               </linearGradient>
               <linearGradient id={fillGradId} x1="0" y1="0" x2="0" y2="1">
                 {series.allNegative ? (
                   <>
-                    <stop offset="0%" stopColor={CORAL_RED} stopOpacity={0.06} />
-                    <stop offset="100%" stopColor={CORAL_RED} stopOpacity={0.28} />
+                    <stop offset="0%" stopColor={CORAL_RED} stopOpacity={0.04} />
+                    <stop offset="100%" stopColor={CORAL_RED} stopOpacity={0.18} />
                   </>
                 ) : series.goesNegative ? (
                   <>
-                    <stop offset="0%" stopColor={SIGNAL_TEAL} stopOpacity={0.26} />
-                    <stop offset={offsetPct} stopColor={SIGNAL_TEAL} stopOpacity={0.04} />
-                    <stop offset={offsetPct} stopColor={CORAL_RED} stopOpacity={0.08} />
-                    <stop offset="100%" stopColor={CORAL_RED} stopOpacity={0.28} />
+                    <stop offset="0%" stopColor={PAPER} stopOpacity={0.12} />
+                    <stop offset={offsetPct} stopColor={PAPER} stopOpacity={0.02} />
+                    <stop offset={offsetPct} stopColor={CORAL_RED} stopOpacity={0.06} />
+                    <stop offset="100%" stopColor={CORAL_RED} stopOpacity={0.2} />
                   </>
                 ) : (
                   <>
-                    <stop offset="0%" stopColor={SIGNAL_TEAL} stopOpacity={0.26} />
-                    <stop offset="100%" stopColor={SIGNAL_TEAL} stopOpacity={0.02} />
+                    <stop offset="0%" stopColor={PAPER} stopOpacity={0.12} />
+                    <stop offset="100%" stopColor={PAPER} stopOpacity={0.01} />
                   </>
                 )}
               </linearGradient>
@@ -498,6 +472,18 @@ export const CashflowChart = memo(function CashflowChart({
               interval={series.points.length <= 6 ? 0 : "preserveStartEnd"}
             />
             <YAxis
+              yAxisId="flow"
+              width={yAxisWidth}
+              tickLine={false}
+              axisLine={false}
+              tick={flowTick}
+              domain={series.flowDomain}
+              ticks={series.flowTicks}
+              tickFormatter={formatAxisPesosCompact}
+            />
+            <YAxis
+              yAxisId="balance"
+              orientation="right"
               width={yAxisWidth}
               tickLine={false}
               axisLine={false}
@@ -508,6 +494,7 @@ export const CashflowChart = memo(function CashflowChart({
             />
             {currentBalanceCents !== undefined && (
               <ReferenceLine
+                yAxisId="balance"
                 y={currentBalanceCents / 100}
                 stroke="var(--muted-foreground)"
                 strokeDasharray="3 3"
@@ -517,6 +504,7 @@ export const CashflowChart = memo(function CashflowChart({
             )}
             {series.showsZeroLine && (
               <ReferenceLine
+                yAxisId="balance"
                 y={0}
                 stroke={CORAL_RED}
                 strokeDasharray="3 3"
@@ -525,6 +513,7 @@ export const CashflowChart = memo(function CashflowChart({
             )}
             {activePoint && (
               <ReferenceLine
+                yAxisId="balance"
                 x={activePoint.shortLabel}
                 stroke="var(--foreground)"
                 strokeOpacity={0.22}
@@ -532,11 +521,33 @@ export const CashflowChart = memo(function CashflowChart({
               />
             )}
             {interactiveMode === "tooltip" ? (
-              <ChartTooltip content={<CashflowUnifiedTooltip />} />
+              <ChartTooltip
+                cursor={{ fill: "var(--foreground)", fillOpacity: 0.04 }}
+                content={<CashflowUnifiedTooltip />}
+              />
             ) : (
               <ChartTooltip cursor={false} content={<EmptyTooltipContent />} />
             )}
+            <Bar
+              yAxisId="flow"
+              dataKey="ingresos"
+              fill={PULSE_GREEN}
+              fillOpacity={0.9}
+              radius={BAR_RADIUS}
+              maxBarSize={32}
+              isAnimationActive={false}
+            />
+            <Bar
+              yAxisId="flow"
+              dataKey="egresos"
+              fill={CORAL_RED}
+              fillOpacity={0.9}
+              radius={BAR_RADIUS}
+              maxBarSize={32}
+              isAnimationActive={false}
+            />
             <Area
+              yAxisId="balance"
               type="monotone"
               dataKey="saldo"
               baseValue={series.areaBaseValue}
@@ -545,15 +556,15 @@ export const CashflowChart = memo(function CashflowChart({
                   ? CORAL_RED
                   : series.goesNegative
                     ? `url(#${strokeGradId})`
-                    : SIGNAL_TEAL
+                    : PAPER
               }
-              strokeWidth={2}
+              strokeWidth={2.25}
               fill={`url(#${fillGradId})`}
               dot={renderBalanceDot}
               activeDot={interactiveMode === "tooltip" ? AREA_ACTIVE_DOT : false}
               isAnimationActive={false}
             />
-          </AreaChart>
+          </ComposedChart>
         </ChartContainer>
       </div>
 
@@ -565,6 +576,7 @@ export const CashflowChart = memo(function CashflowChart({
           className="grid gap-1 pt-0.5 sm:hidden"
           style={{
             paddingLeft: yAxisWidth,
+            paddingRight: yAxisWidth,
             gridTemplateColumns: `repeat(${series.points.length}, minmax(0, 1fr))`,
           }}
         >

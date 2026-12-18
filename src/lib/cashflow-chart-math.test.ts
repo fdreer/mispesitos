@@ -4,6 +4,7 @@ import {
   buildCashflowChartSeries,
   computeBalanceDomain,
   computeBalanceGradientOffset,
+  computeFlowDomain,
   computeNiceTicks,
   formatCashflowPeriodLabel,
   formatCashflowShortTick,
@@ -86,6 +87,17 @@ describe("computeBalanceDomain y computeNiceTicks", () => {
     expect(computeBalanceDomain([0, 0])).toEqual([0, 1])
     expect(computeBalanceDomain([])).toEqual([0, 1])
   })
+
+  it("computeFlowDomain arranca en 0 y redondea el techo a pasos 1-2-5", () => {
+    expect(computeFlowDomain([])).toEqual([0, 1])
+    expect(computeFlowDomain([0, 0])).toEqual([0, 1])
+    const domain = computeFlowDomain([500_000, 1_900_000])
+    expect(domain[0]).toBe(0)
+    expect(domain[1]).toBeGreaterThanOrEqual(1_900_000)
+    const ticks = computeNiceTicks(domain)
+    expect(ticks[0]).toBe(0)
+    expect(ticks[ticks.length - 1]).toBe(domain[1])
+  })
 })
 
 describe("formatCashflowPeriodLabel y formatCashflowShortTick", () => {
@@ -148,6 +160,11 @@ describe("buildCashflowChartSeries", () => {
     expect(series.points[1]?.periodLabel).toBe("Ene '27")
     expect(series.points[0]?.shortLabel).toBe("Dic")
     expect(series.points[1]?.shortLabel).toBe("Ene '27")
+    expect(series.points[0]?.ingresos).toBe(0)
+    expect(series.points[0]?.egresos).toBe(62_000)
+    expect(series.flowDomain[0]).toBe(0)
+    expect(series.flowDomain[1]).toBeGreaterThanOrEqual(116_000)
+    expect(series.flowTicks[0]).toBe(0)
   })
 
   it("detecta trailingZeroInflowRange cuando hay ingresos al inicio y >= 2 períodos finales sin ingresos", () => {

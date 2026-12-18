@@ -81,7 +81,7 @@ describe("CashflowReport", () => {
     expect(screen.queryByRole("group", { name: "Seleccionar mes" })).toBeNull()
   })
 
-  it("renderiza CashflowChart únicamente con la banda de Saldo proyectado y referencia Hoy", () => {
+  it("renderiza CashflowChart combinado con leyenda Ingresos, Egresos, Saldo acumulado y referencia Hoy", () => {
     const weekly = buildCashflowReport({
       today: "2026-11-15",
       from: "2026-11-15",
@@ -104,10 +104,9 @@ describe("CashflowReport", () => {
         height={240}
       />,
     )
-    expect(screen.getByText("Saldo proyectado")).toBeTruthy()
+    expect(screen.getByText("Ingresos")).toBeTruthy()
+    expect(screen.getByText("Egresos")).toBeTruthy()
+    expect(screen.getByText("Saldo acumulado")).toBeTruthy()
     expect(screen.getByText("Hoy")).toBeTruthy()
-    expect(screen.queryByText(/Salidas comprometidas/)).toBeNull()
-    expect(screen.queryByText(/Flujo semanal/)).toBeNull()
-    expect(screen.queryByText(/Flujo mensual/)).toBeNull()
   })
 })

@@ -13,6 +13,8 @@ export type CashflowChartPoint = {
   label: string
   periodLabel: string
   shortLabel: string
+  ingresos: number
+  egresos: number
   saldo: number
   initialCents?: number
   inflowsCents: number
@@ -40,6 +42,8 @@ export type CashflowChartSeries = {
   balanceGradientOffset: number
   balanceDomain: BalanceDomain
   balanceTicks: number[]
+  flowDomain: BalanceDomain
+  flowTicks: number[]
   areaBaseValue: number
   minPoint: CashflowChartPoint | null
   maxPoint: CashflowChartPoint | null
@@ -219,6 +223,27 @@ export function computeBalanceDomain(
 }
 
 /**
+ * Calcula el dominio `[0, max]` del eje Y de Ingresos/Egresos con pasos redondos (1-2-5).
+ */
+export function computeFlowDomain(values: readonly number[]): BalanceDomain {
+  if (values.length === 0) return [0, 1]
+  const maxVal = Math.max(0, ...values)
+  if (maxVal === 0) return [0, 1]
+
+  const rawMax = maxVal * 1.15
+  const minStep = minDisplayStepFor(rawMax)
+  let step = niceStep125(Math.max(rawMax / 4, minStep))
+  let domainMax = Math.ceil(rawMax / step) * step
+
+  while (Math.round(domainMax / step) > 5) {
+    step = nextNiceStep125(step)
+    domainMax = Math.ceil(rawMax / step) * step
+  }
+
+  return [0, cleanFloat(domainMax)]
+}
+
+/**
  * Genera los ticks explícitos y uniformes para `<YAxis ticks={...} />` a partir de un dominio 1-2-5.
  */
 export function computeNiceTicks(domain: BalanceDomain): number[] {
@@ -272,6 +297,8 @@ export function buildCashflowChartSeries(
       label: row.label,
       periodLabel: formatCashflowPeriodLabel(row.key, row.label),
       shortLabel: formatCashflowShortTick(row.key, row.label),
+      ingresos: row.inflowsCents / 100,
+      egresos: row.outflowsCents / 100,
       saldo: row.closingCents / 100,
       initialCents: row.initialCents,
       inflowsCents: row.inflowsCents,
@@ -297,6 +324,9 @@ export function buildCashflowChartSeries(
 
   const balanceDomain = computeBalanceDomain(balances, referenceValue)
   const balanceTicks = computeNiceTicks(balanceDomain)
+  const flowValues = points.flatMap((p) => [p.ingresos, p.egresos])
+  const flowDomain = computeFlowDomain(flowValues)
+  const flowTicks = computeNiceTicks(flowDomain)
   const areaBaseValue = allNegative ? balanceDomain[1] : goesNegative ? 0 : balanceDomain[0]
 
   let trailingZeroInflowRange: TrailingZeroInflowRange | null = null
@@ -331,6 +361,8 @@ export function buildCashflowChartSeries(
     balanceGradientOffset: computeBalanceGradientOffset(balances),
     balanceDomain,
     balanceTicks,
+    flowDomain,
+    flowTicks,
     areaBaseValue,
     minPoint,
     maxPoint,
