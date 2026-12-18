@@ -1,5 +1,6 @@
 "use client"
 
+import { playSound } from "@/lib/click-sound"
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { CalendarClock, CheckCircle2, ChevronDown, Clock, Minus, Plus } from "lucide-react"
@@ -270,6 +271,7 @@ export function MovementForm({
     if (!state?.ok || toastedState.current === state) return
     toastedState.current = state
     if (!movement) rememberCategory(kind, categoryId)
+    playSound("success")
     toast.success(
       movement ? "Cambios guardados" : kind === "income" ? "Ingreso cargado" : "Egreso cargado",
     )

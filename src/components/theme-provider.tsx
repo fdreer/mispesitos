@@ -2,10 +2,15 @@
 
 import { useEffect } from "react"
 
+import { installSoundUnlock } from "@/lib/click-sound"
 import { applyThemeToDocument, useTheme } from "@/lib/theme"
 
 export function ThemeSync() {
   const theme = useTheme()
+
+  useEffect(() => {
+    installSoundUnlock()
+  }, [])
 
   useEffect(() => {
     applyThemeToDocument(theme)

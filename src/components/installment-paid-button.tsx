@@ -75,7 +75,6 @@ export function InstallmentPaidButton({
     <span className={`flex flex-col gap-1 ${align === "end" ? "items-end" : "items-start"}`}>
       <span className="flex items-center gap-1">
         <Button
-          sound
           type="button"
           size="sm"
           variant={optimistic.paid ? "secondary" : "outline"}

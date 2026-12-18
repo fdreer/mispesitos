@@ -1,5 +1,6 @@
 "use client"
 
+import { playSound } from "@/lib/click-sound"
 import { useActionState, useState } from "react"
 import { toast } from "sonner"
 import { Pencil, Plus } from "lucide-react"
@@ -65,6 +66,7 @@ function CardForm({ card, onClose }: { card?: EditableCard; onClose: () => void 
   const errors = state && !state.ok ? (state.fieldErrors ?? {}) : {}
 
   useActionSuccess(state, () => {
+    playSound("success")
     toast.success(card ? "Tarjeta guardada" : "Tarjeta creada")
     onClose()
   })
@@ -159,7 +161,7 @@ function CardForm({ card, onClose }: { card?: EditableCard; onClose: () => void 
       <ColorSwatchField defaultValue={card?.color ?? null} />
 
       <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onClose}>
+        <Button type="button" variant="ghost" sound="cancel" onClick={onClose}>
           Cancelar
         </Button>
         <Button type="submit" disabled={pending}>

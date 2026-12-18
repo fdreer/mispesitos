@@ -361,7 +361,7 @@ function PayStatementForm({
       )}
 
       <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onClose}>
+        <Button type="button" variant="ghost" sound="cancel" onClick={onClose}>
           Cancelar
         </Button>
         <Button type="submit" disabled={pending}>
@@ -524,7 +524,7 @@ function StatementDatesForm({
       </div>
 
       <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onClose}>
+        <Button type="button" variant="ghost" sound="cancel" onClick={onClose}>
           Cancelar
         </Button>
         <Button type="submit" disabled={pending}>

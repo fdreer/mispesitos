@@ -1,5 +1,6 @@
 "use client"
 
+import { playSound } from "@/lib/click-sound"
 import { useActionState, useState } from "react"
 import { toast } from "sonner"
 
@@ -27,6 +28,7 @@ export function ExchangeForm({ buyRate, sellRate, today }: Props) {
   const suggested = direction === "buy" ? buyRate : sellRate
 
   useActionSuccess(state, () => {
+    playSound("success")
     toast.success("Cambio registrado")
   })
 

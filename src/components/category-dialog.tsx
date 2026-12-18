@@ -1,5 +1,6 @@
 "use client"
 
+import { playSound } from "@/lib/click-sound"
 import { useActionState, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { Search } from "lucide-react"
@@ -105,6 +106,7 @@ function CategoryDialogForm({
   const editingParent = editing?.parentId ? (byId.get(editing.parentId) ?? null) : null
 
   useActionSuccess(state, () => {
+    playSound("success")
     toast.success(
       mode.type === "create"
         ? parent
@@ -308,7 +310,7 @@ function CategoryDialogForm({
       {state && !state.ok && <p className="text-destructive text-sm">{state.message}</p>}
 
       <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onClose}>
+        <Button type="button" variant="ghost" sound="cancel" onClick={onClose}>
           Cancelar
         </Button>
         <Button type="submit" disabled={pending}>

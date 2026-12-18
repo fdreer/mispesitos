@@ -1,7 +1,7 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
 
-import { playClick, preloadClickSound } from "@/lib/click-sound"
+import { playSound, preloadSound, type SoundName } from "@/lib/click-sound"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
@@ -58,7 +58,7 @@ function Button({
   onClick,
   onPointerEnter,
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants> & { sound?: boolean }) {
+}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants> & { sound?: boolean | SoundName }) {
   return (
     <ButtonPrimitive
       data-slot="button"
@@ -68,7 +68,7 @@ function Button({
       onPointerEnter={
         sound
           ? (e) => {
-              void preloadClickSound()
+              void preloadSound(sound === true ? "click" : sound)
               onPointerEnter?.(e)
             }
           : onPointerEnter
@@ -76,7 +76,7 @@ function Button({
       onClick={
         sound
           ? (e) => {
-              playClick()
+              playSound(sound === true ? "click" : sound)
               onClick?.(e)
             }
           : onClick

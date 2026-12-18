@@ -1,10 +1,16 @@
 "use client"
 
-const SRC = "/sounds/click-v1.m4a"
+export type SoundName = "click" | "cancel" | "success"
+
+const SRC: Record<SoundName, string> = {
+  click: "/sounds/click-v1.m4a",
+  cancel: "/sounds/cancel-v1.m4a",
+  success: "/sounds/success-v1.m4a",
+}
 
 let ctx: AudioContext | null = null
-let buffer: AudioBuffer | null = null
-let loading: Promise<void> | null = null
+const buffers = new Map<SoundName, AudioBuffer>()
+const loading = new Map<SoundName, Promise<void>>()
 
 function getCtx(): AudioContext | null {
   if (typeof window === "undefined") return null
@@ -16,29 +22,37 @@ function getCtx(): AudioContext | null {
   return ctx
 }
 
-/** Descarga y decodifica el sonido una sola vez. Idempotente. */
-export function preloadClickSound(): Promise<void> {
+/** Descarga y decodifica un sonido una sola vez. Idempotente. */
+export function preloadSound(name: SoundName): Promise<void> {
   const c = getCtx()
   if (!c) return Promise.resolve()
-  loading ??= fetch(SRC)
-    .then((r) => r.arrayBuffer())
-    .then((data) => c.decodeAudioData(data))
-    .then((b) => {
-      buffer = b
-    })
-    .catch(() => {
-      loading = null
-    })
-  return loading
+  let p = loading.get(name)
+  if (!p) {
+    p = fetch(SRC[name])
+      .then((r) => r.arrayBuffer())
+      .then((data) => c.decodeAudioData(data))
+      .then((b) => {
+        buffers.set(name, b)
+      })
+      .catch(() => {
+        loading.delete(name)
+      })
+    loading.set(name, p)
+  }
+  return p
 }
 
-/** Reproduce el click. Falla en silencio si el audio no está disponible. */
-export function playClick(volume = 0.6): void {
+/** Reproduce un sonido. Falla en silencio si el audio no está disponible. */
+export function playSound(name: SoundName, volume = 0.6): void {
   const c = getCtx()
   if (!c) return
   if (c.state === "suspended") void c.resume()
+  const buffer = buffers.get(name)
   if (!buffer) {
-    void preloadClickSound()
+    // Aún no decodificado: lo cargamos y lo reproducimos apenas esté listo.
+    void preloadSound(name).then(() => {
+      if (buffers.has(name)) playSound(name, volume)
+    })
     return
   }
   const src = c.createBufferSource()
@@ -47,4 +61,28 @@ export function playClick(volume = 0.6): void {
   src.buffer = buffer
   src.connect(gain).connect(c.destination)
   src.start()
+}
+
+export const preloadClickSound = () => preloadSound("click")
+export const playClick = (volume?: number) => playSound("click", volume)
+
+let unlockInstalled = false
+
+/**
+ * Los navegadores bloquean el audio hasta que hay un gesto del usuario. Al
+ * primer toque/tecla creamos el contexto, lo reanudamos y precargamos todo, así
+ * los sonidos disparados después de una acción asíncrona (guardar) suenan.
+ */
+export function installSoundUnlock(): void {
+  if (typeof window === "undefined" || unlockInstalled) return
+  unlockInstalled = true
+  const unlock = () => {
+    const c = getCtx()
+    if (c?.state === "suspended") void c.resume()
+    for (const name of Object.keys(SRC) as SoundName[]) void preloadSound(name)
+    window.removeEventListener("pointerdown", unlock)
+    window.removeEventListener("keydown", unlock)
+  }
+  window.addEventListener("pointerdown", unlock)
+  window.addEventListener("keydown", unlock)
 }

@@ -1,5 +1,6 @@
 "use client"
 
+import { playSound } from "@/lib/click-sound"
 import { toast } from "sonner"
 
 import type { IsoDate } from "@/lib/dates"
@@ -25,6 +26,7 @@ export async function markInstallmentPaid({
 }): Promise<ActionResult> {
   const result = await setInstallmentPaid(id, true, paidDate)
   if (result.ok) {
+    playSound("success")
     toast.success(paidWord(kind), {
       description,
       action: { label: "Deshacer", onClick: () => void undo(id, kind) },
