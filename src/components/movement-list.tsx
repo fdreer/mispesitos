@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useOptimistic, useState, useTransition } from "react"
 import Link from "next/link"
-import { ChevronRight, CreditCard, Plus } from "lucide-react"
+import { CreditCard, Plus } from "lucide-react"
 import { toast } from "sonner"
 
 import { CategoryIconTile } from "@/components/category-icon-tile"
@@ -202,6 +202,11 @@ function MovementCards({
                   : categoria.name
                 : "Sin categoría"
               const showOpDate = item.date !== group.key
+              const hasMetaRow =
+                item.totalInstallments > 1 ||
+                status === "overdue" ||
+                Boolean(cardName) ||
+                showOpDate
 
               return (
                 <article
@@ -213,76 +218,67 @@ function MovementCards({
                     type="button"
                     onClick={() => onSelect(item)}
                     aria-label={`Ver detalle de ${item.description}`}
-                    className="flex min-h-[64px] w-full cursor-pointer items-center gap-3 p-3.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    className="flex min-h-[64px] w-full cursor-pointer items-start gap-2.5 px-3 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                   >
                     <CategoryIconTile
                       icon={cat?.icon ?? parentCat?.icon}
                       hue={categoria?.hue}
                       kind={kind}
+                      className="mt-0.5"
                     />
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate font-medium text-foreground">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="line-clamp-2 min-w-0 text-sm leading-snug font-medium text-foreground">
                           {item.description}
                         </span>
-                        {item.totalInstallments > 1 && (
-                          <Badge
-                            variant="secondary"
-                            className="h-5 shrink-0 rounded-full px-2 text-[11px] tabular-nums"
-                          >
-                            {item.number}/{item.totalInstallments}
-                          </Badge>
-                        )}
-                        {status === "overdue" && (
-                          <Badge
-                            variant="destructive"
-                            className="h-5 shrink-0 rounded-full px-2 text-[11px]"
-                          >
-                            Vencida
-                          </Badge>
-                        )}
+                        <span
+                          className={cn(
+                            "shrink-0 text-sm leading-snug font-semibold tabular-nums",
+                            kind === "income" ? "text-pulse-green" : "text-foreground",
+                          )}
+                        >
+                          {formatSignedMoney(
+                            item.amountCents,
+                            currency,
+                            kind === "income" ? "+" : "-",
+                          )}
+                        </span>
                       </div>
-                      <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-                        <span className="truncate">{categoryText}</span>
-                        {cardName && (
-                          <>
-                            <span aria-hidden className="shrink-0">
-                              ·
-                            </span>
-                            <span className="inline-flex min-w-0 items-center gap-1 truncate">
+
+                      <p className="truncate text-xs text-muted-foreground">{categoryText}</p>
+
+                      {hasMetaRow && (
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-[11px] text-muted-foreground">
+                          {item.totalInstallments > 1 && (
+                            <Badge
+                              variant="secondary"
+                              className="h-5 shrink-0 rounded-full px-2 text-[11px] tabular-nums"
+                            >
+                              {item.number}/{item.totalInstallments}
+                            </Badge>
+                          )}
+                          {status === "overdue" && (
+                            <Badge
+                              variant="destructive"
+                              className="h-5 shrink-0 rounded-full px-2 text-[11px]"
+                            >
+                              Vencida
+                            </Badge>
+                          )}
+                          {cardName && (
+                            <span className="inline-flex min-w-0 items-center gap-1">
                               <CreditCard className="size-3 shrink-0" aria-hidden />
-                              <span className="truncate">{cardName}</span>
+                              <span>{cardName}</span>
                             </span>
-                          </>
-                        )}
-                        {showOpDate && (
-                          <>
-                            <span aria-hidden className="shrink-0">
-                              ·
-                            </span>
+                          )}
+                          {showOpDate && (
                             <span className="shrink-0 tabular-nums">
                               Op. {formatShortDate(item.date, today)}
                             </span>
-                          </>
-                        )}
-                      </p>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <span
-                        className={cn(
-                          "text-sm font-semibold tabular-nums",
-                          kind === "income" ? "text-pulse-green" : "text-foreground",
-                        )}
-                      >
-                        {formatSignedMoney(
-                          item.amountCents,
-                          currency,
-                          kind === "income" ? "+" : "-",
-                        )}
-                      </span>
-                      <ChevronRight className="size-4 text-muted-foreground/70" aria-hidden />
+                          )}
+                        </div>
+                      )}
                     </div>
                   </button>
                 </article>

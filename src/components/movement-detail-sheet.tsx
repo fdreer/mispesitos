@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { CreditCard, Pencil, Trash2 } from "lucide-react"
+import { CreditCard, Pencil, Trash2, XIcon } from "lucide-react"
 
 import { CategoryIconTile } from "@/components/category-icon-tile"
 import { InstallmentPaidButton } from "@/components/installment-paid-button"
@@ -13,8 +13,8 @@ import { TagBadges } from "@/components/tag-badges"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
+  DialogClose,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
@@ -106,112 +106,114 @@ export function MovementDetailSheet({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {open && (
-        <MovementSheetContent className="sm:max-w-lg">
-          {/* Bloque 1: Encabezado (operación completa) */}
-          <div data-sheet-handle="" className="shrink-0 touch-none select-none px-5 pt-3 pb-3 sm:pt-5">
+        <MovementSheetContent showCloseButton={false} className="sm:max-w-[540px]">
+          {/* Encabezado compacto: icono, título, categoría y botón de cierre alineado */}
+          <div
+            data-sheet-handle=""
+            className="shrink-0 touch-none select-none border-b border-foreground/[0.06] px-5 pt-3 pb-3.5 sm:px-6 sm:pt-4 sm:pb-4"
+          >
             <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-foreground/15 sm:hidden" />
-            <DialogHeader className="p-0 pr-8 text-left">
-              <div className="flex items-start gap-3">
-                <CategoryIconTile
-                  icon={cat?.icon ?? parentCat?.icon}
-                  hue={catLabel?.hue}
-                  kind={kind}
-                />
-                <div className="min-w-0 flex-1">
-                  <DialogTitle className="truncate text-base font-semibold text-paper">
-                    {item.description}
-                  </DialogTitle>
-                  <DialogDescription className="truncate text-xs">
-                    {categoryText}
-                  </DialogDescription>
-                </div>
-              </div>
-
-              <div className="pt-2.5">
-                <p
-                  className={cn(
-                    "text-2xl font-semibold tracking-tight tabular-nums",
-                    kind === "income" ? "text-pulse-green" : "text-paper",
-                  )}
-                >
-                  {formatSignedMoney(
-                    item.movementAmountCents,
-                    currency,
-                    kind === "income" ? "+" : "-",
-                  )}
-                </p>
-                {totalInstallments > 1 && (
-                  <div className="mt-1.5 flex items-center gap-2.5">
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {totalInstallments} cuotas · {paidCount}/{totalInstallments} {paidWordPlural}
-                    </span>
-                    <span
-                      aria-hidden
-                      className="h-1.5 w-20 overflow-hidden rounded-full bg-foreground/10"
-                    >
-                      <span
-                        className={cn(
-                          "block h-full rounded-full transition-all",
-                          paidCount === totalInstallments ? "bg-pulse-green" : "bg-primary",
-                        )}
-                        style={{ width: `${progressPct}%` }}
-                      />
-                    </span>
+            <div className="flex items-start justify-between gap-3">
+              <DialogHeader className="min-w-0 flex-1 gap-0 p-0 text-left">
+                <div className="flex items-center gap-3">
+                  <CategoryIconTile
+                    icon={cat?.icon ?? parentCat?.icon}
+                    hue={catLabel?.hue}
+                    kind={kind}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <DialogTitle className="truncate text-[15px] leading-snug font-semibold text-paper">
+                      {item.description}
+                    </DialogTitle>
+                    <DialogDescription className="truncate text-xs">
+                      {categoryText}
+                    </DialogDescription>
                   </div>
+                </div>
+              </DialogHeader>
+              <DialogClose
+                data-slot="dialog-close"
+                render={
+                  <Button
+                    variant="ghost"
+                    sound="cancel"
+                    className="size-9 shrink-0 text-muted-foreground hover:text-foreground sm:size-7"
+                    size="icon-sm"
+                  />
+                }
+              >
+                <XIcon />
+                <span className="sr-only">Close</span>
+              </DialogClose>
+            </div>
+
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
+              <p
+                className={cn(
+                  "text-[1.75rem] leading-none font-semibold tracking-tight tabular-nums",
+                  kind === "income" ? "text-pulse-green" : "text-paper",
                 )}
-              </div>
-            </DialogHeader>
+              >
+                {formatSignedMoney(
+                  item.movementAmountCents,
+                  currency,
+                  kind === "income" ? "+" : "-",
+                )}
+              </p>
+              {movementSummary ? (
+                <MovementStatusBadge {...movementSummary} />
+              ) : (
+                <InstallmentStatusBadge status={selectedStatus} kind={kind} />
+              )}
+            </div>
           </div>
 
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-4">
-            {/* Metadatos de la operación */}
-            <dl className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-foreground/[0.02] text-sm">
-              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                <dt className="text-muted-foreground">Fecha de operación</dt>
-                <dd className="font-medium text-foreground tabular-nums">
-                  {formatIsoForDisplay(item.date)}
-                </dd>
-              </div>
-              {(kind === "expense" || cardName) && (
-                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                  <dt className="text-muted-foreground">Medio de pago</dt>
-                  <dd className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                    {cardName ? (
-                      <>
-                        <CreditCard className="size-3.5 text-muted-foreground" aria-hidden />
-                        <span>{cardName}</span>
-                      </>
-                    ) : (
-                      "Efectivo / débito"
-                    )}
+          {/* Cuerpo único scrolleable (sin scroll anidado) */}
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">
+            {/* Metadatos compactos en grilla de 2 columnas */}
+            <div className="rounded-xl border border-foreground/[0.07] bg-foreground/[0.02] px-4 py-3">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+                <div className="min-w-0 space-y-0.5">
+                  <dt className="text-[11px] font-medium text-muted-foreground">
+                    Fecha de operación
+                  </dt>
+                  <dd className="text-sm font-medium text-foreground tabular-nums">
+                    {formatIsoForDisplay(item.date)}
                   </dd>
                 </div>
-              )}
-              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                <dt className="text-muted-foreground">Estado general</dt>
-                <dd>
-                  {movementSummary ? (
-                    <MovementStatusBadge {...movementSummary} />
-                  ) : (
-                    <InstallmentStatusBadge status={selectedStatus} kind={kind} />
-                  )}
-                </dd>
-              </div>
+                {(kind === "expense" || cardName) && (
+                  <div className="min-w-0 space-y-0.5">
+                    <dt className="text-[11px] font-medium text-muted-foreground">
+                      Medio de pago
+                    </dt>
+                    <dd className="inline-flex max-w-full items-center gap-1.5 text-sm font-medium text-foreground">
+                      {cardName ? (
+                        <>
+                          <CreditCard className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                          <span className="truncate">{cardName}</span>
+                        </>
+                      ) : (
+                        <span className="truncate">Efectivo / débito</span>
+                      )}
+                    </dd>
+                  </div>
+                )}
+              </dl>
               {item.tags.length > 0 && (
-                <div className="flex items-start justify-between gap-3 px-3.5 py-2.5">
-                  <dt className="shrink-0 pt-0.5 text-muted-foreground">Etiquetas</dt>
-                  <dd className="flex justify-end">
-                    <TagBadges tags={item.tags} className="justify-end" />
-                  </dd>
+                <div className="mt-3 space-y-1.5 border-t border-foreground/[0.06] pt-2.5">
+                  <span className="block text-[11px] font-medium text-muted-foreground">
+                    Etiquetas
+                  </span>
+                  <TagBadges tags={item.tags} />
                 </div>
               )}
-            </dl>
+            </div>
 
-            {/* Bloque 2: Cuota seleccionada */}
+            {/* Cuota seleccionada (solo si tiene más de 1 cuota) */}
             {totalInstallments > 1 ? (
               <section
                 aria-label={`Cuota ${activeInstallment.number} de ${totalInstallments}`}
-                className="space-y-2.5 rounded-xl border border-primary/25 bg-primary/[0.04] p-3.5"
+                className="space-y-2 rounded-xl border border-primary/25 bg-primary/[0.05] px-4 py-3"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -279,7 +281,7 @@ export function MovementDetailSheet({
                 </div>
               </section>
             ) : !item.creditCardId ? (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-foreground/[0.02] px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-foreground/[0.07] bg-foreground/[0.02] px-4 py-3">
                 <span
                   className={cn(
                     "text-sm tabular-nums",
@@ -314,7 +316,7 @@ export function MovementDetailSheet({
               </div>
             ) : (
               activeInstallment.statementPeriod && (
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-foreground/[0.02] px-3.5 py-2.5 text-sm">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-foreground/[0.07] bg-foreground/[0.02] px-4 py-3 text-sm">
                   <span className="text-muted-foreground">Se paga con el resumen</span>
                   <Link
                     href={`/tarjetas/${item.creditCardId}?periodo=${activeInstallment.statementPeriod}`}
@@ -327,17 +329,34 @@ export function MovementDetailSheet({
               )
             )}
 
-            {/* Bloque 3: Plan de cuotas (solo si totalInstallments > 1) */}
+            {/* Plan de cuotas completo */}
             {totalInstallments > 1 && (
-              <div className="space-y-2">
-                <h3 className="text-xs font-medium text-muted-foreground">
-                  Plan de cuotas ({paidCount}/{totalInstallments})
-                </h3>
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-xs font-medium text-muted-foreground">Plan de cuotas</h3>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {paidCount}/{totalInstallments} {paidWordPlural}
+                    </span>
+                    <span
+                      aria-hidden
+                      className="h-1.5 w-16 overflow-hidden rounded-full bg-foreground/10"
+                    >
+                      <span
+                        className={cn(
+                          "block h-full rounded-full transition-all",
+                          paidCount === totalInstallments ? "bg-pulse-green" : "bg-primary",
+                        )}
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </span>
+                  </div>
+                </div>
                 {detailLoading || !installments ? (
                   <div
                     aria-busy
                     aria-label="Cargando plan de cuotas"
-                    className="space-y-2 rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] p-3"
+                    className="space-y-2 rounded-xl border border-foreground/[0.06] bg-foreground/[0.02] p-3.5"
                   >
                     {Array.from({ length: Math.min(totalInstallments, 4) }, (_, i) => (
                       <div key={i} className="flex items-center justify-between gap-3">
@@ -347,23 +366,22 @@ export function MovementDetailSheet({
                     ))}
                   </div>
                 ) : (
-                  <div className="max-h-60 overflow-y-auto">
-                    <InstallmentRows
-                      rows={installments}
-                      currency={currency}
-                      today={today}
-                      description={item.description}
-                      kind={kind}
-                      cardId={item.creditCardId}
-                      selectedInstallmentId={item.installmentId}
-                    />
-                  </div>
+                  <InstallmentRows
+                    rows={installments}
+                    currency={currency}
+                    today={today}
+                    description={item.description}
+                    kind={kind}
+                    cardId={item.creditCardId}
+                    selectedInstallmentId={item.installmentId}
+                  />
                 )}
               </div>
             )}
           </div>
 
-          <DialogFooter className="mt-0 shrink-0 flex-row gap-2 border-t border-foreground/[0.06] px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+          {/* Footer sin los márgenes negativos de DialogFooter para que los botones queden perfectamente adentro */}
+          <div className="flex shrink-0 items-center gap-2.5 border-t border-foreground/[0.06] bg-card/95 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-sm sm:px-6 sm:py-3.5">
             <Button
               type="button"
               variant="outline"
@@ -389,7 +407,7 @@ export function MovementDetailSheet({
               <Trash2 className="size-4" />
               Eliminar
             </Button>
-          </DialogFooter>
+          </div>
         </MovementSheetContent>
       )}
     </Dialog>

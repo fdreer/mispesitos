@@ -239,11 +239,11 @@ describe("MovementList (1 cuota = 1 fila)", () => {
     const dialog = screen.getByRole("dialog")
     const text = (dialog.textContent ?? "").replace(/\u00a0/g, " ")
     expect(text).toContain("+$ 2.000")
-    expect(text).toContain("2 cuotas · 1/2 cobradas")
+    expect(text).toContain("1/2 cobradas")
     expect(text).toContain("Cuota 1/2")
 
     await waitFor(() => {
-      expect(dialog.textContent).toContain("Viendo esta")
+      expect(dialog.querySelector('li[data-selected="true"]')).toBeTruthy()
     })
     expect(mocks.fetchMovementDetail).toHaveBeenCalledWith("mov-1")
   })

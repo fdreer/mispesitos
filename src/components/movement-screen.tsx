@@ -7,7 +7,6 @@ import { MovementList, MovementListSkeleton } from "@/components/movement-list"
 import { MovementPagination } from "@/components/movement-pagination"
 import {
   MovementStatusPills,
-  MovementSummaryBar,
   MovementTotalsBar,
 } from "@/components/movement-status-pills"
 import {
@@ -119,11 +118,7 @@ async function MovementScreenBody({
             extraParams={extraParams}
           />
         </div>
-        {kind === "all" ? (
-          <MovementSummaryBar summary={summaryTotals} />
-        ) : (
-          <MovementTotalsBar totals={totals} />
-        )}
+        {kind !== "all" && <MovementTotalsBar totals={totals} />}
       </div>
 
       <MovementList

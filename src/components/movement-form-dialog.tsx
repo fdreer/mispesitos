@@ -1,11 +1,12 @@
 "use client"
 
 import { useCallback, useRef, useState, type ComponentProps } from "react"
-import { ArrowDownLeft, ArrowUpRight, Plus } from "lucide-react"
+import { ArrowDownLeft, ArrowUpRight, Plus, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -29,7 +30,7 @@ import type { Category, MovementListItem, TagSummary } from "@/server/queries"
  * scrollea es el cuerpo del formulario, no esta caja.
  */
 export const MOVEMENT_SHEET_CLASS =
-  "group/sheet top-auto bottom-0 left-0 flex max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-t-2xl rounded-b-none border-t border-foreground/[0.09] bg-card p-0 shadow-2xl shadow-black/50 ring-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-h-[calc(100dvh-2rem)] sm:max-w-[488px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-foreground/[0.09]"
+  "group/sheet top-auto bottom-0 left-0 flex max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-t-2xl rounded-b-none border-t border-foreground/[0.09] bg-card p-0 shadow-2xl shadow-black/50 ring-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-h-[calc(100dvh-2rem)] sm:max-w-[540px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-foreground/[0.09]"
 
 /**
  * Hoja de formulario adaptable al teclado virtual en móvil (`visualViewport`),
@@ -161,32 +162,48 @@ export function MovementFormDialog({
         </DialogTrigger>
       )}
       {open && (
-        <MovementSheetContent>
+        <MovementSheetContent showCloseButton={false}>
           <div
             data-sheet-handle=""
-            className="shrink-0 touch-none select-none border-b border-foreground/[0.06] px-5 pt-3 pb-3.5 sm:px-6 sm:pt-4.5 sm:pb-4"
+            className="shrink-0 touch-none select-none border-b border-foreground/[0.06] px-5 pt-3 pb-3 sm:px-6 sm:py-3.5"
           >
             <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-foreground/15 sm:hidden" />
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-paper">
-                <span
-                  aria-hidden
-                  className={cn(
-                    "flex size-6 shrink-0 items-center justify-center rounded-md",
-                    kind === "income"
-                      ? "bg-pulse-green/12 text-pulse-green"
-                      : "bg-coral-red/12 text-coral-red",
-                  )}
-                >
-                  {kind === "income" ? (
-                    <ArrowDownLeft className="size-3.5" />
-                  ) : (
-                    <ArrowUpRight className="size-3.5" />
-                  )}
-                </span>
-                {(movement ? EDIT_TITLES : TITLES)[kind]}
-              </DialogTitle>
-            </DialogHeader>
+            <div className="flex items-center justify-between gap-3">
+              <DialogHeader className="min-w-0">
+                <DialogTitle className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-paper">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "flex size-6 shrink-0 items-center justify-center rounded-md",
+                      kind === "income"
+                        ? "bg-pulse-green/12 text-pulse-green"
+                        : "bg-coral-red/12 text-coral-red",
+                    )}
+                  >
+                    {kind === "income" ? (
+                      <ArrowDownLeft className="size-3.5" />
+                    ) : (
+                      <ArrowUpRight className="size-3.5" />
+                    )}
+                  </span>
+                  {(movement ? EDIT_TITLES : TITLES)[kind]}
+                </DialogTitle>
+              </DialogHeader>
+              <DialogClose
+                data-slot="dialog-close"
+                render={
+                  <Button
+                    variant="ghost"
+                    sound="cancel"
+                    className="size-9 shrink-0 text-muted-foreground hover:text-foreground sm:size-7"
+                    size="icon-sm"
+                  />
+                }
+              >
+                <XIcon />
+                <span className="sr-only">Close</span>
+              </DialogClose>
+            </div>
           </div>
           {loading ? (
             <MovementFormSkeleton />

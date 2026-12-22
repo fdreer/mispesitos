@@ -334,7 +334,7 @@ export function MovementForm({
 
   return (
     <form action={action} className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 pt-4 pb-5 sm:px-6">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">
       {/* Sólo editando. `updateMovement` lo valida como UUID y filtra además
           por usuario, igual que borrar: que el id viaje por el formulario no
           lo hace más confiable que cualquier otro campo. */}
@@ -365,7 +365,7 @@ export function MovementForm({
         </Label>
         <div
           className={cn(
-            "flex items-center gap-3 rounded-xl border bg-foreground/[0.02] px-4 py-3 transition-colors",
+            "flex items-center gap-3 rounded-xl border bg-foreground/[0.02] px-4 py-2.5 transition-colors",
             errors.amountCents
               ? "border-destructive/60 bg-destructive/[0.03]"
               : "border-foreground/[0.08] focus-within:border-foreground/25 focus-within:bg-foreground/[0.03]",
@@ -401,7 +401,7 @@ export function MovementForm({
             onChange={(e) => setAmount(formatAmountInput(e.target.value, amount))}
             required
             aria-invalid={errors.amountCents !== undefined}
-            className="h-11 w-full min-w-0 flex-1 bg-transparent text-[2rem] leading-none font-semibold tracking-tight text-paper tabular-nums outline-none placeholder:text-smoke sm:text-[2.25rem]"
+            className="h-10 w-full min-w-0 flex-1 bg-transparent text-[1.75rem] leading-none font-semibold tracking-tight text-paper tabular-nums outline-none placeholder:text-smoke sm:text-[2rem]"
           />
           <Segmented
             label="Moneda"
@@ -418,7 +418,7 @@ export function MovementForm({
         {errors.amountCents && <p className="text-destructive text-xs">{errors.amountCents[0]}</p>}
       </div>
 
-      <div className="grid gap-3.5 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor={descriptionId} className="text-xs font-medium text-muted-foreground">
             Descripción
@@ -507,7 +507,7 @@ export function MovementForm({
       {/* Medio de pago (§1.4 del plan v2). Sin tarjetas cargadas no aparece:
           sería una pregunta con una sola respuesta. */}
       {kind === "expense" && cardChoices.length > 0 && (
-        <div className="space-y-2.5 border-t border-foreground/[0.06] pt-4">
+        <div className="space-y-2 border-t border-foreground/[0.06] pt-3.5">
           <p aria-hidden className="text-xs font-medium text-muted-foreground">
             Medio de pago
           </p>
@@ -665,10 +665,10 @@ export function MovementForm({
       )}
 
       {totalCents > 0 && !isSettled && (
-        <div className="space-y-3 rounded-xl border border-foreground/[0.07] bg-foreground/[0.02] px-3.5 py-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-foreground tabular-nums" aria-live="polite">
+        <div className="space-y-2.5 rounded-xl border border-foreground/[0.07] bg-foreground/[0.02] px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+            <div className="min-w-0 flex-1 basis-48">
+              <p className="text-sm leading-snug font-medium text-foreground tabular-nums" aria-live="polite">
                 {planSummary(installmentCents, dueDatesForSummary, currency, today)}
               </p>
             </div>
@@ -797,7 +797,7 @@ export function MovementForm({
 
       {/* Fijo abajo en el modal: header y botones quedan siempre accesibles
           aunque el plan de cuotas tenga muchas filas. */}
-      <div className="flex shrink-0 flex-col gap-2 border-t border-foreground/[0.06] bg-card/95 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-sm group-data-[keyboard-open]/sheet:pb-3 sm:flex-row-reverse sm:items-center sm:px-6 sm:py-3.5">
+      <div className="flex shrink-0 flex-col gap-2 border-t border-foreground/[0.06] bg-card/95 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-sm group-data-[keyboard-open]/sheet:pb-3 sm:flex-row-reverse sm:items-center sm:px-6 sm:py-3">
         <Button
           type="submit"
           className="h-10 px-5 font-semibold transition-transform active:scale-[0.99] sm:min-w-32"
