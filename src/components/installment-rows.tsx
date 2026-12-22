@@ -28,6 +28,7 @@ type Props = {
   description: string
   kind: "income" | "expense"
   cardId?: string | null
+  selectedInstallmentId?: string
 }
 
 function PaymentControl({
@@ -284,15 +285,38 @@ export function InstallmentTableRows({
  * Las mismas cuotas fuera de una tabla (tarjetas móviles y dashboard):
  * cada cuota se presenta en una fila limpia dentro de un contenedor sutil.
  */
-export function InstallmentRows({ rows, currency, today, description, kind, cardId }: Props) {
+export function InstallmentRows({
+  rows,
+  currency,
+  today,
+  description,
+  kind,
+  cardId,
+  selectedInstallmentId,
+}: Props) {
   return (
     <ul className="divide-y divide-foreground/[0.05] overflow-hidden rounded-lg border border-foreground/[0.06] bg-foreground/[0.02]">
       {rows.map((row) => {
         const overdue = !row.paid && isOverdue(row.dueDate, today)
+        const isSelected = selectedInstallmentId === row.id
         return (
-          <li key={row.id} className="space-y-2 px-3 py-2.5">
+          <li
+            key={row.id}
+            data-selected={isSelected || undefined}
+            className={cn(
+              "space-y-2 px-3 py-2.5 transition-colors",
+              isSelected && "bg-primary/[0.06] shadow-[inset_2px_0_0_var(--color-primary)]",
+            )}
+          >
             <div className="flex items-center justify-between gap-2">
-              <CuotaLabel row={row} today={today} />
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <CuotaLabel row={row} today={today} />
+                {isSelected && (
+                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary">
+                    Viendo esta
+                  </span>
+                )}
+              </span>
               <span
                 className={cn(
                   "shrink-0 text-sm tabular-nums",
@@ -309,7 +333,9 @@ export function InstallmentRows({ rows, currency, today, description, kind, card
                   overdue ? "text-coral-red" : "text-muted-foreground",
                 )}
               >
-                Vence {formatIsoForDisplay(row.dueDate)}
+                {row.paid && row.paidDate
+                  ? `${kind === "income" ? "Cobrada" : "Pagada"} el ${formatIsoForDisplay(row.paidDate)}`
+                  : `${overdue ? "Venció" : "Vence"} ${formatIsoForDisplay(row.dueDate)}`}
               </span>
               <PaymentControl
                 row={row}

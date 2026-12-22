@@ -575,4 +575,15 @@ describe("MovementFilters · layout toolbar (estilo ClickUp)", () => {
     const panel = screen.getByRole("dialog", { name: "Filtros" })
     expect(within(panel).queryByLabelText("Medio de pago")).toBeNull()
   })
+
+  it("permite alternar criterio de fecha entre Pago / Vencimiento y Fecha de operación", () => {
+    montarToolbar({ from: "2026-10-01", to: "2026-10-31" })
+    fireEvent.click(getPeriodoTrigger())
+    const popover = screen.getByRole("dialog", { name: "Período" })
+    fireEvent.click(within(popover).getByRole("button", { name: "Fecha de operación" }))
+    expect(replace).toHaveBeenLastCalledWith(
+      "/egresos?from=2026-10-01&to=2026-10-31&por=operacion",
+      { scroll: false },
+    )
+  })
 })

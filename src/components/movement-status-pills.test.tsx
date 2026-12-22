@@ -3,7 +3,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cleanup, render, screen } from "@testing-library/react"
 
-import { MovementStatusPills, MovementTotalsBar } from "@/components/movement-status-pills"
+import {
+  MovementStatusPills,
+  MovementSummaryBar,
+  MovementTotalsBar,
+} from "@/components/movement-status-pills"
 import { parseMovementQuery } from "@/lib/movement-query"
 
 vi.mock("next/link", () => ({
@@ -60,5 +64,26 @@ describe("MovementTotalsBar", () => {
     expect(text).toContain("$ 20.000,00 + US$ 50,00")
     expect(text).toContain("Pagado:")
     expect(text).toContain("US$ 100,00")
+  })
+})
+
+describe("MovementSummaryBar", () => {
+  it("muestra Ingresos, Egresos y Neto en ARS y USD", () => {
+    render(
+      <MovementSummaryBar
+        summary={{
+          income: { arsCents: 300_000_00, usdCents: 100_00 },
+          expense: { arsCents: 120_000_00, usdCents: 40_00 },
+        }}
+      />,
+    )
+
+    const text = (screen.getByLabelText("Resumen del filtro").textContent ?? "").replace(/\u00a0/g, " ")
+    expect(text).toContain("Ingresos:")
+    expect(text).toContain("$ 300.000,00 + US$ 100,00")
+    expect(text).toContain("Egresos:")
+    expect(text).toContain("$ 120.000,00 + US$ 40,00")
+    expect(text).toContain("Neto:")
+    expect(text).toContain("+$ 180.000,00 · +US$ 60,00")
   })
 })

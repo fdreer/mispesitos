@@ -1,11 +1,13 @@
-import { AlertCircle, CheckCircle2, Clock } from "lucide-react"
+import { AlertCircle, ArrowDownLeft, ArrowUpRight, CheckCircle2, Clock, Scale } from "lucide-react"
 
 import { PillLinkTabs } from "@/components/pill-link-tabs"
+import { formatMoney, formatSignedMoney } from "@/lib/money"
 import {
   formatCurrencyBucket,
   type FilterTotals,
   type MovementSort,
   type StatusCounts,
+  type SummaryTotals,
 } from "@/lib/movement-list-view"
 import { buildMovementHref, type MovementQuery } from "@/lib/movement-query"
 import type { MovementStatus } from "@/lib/movement-status"
@@ -121,6 +123,67 @@ export function MovementTotalsBar({ totals }: { totals: FilterTotals }) {
           <Icon className={cn("size-3.5", color)} aria-hidden />
           <span>{label}:</span>
           <span className="font-medium text-foreground tabular-nums">{value}</span>
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function formatNetBucket(arsCents: number, usdCents: number): string {
+  if (arsCents === 0 && usdCents === 0) return formatMoney(0, "ARS")
+  return [
+    arsCents !== 0 ? formatSignedMoney(arsCents, "ARS", undefined, 2) : null,
+    usdCents !== 0 ? formatSignedMoney(usdCents, "USD", undefined, 2) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+}
+
+/**
+ * Barra de resumen para la vista "Todos": `Ingresos · Egresos · Neto` en ARS y
+ * USD sumando las cuotas filtradas.
+ */
+export function MovementSummaryBar({ summary }: { summary: SummaryTotals }) {
+  const netArs = summary.income.arsCents - summary.expense.arsCents
+  const netUsd = summary.income.usdCents - summary.expense.usdCents
+
+  const items = [
+    {
+      key: "income",
+      label: "Ingresos",
+      value: formatCurrencyBucket(summary.income),
+      Icon: ArrowDownLeft,
+      color: "text-pulse-green",
+      valueClass: "text-pulse-green",
+    },
+    {
+      key: "expense",
+      label: "Egresos",
+      value: formatCurrencyBucket(summary.expense),
+      Icon: ArrowUpRight,
+      color: "text-coral-red",
+      valueClass: "text-foreground",
+    },
+    {
+      key: "net",
+      label: "Neto",
+      value: formatNetBucket(netArs, netUsd),
+      Icon: Scale,
+      color: "text-muted-foreground",
+      valueClass: netArs > 0 && netUsd >= 0 ? "text-pulse-green" : "text-foreground",
+    },
+  ] as const
+
+  return (
+    <div
+      aria-label="Resumen del filtro"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground"
+    >
+      {items.map(({ key, label, value, Icon, color, valueClass }) => (
+        <span key={key} className="inline-flex items-center gap-1.5">
+          <Icon className={cn("size-3.5", color)} aria-hidden />
+          <span>{label}:</span>
+          <span className={cn("font-medium tabular-nums", valueClass)}>{value}</span>
         </span>
       ))}
     </div>

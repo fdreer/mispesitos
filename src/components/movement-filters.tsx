@@ -55,8 +55,9 @@ const STATUS_LABELS: Record<MovementStatus, string> = {
 }
 
 const SORT_LABELS: Record<MovementSort, string> = {
+  effectiveDate: "Pago / Vto.",
   due: "Vencimiento",
-  date: "Fecha",
+  date: "Operación",
   description: "Descripción",
   category: "Categoría",
   amount: "Importe",
@@ -252,8 +253,10 @@ export function MovementFilters({
       label:
         activeQuery.dateField === "paid"
           ? `Pagado: ${periodLabel}`
-          : `Período: ${periodLabel}`,
-      patch: { from: "", to: "", dateField: "date" },
+          : isToolbar && activeQuery.dateField === "date"
+            ? `Operación: ${periodLabel}`
+            : `Período: ${periodLabel}`,
+      patch: { from: "", to: "", dateField: "effective" },
     })
   }
   if (showStatus && activeQuery.status !== "all") {
@@ -315,7 +318,9 @@ export function MovementFilters({
     isToolbar && showPeriod && (activeQuery.from || activeQuery.to)
       ? activeQuery.dateField === "paid"
         ? `Pagado: ${periodLabel}`
-        : `Período: ${periodLabel}`
+        : activeQuery.dateField === "date"
+          ? `Operación: ${periodLabel}`
+          : `Pago / Vto.: ${periodLabel}`
       : undefined
   const statusChipLabel =
     isToolbar && showStatus && activeQuery.status !== "all"
@@ -564,6 +569,8 @@ export function MovementFilters({
           <PeriodFilterPopover
             from={activeQuery.from}
             to={activeQuery.to}
+            dateField={activeQuery.dateField}
+            showDateField={isToolbar}
             today={today}
             periodLabel={periodLabel}
             calendarStartMonth={calendarStartMonth}

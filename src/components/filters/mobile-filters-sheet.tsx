@@ -58,8 +58,9 @@ const STATUS_LABELS: Record<MovementStatus, string> = {
 }
 
 const SORT_LABELS: Record<MovementSort, string> = {
+  effectiveDate: "Pago / Vto.",
   due: "Vencimiento",
-  date: "Fecha",
+  date: "Operación",
   description: "Descripción",
   category: "Categoría",
   amount: "Importe",
@@ -189,7 +190,7 @@ export function MobileFiltersSheet({
                         variant="ghost"
                         size="xs"
                         onClick={() => {
-                          setDraft((d) => ({ ...d, from: "", to: "", dateField: "date" }))
+                          setDraft((d) => ({ ...d, from: "", to: "", dateField: "effective" }))
                           setShowCalendar(false)
                         }}
                       >
@@ -197,6 +198,38 @@ export function MobileFiltersSheet({
                       </Button>
                     )}
                   </div>
+                  {variant === "icon" && (
+                    <div
+                      role="group"
+                      aria-label="Criterio de fecha"
+                      className="grid grid-cols-2 gap-1.5"
+                    >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className={cn(
+                          "h-8 text-xs",
+                          draft.dateField !== "date" && "border-mist/40 bg-accent text-paper",
+                        )}
+                        onClick={() => setDraft((d) => ({ ...d, dateField: "effective" }))}
+                      >
+                        Pago / Vencimiento
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className={cn(
+                          "h-8 text-xs",
+                          draft.dateField === "date" && "border-mist/40 bg-accent text-paper",
+                        )}
+                        onClick={() => setDraft((d) => ({ ...d, dateField: "date" }))}
+                      >
+                        Fecha de operación
+                      </Button>
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-1.5">
                     {DATE_PRESETS.map((preset) => {
                       const range = presetRange(preset.id, today)
@@ -387,13 +420,13 @@ export function MobileFiltersSheet({
                           <SelectValue>{SORT_LABELS[draft.sort]}</SelectValue>
                         </SelectTrigger>
                         <SelectContent>
-                          {(["due", "date", "amount", "description", "category"] as const).map(
-                            (s) => (
-                              <SelectItem key={s} value={s}>
-                                {SORT_LABELS[s]}
-                              </SelectItem>
-                            ),
-                          )}
+                          {(
+                            ["effectiveDate", "due", "date", "amount", "description", "category"] as const
+                          ).map((s) => (
+                            <SelectItem key={s} value={s}>
+                              {SORT_LABELS[s]}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>

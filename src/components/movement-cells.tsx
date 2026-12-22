@@ -7,7 +7,6 @@ import { CalendarIcon, Check, CreditCard, Plus, Tag, Undo2, X } from "lucide-rea
 import { toast } from "sonner"
 
 import { CategoryBadge } from "@/components/category-badge"
-import { InstallmentPaidButton } from "@/components/installment-paid-button"
 import { markInstallmentPaid, paidWord } from "@/components/installment-toasts"
 import { StatusBadge } from "@/components/status-badge"
 import { TagBadge, TagBadges } from "@/components/tag-badges"
@@ -22,8 +21,12 @@ import { formatShortDate } from "@/lib/installments"
 import { formatAmountInput, formatMoney, formatSignedMoney, parseAmountToCents } from "@/lib/money"
 import { assertCurrency } from "@/lib/movement-asserts"
 import type { ColumnId } from "@/lib/movement-columns"
-import { pluralize } from "@/lib/movement-list-view"
-import { summarizeMovementStatus } from "@/lib/movement-status"
+import {
+  effectiveInstallmentDate,
+  installmentStatus,
+  pluralize,
+} from "@/lib/movement-list-view"
+import { summarizeMovementStatus, type MovementStatus } from "@/lib/movement-status"
 import { MAX_TAGS_PER_MOVEMENT, normalizeTagName } from "@/lib/schemas"
 import { cn } from "@/lib/utils"
 import {
@@ -31,7 +34,7 @@ import {
   setInstallmentPaid,
   type MovementPatch,
 } from "@/server/actions/movements"
-import type { Category, MovementListItem, TagSummary } from "@/server/queries"
+import type { Category, MovementInstallmentItem, TagSummary } from "@/server/queries"
 
 const VARIAS_CUOTAS_HINT = "Editá desde el detalle para recalcular cuotas"
 
@@ -60,6 +63,18 @@ export function MovementStatusBadge({
   return <StatusBadge status="paid">Pagado</StatusBadge>
 }
 
+export function InstallmentStatusBadge({
+  status,
+  kind,
+}: {
+  status: MovementStatus
+  kind: "income" | "expense"
+}) {
+  if (status === "overdue") return <StatusBadge status="overdue">Vencida</StatusBadge>
+  if (status === "pending") return <StatusBadge status="pending">Pendiente</StatusBadge>
+  return <StatusBadge status="paid">{kind === "income" ? "Cobrada" : "Pagada"}</StatusBadge>
+}
+
 function CardLabel({ name }: { name: string }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
@@ -70,11 +85,10 @@ function CardLabel({ name }: { name: string }) {
 }
 
 /**
- * Corta el click y el teclado para que editar una celda no despliegue la
- * fila. Lo que se abre en un portal (popover, menú) es hijo de React de este
- * span, así que también queda cubierto.
+ * Corta el click y el teclado para que editar una celda no abra el modal de
+ * detalle de la fila.
  */
-function StopRowToggle({ children }: { children: ReactNode }) {
+function StopRowClick({ children }: { children: ReactNode }) {
   return (
     <span
       className="inline-flex max-w-full min-w-0"
@@ -87,27 +101,24 @@ function StopRowToggle({ children }: { children: ReactNode }) {
   )
 }
 
-/**
- * Guarda un cambio de un campo con `patchMovement` y ofrece "Deshacer" en el
- * toast, con el valor previo. Mismo patrón que `installment-toasts`.
- */
 async function savePatch(
-  movement: MovementListItem,
+  item: MovementInstallmentItem,
   patch: MovementPatch,
   undo: MovementPatch,
   label: string,
+  descriptionOverride?: string,
 ): Promise<boolean> {
-  const result = await patchMovement(movement.id, patch)
+  const result = await patchMovement(item.movementId, patch)
   if (!result.ok) {
     toast.error(result.message)
     return false
   }
   toast.success(label, {
-    description: movement.description,
+    description: descriptionOverride ?? item.description,
     action: {
       label: "Deshacer",
       onClick: () =>
-        void patchMovement(movement.id, undo).then((r) => {
+        void patchMovement(item.movementId, undo).then((r) => {
           if (r.ok) {
             playSound("cancel")
             toast("Cambio deshecho")
@@ -211,38 +222,43 @@ function CategoryPopoverBody({
 }
 
 function CategoryCell({
-  movement,
+  item,
   categories,
   categoryLabel,
 }: {
-  movement: MovementListItem
+  item: MovementInstallmentItem
   categories: Category[]
   categoryLabel: Map<string, CategoryLabel>
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [pending, startTransition] = useTransition()
-  const [categoryId, setOptimistic] = useOptimistic(movement.categoryId)
+  const [categoryId, setOptimistic] = useOptimistic(item.categoryId)
   const label = categoryId ? categoryLabel.get(categoryId) : undefined
 
   function choose(id: string) {
     setOpen(false)
     setQuery("")
-    if (id === movement.categoryId) return
-    const previous = movement.categoryId
+    if (id === item.categoryId) return
+    const previous = item.categoryId
+    const toastDesc =
+      item.totalInstallments > 1
+        ? `${item.description} · Aplicado a las ${item.totalInstallments} cuotas`
+        : item.description
     startTransition(async () => {
       setOptimistic(id)
       await savePatch(
-        movement,
+        item,
         { categoryId: id },
         previous ? { categoryId: previous } : { categoryId: id },
         "Categoría cambiada",
+        toastDesc,
       )
     })
   }
 
   return (
-    <StopRowToggle>
+    <StopRowClick>
       <Popover
         open={open}
         onOpenChange={(o) => {
@@ -255,21 +271,25 @@ function CategoryCell({
             <button
               type="button"
               disabled={pending}
-              aria-label={`Cambiar categoría de ${movement.description}`}
+              aria-label={`Cambiar categoría de ${item.description}`}
               className={EDITABLE_TRIGGER}
             />
           }
         >
-          {label ? <CategoryBadge name={label.name} hue={label.hue} /> : <span className="text-muted-foreground">—</span>}
+          {label ? (
+            <CategoryBadge name={label.name} hue={label.hue} />
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          )}
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 p-2">
           {open && (
             <CategoryPopoverBody
               categories={categories}
-              kind={movement.kind}
+              kind={item.kind}
               categoryLabel={categoryLabel}
               currentCategoryId={categoryId}
-              keepId={movement.categoryId}
+              keepId={item.categoryId}
               query={query}
               onQueryChange={setQuery}
               onChoose={choose}
@@ -277,44 +297,50 @@ function CategoryCell({
           )}
         </PopoverContent>
       </Popover>
-    </StopRowToggle>
+    </StopRowClick>
   )
 }
 
-// --- Fecha -------------------------------------------------------------------
+// --- Fecha de operación ------------------------------------------------------
 
-function DateCell({ movement }: { movement: MovementListItem }) {
+function DateCell({ item }: { item: MovementInstallmentItem }) {
   const [open, setOpen] = useState(false)
   const [pending, startTransition] = useTransition()
-  const [date, setOptimistic] = useOptimistic(movement.date)
-  const editable = movement.installments.length === 1
+  const [date, setOptimistic] = useOptimistic(item.date)
+  const editable = item.totalInstallments === 1
+  const sameAsEffective = date === effectiveInstallmentDate(item)
+  const toneClass = sameAsEffective ? "text-muted-foreground/55" : "text-muted-foreground"
 
   if (!editable) {
-    return <span title={VARIAS_CUOTAS_HINT}>{formatIsoForDisplay(date)}</span>
+    return (
+      <span title={VARIAS_CUOTAS_HINT} className={cn("tabular-nums", toneClass)}>
+        {formatIsoForDisplay(date)}
+      </span>
+    )
   }
 
   function choose(d: Date | undefined) {
     if (!d) return
     setOpen(false)
     const next = dateToIso(d)
-    if (next === movement.date) return
-    const previous = movement.date
+    if (next === item.date) return
+    const previous = item.date
     startTransition(async () => {
       setOptimistic(next)
-      await savePatch(movement, { date: next }, { date: previous }, "Fecha cambiada")
+      await savePatch(item, { date: next }, { date: previous }, "Fecha cambiada")
     })
   }
 
   return (
-    <StopRowToggle>
+    <StopRowClick>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           render={
             <button
               type="button"
               disabled={pending}
-              aria-label={`Cambiar fecha de ${movement.description}`}
-              className={cn(EDITABLE_TRIGGER, "tabular-nums")}
+              aria-label={`Cambiar fecha de ${item.description}`}
+              className={cn(EDITABLE_TRIGGER, "tabular-nums", toneClass)}
             />
           }
         >
@@ -332,7 +358,38 @@ function DateCell({ movement }: { movement: MovementListItem }) {
           )}
         </PopoverContent>
       </Popover>
-    </StopRowToggle>
+    </StopRowClick>
+  )
+}
+
+// --- Fecha de pago / vencimiento ---------------------------------------------
+
+function EffectiveDateCell({
+  item,
+  today,
+}: {
+  item: MovementInstallmentItem
+  today: IsoDate
+}) {
+  const status = installmentStatus(item, today)
+  if (status === "paid") {
+    return (
+      <span className="text-xs text-foreground tabular-nums">
+        {formatIsoForDisplay(item.paidDate ?? item.dueDate)}
+      </span>
+    )
+  }
+  if (status === "overdue") {
+    return (
+      <span className="text-xs font-medium text-coral-red tabular-nums">
+        Venció {formatIsoForDisplay(item.dueDate)}
+      </span>
+    )
+  }
+  return (
+    <span className="text-xs text-muted-foreground tabular-nums">
+      Vence {formatIsoForDisplay(item.dueDate)}
+    </span>
   )
 }
 
@@ -343,22 +400,22 @@ function centsToInput(cents: number): string {
 }
 
 function AmountCell({
-  movement,
+  item,
   kind,
   showSign = false,
 }: {
-  movement: MovementListItem
+  item: MovementInstallmentItem
   kind: "income" | "expense"
   showSign?: boolean
 }) {
-  const currency = assertCurrency(movement.currency)
+  const currency = assertCurrency(item.currency)
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState("")
   const [error, setError] = useState(false)
   const [pending, startTransition] = useTransition()
-  const [amount, setOptimistic] = useOptimistic(movement.amountCents)
+  const [amount, setOptimistic] = useOptimistic(item.amountCents)
   const done = useRef(false)
-  const editable = movement.installments.length === 1
+  const editable = item.totalInstallments === 1
   const formatted = showSign
     ? formatSignedMoney(amount, currency, kind === "income" ? "+" : "-", 2)
     : formatMoney(amount, currency)
@@ -374,7 +431,7 @@ function AmountCell({
 
   function start() {
     done.current = false
-    setText(centsToInput(movement.amountCents))
+    setText(centsToInput(item.amountCents))
     setError(false)
     setEditing(true)
   }
@@ -388,11 +445,11 @@ function AmountCell({
     }
     done.current = true
     setEditing(false)
-    if (cents === movement.amountCents) return
-    const previous = movement.amountCents
+    if (cents === item.amountCents) return
+    const previous = item.amountCents
     startTransition(async () => {
       setOptimistic(cents)
-      await savePatch(movement, { amountCents: cents }, { amountCents: previous }, "Importe cambiado")
+      await savePatch(item, { amountCents: cents }, { amountCents: previous }, "Importe cambiado")
     })
   }
 
@@ -403,11 +460,11 @@ function AmountCell({
 
   if (editing) {
     return (
-      <StopRowToggle>
+      <StopRowClick>
         <Input
           autoFocus
           inputMode="decimal"
-          aria-label={`Importe de ${movement.description}`}
+          aria-label={`Importe de ${item.description}`}
           aria-invalid={error || undefined}
           value={text}
           onFocus={(e) => e.currentTarget.select()}
@@ -434,26 +491,26 @@ function AmountCell({
           }}
           className="h-7 w-32 text-right tabular-nums"
         />
-      </StopRowToggle>
+      </StopRowClick>
     )
   }
 
   return (
-    <StopRowToggle>
+    <StopRowClick>
       <button
         type="button"
         disabled={pending}
         onClick={start}
-        aria-label={`Cambiar importe de ${movement.description}`}
+        aria-label={`Cambiar importe de ${item.description}`}
         className={cn(EDITABLE_TRIGGER, "tabular-nums", amountClass)}
       >
         {formatted}
       </button>
-    </StopRowToggle>
+    </StopRowClick>
   )
 }
 
-// --- Estado ------------------------------------------------------------------
+// --- Estado (una cuota) ------------------------------------------------------
 
 function MenuButton({
   onClick,
@@ -477,12 +534,11 @@ function MenuButton({
 }
 
 function StatusPopoverBody({
-  movement,
+  item,
   kind,
   today,
-  single,
-  singlePaid,
-  singlePaidDate,
+  paid,
+  paidDate,
   view,
   pending,
   onSetView,
@@ -490,12 +546,11 @@ function StatusPopoverBody({
   onMark,
   onUnmark,
 }: {
-  movement: MovementListItem
+  item: MovementInstallmentItem
   kind: "income" | "expense"
   today: IsoDate
-  single: MovementListItem["installments"][number] | null
-  singlePaid: boolean
-  singlePaidDate: IsoDate | null
+  paid: boolean
+  paidDate: IsoDate | null
   view: "menu" | "calendar"
   pending: boolean
   onSetView: (view: "menu" | "calendar") => void
@@ -503,128 +558,92 @@ function StatusPopoverBody({
   onMark: (date?: IsoDate) => void
   onUnmark: () => void
 }) {
-  const currency = assertCurrency(movement.currency)
   const word = paidWord(kind)
 
-  if (movement.creditCardId) {
-    const periods = [
-      ...new Set(
-        movement.installments
-          .filter((i) => i.statementPeriod)
-          .map((i) => i.statementPeriod as string),
-      ),
-    ]
+  if (item.creditCardId) {
     return (
       <div className="space-y-0.5">
         <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
           Las cuotas de tarjeta se pagan con el resumen.
         </p>
-        {periods.map((p) => (
+        {item.statementPeriod && (
           <Link
-            key={p}
-            href={`/tarjetas/${movement.creditCardId}?periodo=${p}`}
+            href={`/tarjetas/${item.creditCardId}?periodo=${item.statementPeriod}`}
             onClick={onClose}
             className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent/60"
           >
             <CreditCard className="size-3.5 text-muted-foreground" aria-hidden />
-            Resumen {formatPeriod(p)}
+            Resumen {formatPeriod(item.statementPeriod)}
           </Link>
-        ))}
+        )}
       </div>
     )
   }
 
-  if (single) {
-    if (view === "calendar") {
-      return (
-        <div>
-          <p className="px-3 pt-3 text-xs text-muted-foreground">
-            ¿Qué día {kind === "income" ? "la cobraste" : "la pagaste"}?
-          </p>
-          <Calendar
-            mode="single"
-            locale={es}
-            defaultMonth={isoToDate(today)}
-            disabled={{ after: isoToDate(today) }}
-            onSelect={(d) => d && onMark(dateToIso(d))}
-          />
-        </div>
-      )
-    }
-    if (singlePaid) {
-      return (
-        <div className="space-y-0.5">
-          <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
-            {word}
-            {singlePaidDate && ` · ${formatShortDate(singlePaidDate, today)}`}
-          </p>
-          <MenuButton onClick={onUnmark} disabled={pending}>
-            <Undo2 aria-hidden />
-            Desmarcar
-          </MenuButton>
-        </div>
-      )
-    }
+  if (view === "calendar") {
+    return (
+      <div>
+        <p className="px-3 pt-3 text-xs text-muted-foreground">
+          ¿Qué día {kind === "income" ? "la cobraste" : "la pagaste"}?
+        </p>
+        <Calendar
+          mode="single"
+          locale={es}
+          defaultMonth={isoToDate(today)}
+          disabled={{ after: isoToDate(today) }}
+          onSelect={(d) => d && onMark(dateToIso(d))}
+        />
+      </div>
+    )
+  }
+
+  if (paid) {
     return (
       <div className="space-y-0.5">
-        <MenuButton onClick={() => onMark()} disabled={pending}>
-          <Check aria-hidden />
-          {kind === "income" ? "Marcar cobrada hoy" : "Marcar pagada hoy"}
-        </MenuButton>
-        <MenuButton onClick={() => onSetView("calendar")} disabled={pending}>
-          <CalendarIcon aria-hidden />
-          Elegir fecha…
+        <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
+          {word}
+          {paidDate && ` · ${formatShortDate(paidDate, today)}`}
+        </p>
+        <MenuButton onClick={onUnmark} disabled={pending}>
+          <Undo2 aria-hidden />
+          Desmarcar
         </MenuButton>
       </div>
     )
   }
 
   return (
-    <ul className="max-h-72 space-y-1 overflow-y-auto">
-      {movement.installments.map((i) => (
-        <li key={i.id} className="flex items-center justify-between gap-3 rounded-md px-2 py-1 text-sm">
-          <span className="min-w-0">
-            <span className="block">Cuota {i.number}</span>
-            <span className="block text-xs text-muted-foreground tabular-nums">
-              {formatIsoForDisplay(i.dueDate)} · {formatMoney(i.amountCents, currency)}
-            </span>
-          </span>
-          <InstallmentPaidButton
-            id={i.id}
-            paid={i.paid}
-            paidDate={i.paidDate}
-            today={today}
-            number={i.number}
-            description={movement.description}
-            kind={kind}
-          />
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-0.5">
+      <MenuButton onClick={() => onMark()} disabled={pending}>
+        <Check aria-hidden />
+        {kind === "income" ? "Marcar cobrada hoy" : "Marcar pagada hoy"}
+      </MenuButton>
+      <MenuButton onClick={() => onSetView("calendar")} disabled={pending}>
+        <CalendarIcon aria-hidden />
+        Elegir fecha…
+      </MenuButton>
+    </div>
   )
 }
 
 function StatusCell({
-  movement,
+  item,
   kind,
   today,
 }: {
-  movement: MovementListItem
+  item: MovementInstallmentItem
   kind: "income" | "expense"
   today: IsoDate
 }) {
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<"menu" | "calendar">("menu")
   const [pending, startTransition] = useTransition()
-  const single = movement.installments.length === 1 ? movement.installments[0] : null
-  const [optimisticSingle, setOptimisticSingle] = useOptimistic(
-    single ? { paid: single.paid, paidDate: single.paidDate } : null,
-  )
-  const effectiveInstallments =
-    single && optimisticSingle
-      ? [{ ...single, paid: optimisticSingle.paid, paidDate: optimisticSingle.paidDate }]
-      : movement.installments
-  const summary = summarizeMovementStatus(effectiveInstallments, today)
+  const [optimistic, setOptimistic] = useOptimistic({
+    paid: item.paid,
+    paidDate: item.paidDate,
+  })
+  const status = installmentStatus({ paid: optimistic.paid, dueDate: item.dueDate }, today)
+  const which = item.totalInstallments > 1 ? ` · cuota ${item.number}/${item.totalInstallments}` : ""
 
   function close() {
     setOpen(false)
@@ -632,14 +651,13 @@ function StatusCell({
   }
 
   function mark(date?: IsoDate) {
-    if (!single) return
     close()
     startTransition(async () => {
-      setOptimisticSingle({ paid: true, paidDate: date ?? today })
+      setOptimistic({ paid: true, paidDate: date ?? today })
       const r = await markInstallmentPaid({
-        id: single.id,
+        id: item.installmentId,
         kind,
-        description: movement.description,
+        description: `${item.description}${which}`,
         paidDate: date,
       })
       if (!r.ok) toast.error(r.message)
@@ -647,23 +665,22 @@ function StatusCell({
   }
 
   function unmark() {
-    if (!single) return
-    const previousDate = single.paidDate ?? undefined
+    const previousDate = item.paidDate ?? undefined
     close()
     startTransition(async () => {
-      setOptimisticSingle({ paid: false, paidDate: null })
-      const r = await setInstallmentPaid(single.id, false)
+      setOptimistic({ paid: false, paidDate: null })
+      const r = await setInstallmentPaid(item.installmentId, false)
       if (!r.ok) {
         toast.error(r.message)
         return
       }
       playSound("cancel")
       toast(kind === "income" ? "Marcada como no cobrada" : "Marcada como no pagada", {
-        description: movement.description,
+        description: `${item.description}${which}`,
         action: {
           label: "Deshacer",
           onClick: () =>
-            void setInstallmentPaid(single.id, true, previousDate).then((res) => {
+            void setInstallmentPaid(item.installmentId, true, previousDate).then((res) => {
               if (res.ok) {
                 playSound("success")
                 toast("Cambio deshecho")
@@ -677,7 +694,7 @@ function StatusCell({
   }
 
   return (
-    <StopRowToggle>
+    <StopRowClick>
       <Popover
         open={open}
         onOpenChange={(o) => {
@@ -690,25 +707,24 @@ function StatusCell({
             <button
               type="button"
               disabled={pending}
-              aria-label={`Estado de ${movement.description}`}
+              aria-label={`Estado de ${item.description}`}
               className={cn(EDITABLE_TRIGGER, "-mx-1 px-1")}
             />
           }
         >
-          <MovementStatusBadge {...summary} />
+          <InstallmentStatusBadge status={status} kind={kind} />
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className={cn("p-1.5", view === "calendar" ? "w-auto p-0" : single || movement.creditCardId ? "w-56" : "w-80")}
+          className={cn("p-1.5", view === "calendar" ? "w-auto p-0" : "w-56")}
         >
           {open && (
             <StatusPopoverBody
-              movement={movement}
+              item={item}
               kind={kind}
               today={today}
-              single={single}
-              singlePaid={optimisticSingle?.paid ?? false}
-              singlePaidDate={optimisticSingle?.paidDate ?? null}
+              paid={optimistic.paid}
+              paidDate={optimistic.paidDate}
               view={view}
               pending={pending}
               onSetView={setView}
@@ -719,11 +735,11 @@ function StatusCell({
           )}
         </PopoverContent>
       </Popover>
-    </StopRowToggle>
+    </StopRowClick>
   )
 }
 
-// --- Etiquetas inline --------------------------------------------------------
+// --- Etiquetas inline y descripción -----------------------------------------
 
 function TagPopoverBody({
   tags,
@@ -855,27 +871,28 @@ function TagPopoverBody({
 }
 
 function DescriptionCell({
-  movement,
+  item,
   availableTags = [],
   activeTagIds,
   onTagClick,
 }: {
-  movement: MovementListItem
+  item: MovementInstallmentItem
   availableTags?: TagSummary[]
   activeTagIds?: string[]
   onTagClick?: (tagId: string) => void
 }) {
+  const currency = assertCurrency(item.currency)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [pending, startTransition] = useTransition()
-  const [tags, setOptimisticTags] = useOptimistic(movement.tags)
+  const [tags, setOptimisticTags] = useOptimistic(item.tags)
 
   function commitTags(nextNames: string[], optimisticNext: TagSummary[]) {
-    const previousNames = movement.tags.map((t) => t.name)
+    const previousNames = item.tags.map((t) => t.name)
     startTransition(async () => {
       setOptimisticTags(optimisticNext)
       await savePatch(
-        movement,
+        item,
         { tags: nextNames },
         { tags: previousNames },
         "Etiquetas actualizadas",
@@ -885,7 +902,15 @@ function DescriptionCell({
 
   return (
     <div className="group/desc flex min-w-0 items-center gap-2">
-      <span className="min-w-0 truncate font-medium text-paper">{movement.description}</span>
+      <span className="min-w-0 truncate font-medium text-paper">{item.description}</span>
+      {item.totalInstallments > 1 && (
+        <span
+          title={`Cuota ${item.number} de ${item.totalInstallments} · Total de la operación: ${formatMoney(item.movementAmountCents, currency)}`}
+          className="inline-flex h-5 shrink-0 items-center rounded-md bg-foreground/[0.06] px-1.5 text-[11px] font-medium text-muted-foreground tabular-nums"
+        >
+          {item.number}/{item.totalInstallments}
+        </span>
+      )}
       {tags.length > 0 && (
         <TagBadges
           tags={tags}
@@ -894,7 +919,7 @@ function DescriptionCell({
           className="shrink-0 flex-nowrap"
         />
       )}
-      <StopRowToggle>
+      <StopRowClick>
         <Popover
           open={open}
           onOpenChange={(o) => {
@@ -907,7 +932,7 @@ function DescriptionCell({
               <button
                 type="button"
                 disabled={pending}
-                aria-label={`Editar etiquetas de ${movement.description}`}
+                aria-label={`Editar etiquetas de ${item.description}`}
                 className={cn(
                   "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring",
                   open ? "opacity-100" : "opacity-0 group-hover/desc:opacity-100",
@@ -929,7 +954,7 @@ function DescriptionCell({
             )}
           </PopoverContent>
         </Popover>
-      </StopRowToggle>
+      </StopRowClick>
     </div>
   )
 }
@@ -937,31 +962,32 @@ function DescriptionCell({
 // --- Celda -------------------------------------------------------------------
 
 export type MovementCellContext = {
-  movement: MovementListItem
+  item: MovementInstallmentItem
   kind: "income" | "expense"
   showSign?: boolean
   today: IsoDate
   categories: Category[]
   categoryLabel: Map<string, CategoryLabel>
   cardName?: string
-  nextText: string | null
   availableTags?: TagSummary[]
   activeTagIds?: string[]
   onTagClick?: (tagId: string) => void
 }
 
 export function MovementCell({ column, ...ctx }: { column: ColumnId } & MovementCellContext) {
-  const m = ctx.movement
-  const total = m.installments.length
+  const item = ctx.item
 
   switch (column) {
     case "date":
-      return <DateCell movement={m} />
+      return <DateCell item={item} />
+
+    case "effectiveDate":
+      return <EffectiveDateCell item={item} today={ctx.today} />
 
     case "description":
       return (
         <DescriptionCell
-          movement={m}
+          item={item}
           availableTags={ctx.availableTags}
           activeTagIds={ctx.activeTagIds}
           onTagClick={ctx.onTagClick}
@@ -970,7 +996,7 @@ export function MovementCell({ column, ...ctx }: { column: ColumnId } & Movement
 
     case "category":
       return (
-        <CategoryCell movement={m} categories={ctx.categories} categoryLabel={ctx.categoryLabel} />
+        <CategoryCell item={item} categories={ctx.categories} categoryLabel={ctx.categoryLabel} />
       )
 
     case "paymentMethod":
@@ -983,45 +1009,10 @@ export function MovementCell({ column, ...ctx }: { column: ColumnId } & Movement
         <span className="text-xs text-muted-foreground">Efectivo / débito</span>
       )
 
-    case "installments": {
-      if (total <= 1) return <span className="text-muted-foreground/60">—</span>
-      const paid = m.installments.filter((i) => i.paid).length
-      const pct = Math.round((paid / total) * 100)
-      return (
-        <span
-          className="inline-flex items-center gap-2 text-xs font-medium tabular-nums text-muted-foreground"
-          title={`${paid} de ${total} cuotas pagas`}
-        >
-          <span>
-            {paid}/{total}
-          </span>
-          <span
-            aria-hidden
-            className="h-1 w-7 overflow-hidden rounded-full bg-foreground/10"
-          >
-            <span
-              className={cn(
-                "block h-full rounded-full transition-all",
-                paid === total ? "bg-pulse-green" : "bg-foreground/50",
-              )}
-              style={{ width: `${pct}%` }}
-            />
-          </span>
-        </span>
-      )
-    }
-
-    case "nextDue":
-      return ctx.nextText ? (
-        <span className="text-xs">{ctx.nextText}</span>
-      ) : (
-        <span className="text-muted-foreground">—</span>
-      )
-
     case "amount":
-      return <AmountCell movement={m} kind={ctx.kind} showSign={ctx.showSign} />
+      return <AmountCell item={item} kind={ctx.kind} showSign={ctx.showSign} />
 
     case "status":
-      return <StatusCell movement={m} kind={ctx.kind} today={ctx.today} />
+      return <StatusCell item={item} kind={ctx.kind} today={ctx.today} />
   }
 }

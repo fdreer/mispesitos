@@ -173,7 +173,7 @@ export async function getMovementScreenData(
       kind === "all" ? selectCardSummaries(tx, userId) : Promise.resolve([]),
       selectMovementsView(tx, userId, kind, query, today, {
         includeTotals: kind !== "all",
-        includeSummaryTotals: false,
+        includeSummaryTotals: kind === "all",
       }),
       kind === "all" ? Promise.resolve(null) : queryDescriptionSuggestions(tx, userId, kind),
     ])

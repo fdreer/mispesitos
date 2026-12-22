@@ -78,6 +78,8 @@ const INS = {
 
 const nombres = (filas: { name: string }[]) => filas.map((f) => f.name)
 const ids = (filas: { id: string }[]) => filas.map((f) => f.id)
+const instIds = (filas: { installmentId: string }[]) => filas.map((f) => f.installmentId)
+const movIds = (filas: { movementId: string }[]) => [...new Set(filas.map((f) => f.movementId))]
 
 async function sembrarUsuario(id: string) {
   await db.insert(user).values({
@@ -906,16 +908,17 @@ describe("queryMovementsView", () => {
       includeTotals: false,
     })
 
-    expect(ids(liviana.items)).toEqual(ids(completa.items))
+    expect(instIds(liviana.items)).toEqual(instIds(completa.items))
     expect(liviana.statusCounts).toEqual(completa.statusCounts)
     expect(liviana.totalCount).toBe(completa.totalCount)
     expect(liviana.totals.paid).toEqual({ arsCents: 0, usdCents: 0 })
     expect(completa.totals.paid).not.toEqual({ arsCents: 0, usdCents: 0 })
   })
 
-  it("calcula conteos por estado, totales de cuotas y orden por vencimiento", async () => {
-    // El 2026-04-20: comida tiene cuota 2 vencida (2026-04-10) -> overdue;
-    // alquiler tiene cuota 2 pendiente (2026-05-01) -> pending; kioscos sin cuotas -> paid.
+  it("calcula conteos por cuota, totales por estado y orden por vencimiento", async () => {
+    // El 2026-04-20, egresos con cuotas:
+    // comida: cuota 1 pagada (2026-03-20, $45), cuota 2 vencida (2026-04-10, $60), cuota 3 pendiente (2026-06-10, $75)
+    // alquiler: cuota 1 pagada (2026-04-05, USD 120), cuota 2 pendiente (2026-05-01, USD 180)
     const view = await queryMovementsView(
       USUARIO_A,
       "expense",
@@ -924,21 +927,24 @@ describe("queryMovementsView", () => {
     )
 
     expect(view.statusCounts).toEqual({
-      all: 4,
+      all: 5,
       overdue: 1,
-      pending: 1,
+      pending: 2,
       paid: 2,
     })
     expect(view.totals.overdue).toEqual({ arsCents: 60_00, usdCents: 0 })
     expect(view.totals.pending).toEqual({ arsCents: 75_00, usdCents: 180_00 })
     expect(view.totals.paid).toEqual({ arsCents: 45_00, usdCents: 120_00 })
-    // Por vencimiento: primero el vencido (comida, 2026-04-10), luego pendiente (alquiler, 2026-05-01), luego pagados por fecha desc.
-    expect(ids(view.items)).toEqual([
-      MOV.comida,
-      MOV.alquiler,
-      MOV.junioTarde,
-      MOV.junioTemprano,
+    // Impagas ordenadas por dueDate asc, luego pagadas por fecha efectiva desc.
+    expect(instIds(view.items)).toEqual([
+      INS.comida2,
+      INS.alquiler2,
+      INS.comida3,
+      INS.alquiler1,
+      INS.comida1,
     ])
+    expect(view.items[0].totalInstallments).toBe(3)
+    expect(view.items[0].paidInstallmentsCount).toBe(1)
   })
 
   it("conserva statusCounts al filtrar por estado, pero acota totales e ítems al estado elegido", async () => {
@@ -949,53 +955,96 @@ describe("queryMovementsView", () => {
       "2026-04-20",
     )
 
-    // Las pastillas mantienen el conteo de los 4 egresos antes de filtrar por estado.
+    // Las pastillas mantienen el conteo de las 5 cuotas antes de filtrar por estado.
     expect(view.statusCounts).toEqual({
-      all: 4,
+      all: 5,
       overdue: 1,
-      pending: 1,
+      pending: 2,
       paid: 2,
     })
     expect(view.totalCount).toBe(1)
     expect(view.page).toBe(1)
     expect(view.totalPages).toBe(1)
-    expect(ids(view.items)).toEqual([MOV.comida])
-    // Comida tiene cuota 1 pagada ($45), cuota 2 vencida ($60) y cuota 3 pendiente ($75):
-    // los totales se calculan cuota por cuota sobre los movimientos filtrados.
+    expect(instIds(view.items)).toEqual([INS.comida2])
     expect(view.totals).toEqual({
-      paid: { arsCents: 45_00, usdCents: 0 },
+      paid: { arsCents: 0, usdCents: 0 },
       overdue: { arsCents: 60_00, usdCents: 0 },
-      pending: { arsCents: 75_00, usdCents: 0 },
+      pending: { arsCents: 0, usdCents: 0 },
     })
   })
 
-  it("ordena por date y por amount consolidado en ARS", async () => {
+  it("ordena por date, effectiveDate y amount de cuota", async () => {
     const porFecha = await queryMovementsView(
       USUARIO_A,
       "expense",
       parseMovementQuery({ sort: "date" }, "due"),
       "2026-04-20",
     )
-    expect(ids(porFecha.items)).toEqual([
-      MOV.junioTarde,
-      MOV.junioTemprano,
-      MOV.alquiler,
-      MOV.comida,
+    expect(instIds(porFecha.items)).toEqual([
+      INS.alquiler1,
+      INS.alquiler2,
+      INS.comida1,
+      INS.comida2,
+      INS.comida3,
     ])
 
-    // Alquiler son USD 300 * 1300 = ARS 390.000, muy por encima de comida (ARS 180) y kioscos (ARS 10).
+    const porEfectiva = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ sort: "effectiveDate" }, "due"),
+      "2026-04-20",
+    )
+    expect(instIds(porEfectiva.items)).toEqual([
+      INS.comida3,
+      INS.alquiler2,
+      INS.comida2,
+      INS.alquiler1,
+      INS.comida1,
+    ])
+
     const porImporte = await queryMovementsView(
       USUARIO_A,
       "expense",
       parseMovementQuery({ sort: "amount" }, "due"),
       "2026-04-20",
     )
-    expect(ids(porImporte.items)).toEqual([
-      MOV.alquiler,
-      MOV.comida,
-      MOV.junioTarde,
-      MOV.junioTemprano,
+    expect(instIds(porImporte.items)).toEqual([
+      INS.alquiler2,
+      INS.alquiler1,
+      INS.comida3,
+      INS.comida2,
+      INS.comida1,
     ])
+  })
+
+  it("filtra por rango de período según criterio effective, date y paid (P&L)", async () => {
+    // En abril 2026:
+    // - paid_date en abril: INS.alquiler1 (2026-04-05)
+    // - effective en abril: INS.alquiler1 (paid 2026-04-05) y INS.comida2 (due 2026-04-10)
+    // - movement.date en abril: MOV.alquiler (INS.alquiler1 y INS.alquiler2)
+    const porPago = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ from: "2026-04-01", to: "2026-04-30", por: "pago" }, "due"),
+      "2026-04-20",
+    )
+    expect(instIds(porPago.items)).toEqual([INS.alquiler1])
+
+    const porFlujo = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ from: "2026-04-01", to: "2026-04-30" }, "due"),
+      "2026-04-20",
+    )
+    expect(instIds(porFlujo.items).sort()).toEqual([INS.alquiler1, INS.comida2].sort())
+
+    const porOperacion = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ from: "2026-04-01", to: "2026-04-30", por: "operacion" }, "due"),
+      "2026-04-20",
+    )
+    expect(instIds(porOperacion.items).sort()).toEqual([INS.alquiler1, INS.alquiler2].sort())
   })
 
   it("hace clamp de page a 1..totalPages y devuelve totales en cero cuando no hay resultados", async () => {
@@ -1007,7 +1056,7 @@ describe("queryMovementsView", () => {
     )
     expect(fueraDeRango.page).toBe(1)
     expect(fueraDeRango.totalPages).toBe(1)
-    expect(fueraDeRango.totalCount).toBe(4)
+    expect(fueraDeRango.totalCount).toBe(5)
 
     const vacio = await queryMovementsView(
       USUARIO_A,
@@ -1033,17 +1082,17 @@ describe("queryMovementsView", () => {
     })
   })
 
-  it("con kind='all' incluye ingresos y egresos sin exchanges y calcula summaryTotals", async () => {
+  it("con kind='all' incluye ingresos y egresos sin exchanges y calcula summaryTotals por cuota", async () => {
     const view = await queryMovementsView(
       USUARIO_A,
       "all",
-      parseMovementQuery({}, "date"),
+      parseMovementQuery({}, "effectiveDate"),
       "2026-04-20",
     )
 
     expect(view.items.every((m) => m.kind === "income" || m.kind === "expense")).toBe(true)
-    expect(view.summaryTotals.income.arsCents).toBeGreaterThan(0)
-    expect(view.summaryTotals.expense.arsCents).toBeGreaterThan(0)
+    expect(view.summaryTotals.income.usdCents).toBe(280_00)
+    expect(view.summaryTotals.expense.arsCents).toBe(180_00)
     expect(view.summaryTotals.expense.usdCents).toBe(300_00)
   })
 })
@@ -1750,7 +1799,7 @@ describe("etiquetas (listUserTags y filtro AND)", () => {
         parseMovementQuery({ tagId: TAG_VIAJE }, "due"),
         "2026-04-01",
       )
-      expect(ids(egresoUno.items).sort()).toEqual([MOV.alquiler, MOV.comida].sort())
+      expect(movIds(egresoUno.items).sort()).toEqual([MOV.alquiler, MOV.comida].sort())
 
       const egresoAnd = await queryMovementsView(
         USUARIO_A,
@@ -1758,7 +1807,7 @@ describe("etiquetas (listUserTags y filtro AND)", () => {
         parseMovementQuery({ tagId: `${TAG_VIAJE},${TAG_AUTO}` }, "due"),
         "2026-04-01",
       )
-      expect(ids(egresoAnd.items)).toEqual([MOV.comida])
+      expect(movIds(egresoAnd.items)).toEqual([MOV.comida])
       expect(egresoAnd.items[0].tags.map((t) => t.name)).toEqual(["auto", "viaje"])
 
       const ingresoAnd = await queryMovementsView(
@@ -1767,7 +1816,7 @@ describe("etiquetas (listUserTags y filtro AND)", () => {
         parseMovementQuery({ tagId: `${TAG_VIAJE},${TAG_FREELANCE}` }, "date"),
         "2026-04-01",
       )
-      expect(ids(ingresoAnd.items)).toEqual([MOV.sueldo])
+      expect(movIds(ingresoAnd.items)).toEqual([MOV.sueldo])
       expect(ingresoAnd.items[0].tags.map((t) => t.name)).toEqual(["freelance", "viaje"])
     } finally {
       await withUser(USUARIO_A, async (tx) => {

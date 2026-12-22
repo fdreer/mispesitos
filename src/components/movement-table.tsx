@@ -1,22 +1,20 @@
 "use client"
 
-import { Fragment, memo, useCallback, useMemo, useRef, useTransition, type ReactNode } from "react"
+import { memo, useCallback, useMemo, useRef, useTransition, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronRight } from "lucide-react"
 
 import { ColumnHeader } from "@/components/data-table/column-header"
 import { useColumnReorder } from "@/components/data-table/use-column-reorder"
-import { InstallmentTableRows } from "@/components/installment-rows"
 import { MovementCell } from "@/components/movement-cells"
-import { MovementRowActions, nextInstallmentText, PayNextButton } from "@/components/movement-row-actions"
+import { MovementRowActions, PayInstallmentButton } from "@/components/movement-row-actions"
 import { Table, TableBody, TableCell, TableFooter, TableRow } from "@/components/ui/table"
 import { useTablePrefs } from "@/hooks/use-table-prefs"
 import type { CategoryLabel } from "@/lib/category-tree"
 import type { IsoDate } from "@/lib/dates"
-import { assertCurrency, assertInstallmentMovementKind } from "@/lib/movement-asserts"
+import { formatMoney, formatSignedMoney } from "@/lib/money"
+import { assertInstallmentMovementKind } from "@/lib/movement-asserts"
 import {
   ACTIONS_MIN_WIDTH,
-  CHEVRON_WIDTH,
   clampWidth,
   type ColumnDef,
   type ColumnId,
@@ -26,30 +24,27 @@ import {
   formatCurrencyBucket,
   sumFilterTotals,
   type FilterTotals,
-  type MovementGroup,
   type MovementSort,
   type SummaryTotals,
 } from "@/lib/movement-list-view"
-import { formatMoney, formatSignedMoney } from "@/lib/money"
 import { buildMovementHref, nextHeaderSort, type MovementQuery } from "@/lib/movement-query"
 import { cn } from "@/lib/utils"
-import type { Category, MovementListItem, TagSummary } from "@/server/queries"
+import type { Category, MovementInstallmentItem, TagSummary } from "@/server/queries"
 
 /** Padding horizontal de una celda (`px-3`) más un respiro, para autoajustar. */
 const CELL_CHROME = 28
 
 export type MovementTableProps = {
   kind: MovementKind
-  groups: MovementGroup<MovementListItem>[]
+  items: MovementInstallmentItem[]
   categories: Category[]
   categoryLabel: Map<string, CategoryLabel>
   cardNameById: Map<string, string>
   today: IsoDate
-  expanded: Set<string>
-  toggle: (id: string) => void
-  onEdit: (movement: MovementListItem, kind: "income" | "expense") => void
-  onDelete: (movement: MovementListItem) => void
-  deletingId: string | null
+  onSelect: (item: MovementInstallmentItem) => void
+  onEdit: (item: MovementInstallmentItem, kind: "income" | "expense") => void
+  onDelete: (item: MovementInstallmentItem) => void
+  deletingMovementId: string | null
   basePath?: string
   query?: MovementQuery
   defaultSort?: MovementSort
@@ -73,7 +68,7 @@ function CellContent({ align, children }: { align: "left" | "right"; children: R
 }
 
 type MovementTableRowProps = {
-  movement: MovementListItem
+  item: MovementInstallmentItem
   kind: "income" | "expense"
   showSign: boolean
   today: IsoDate
@@ -84,17 +79,14 @@ type MovementTableRowProps = {
   activeTagIds?: string[]
   onTagClick?: (tagId: string) => void
   visibleColumns: ColumnDef[]
-  visibleIds: ColumnId[]
-  showNextDue: boolean
-  isOpen: boolean
   deleting: boolean
-  toggle: (id: string) => void
-  onEdit: (movement: MovementListItem, kind: "income" | "expense") => void
-  onDelete: (movement: MovementListItem) => void
+  onSelect: (item: MovementInstallmentItem) => void
+  onEdit: (item: MovementInstallmentItem, kind: "income" | "expense") => void
+  onDelete: (item: MovementInstallmentItem) => void
 }
 
 const MovementTableRow = memo(function MovementTableRow({
-  movement: m,
+  item,
   kind,
   showSign,
   today,
@@ -105,129 +97,103 @@ const MovementTableRow = memo(function MovementTableRow({
   activeTagIds,
   onTagClick,
   visibleColumns,
-  visibleIds,
-  showNextDue,
-  isOpen,
   deleting,
-  toggle,
+  onSelect,
   onEdit,
   onDelete,
 }: MovementTableRowProps) {
-  const currency = assertCurrency(m.currency)
-  const nextText = showNextDue ? nextInstallmentText(m, today) : null
-
   return (
-    <Fragment>
-      <TableRow
-        className={cn(
-          "group/row cursor-pointer border-b border-border/50 transition-colors hover:bg-foreground/[0.025] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-          isOpen && "bg-foreground/[0.03] shadow-[inset_2px_0_0_var(--color-primary)]",
-        )}
-        tabIndex={0}
-        aria-expanded={isOpen}
-        onClick={() => toggle(m.id)}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget) return
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault()
-            toggle(m.id)
-          }
-        }}
-      >
-        <TableCell className="px-2 py-2.5 text-center">
-          <ChevronRight
-            className={cn(
-              "mx-auto size-3.5 text-muted-foreground/60 transition-all duration-150 group-hover/row:text-foreground",
-              isOpen && "rotate-90 text-foreground",
-            )}
-            aria-hidden
-          />
-          <span className="sr-only">
-            {isOpen ? "Ocultar cuotas de" : "Ver cuotas de"} {m.description}
-          </span>
-        </TableCell>
-        {visibleColumns.map((c) => (
-          <TableCell
-            key={c.id}
-            data-col={c.id}
-            className={cn(
-              "overflow-hidden px-3 py-2.5",
-              c.align === "right" && "text-right",
-              c.id === "date" && "text-xs text-muted-foreground tabular-nums",
-              c.id === "amount" && "font-semibold tracking-tight tabular-nums",
-            )}
-          >
-            <CellContent align={c.align}>
-              <MovementCell
-                column={c.id}
-                movement={m}
-                kind={kind}
-                showSign={showSign}
-                today={today}
-                categories={categories}
-                categoryLabel={categoryLabel}
-                cardName={cardName}
-                nextText={nextText}
-                availableTags={availableTags}
-                activeTagIds={activeTagIds}
-                onTagClick={onTagClick}
-              />
-            </CellContent>
-          </TableCell>
-        ))}
+    <TableRow
+      className="group/row cursor-pointer border-b border-border/50 transition-colors hover:bg-foreground/[0.025] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      tabIndex={0}
+      onClick={() => onSelect(item)}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault()
+          onSelect(item)
+        }
+      }}
+    >
+      {visibleColumns.map((c) => (
         <TableCell
-          className="px-3 py-2"
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
+          key={c.id}
+          data-col={c.id}
+          className={cn(
+            "overflow-hidden px-3 py-2.5",
+            c.align === "right" && "text-right",
+            c.id === "date" && "text-xs tabular-nums",
+            c.id === "amount" && "font-semibold tracking-tight tabular-nums",
+          )}
         >
-          <div className="flex items-center justify-end gap-1">
-            <PayNextButton movement={m} kind={kind} />
-            <div className="opacity-60 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
-              <MovementRowActions
-                movement={m}
-                kind={kind}
-                onEdit={onEdit}
-                onDelete={onDelete}
-                deleting={deleting}
-              />
-            </div>
-          </div>
+          <CellContent align={c.align}>
+            <MovementCell
+              column={c.id}
+              item={item}
+              kind={kind}
+              showSign={showSign}
+              today={today}
+              categories={categories}
+              categoryLabel={categoryLabel}
+              cardName={cardName}
+              availableTags={availableTags}
+              activeTagIds={activeTagIds}
+              onTagClick={onTagClick}
+            />
+          </CellContent>
         </TableCell>
-      </TableRow>
-      <InstallmentTableRows
-        open={isOpen}
-        rows={m.installments}
-        currency={currency}
-        today={today}
-        description={m.description}
-        kind={kind}
-        cardId={m.creditCardId}
-        columns={visibleIds}
-      />
-    </Fragment>
+      ))}
+      <TableCell
+        className="px-3 py-2"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-end gap-1">
+          <PayInstallmentButton
+            installmentId={item.installmentId}
+            number={item.number}
+            totalInstallments={item.totalInstallments}
+            paid={item.paid}
+            creditCardId={item.creditCardId}
+            description={item.description}
+            kind={kind}
+          />
+          <div className="opacity-60 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
+            <MovementRowActions
+              item={item}
+              kind={kind}
+              onSelect={onSelect}
+              onEdit={onEdit}
+              onDelete={onDelete}
+              deleting={deleting}
+            />
+          </div>
+        </div>
+      </TableCell>
+    </TableRow>
   )
 })
 
 /**
- * Tabla de escritorio de movimientos estilo ClickUp: columnas que se
+ * Tabla de escritorio de movimientos (1 cuota = 1 fila): columnas que se
  * redimensionan, se reordenan arrastrando el encabezado, se ocultan desde el
- * menú "Columnas" y ordenan la lista al clickear el encabezado.
+ * menú "Columnas" y ordenan la lista al clickear el encabezado. Clickear una
+ * fila abre el modal de detalle de la operación completa.
  */
 export function MovementTable({
   kind,
-  groups,
+  items,
   categories,
   categoryLabel,
   cardNameById,
   today,
-  expanded,
-  toggle,
+  onSelect,
   onEdit,
   onDelete,
-  deletingId,
+  deletingMovementId,
   basePath,
   query,
-  defaultSort = "date",
+  defaultSort = "effectiveDate",
   extraParams,
   availableTags,
   onTagClick,
@@ -240,11 +206,10 @@ export function MovementTable({
   const tableRef = useRef<HTMLTableElement>(null)
 
   const visibleIds = useMemo(() => visibleColumns.map((c) => c.id), [visibleColumns])
-  const showNextDue = visibleIds.includes("nextDue")
   const reorder = useColumnReorder<ColumnId>({ ids: visibleIds, onMove: moveColumn })
 
   const totalWidth =
-    CHEVRON_WIDTH + ACTIONS_MIN_WIDTH + visibleColumns.reduce((acc, c) => acc + widthOf(c), 0)
+    ACTIONS_MIN_WIDTH + visibleColumns.reduce((acc, c) => acc + widthOf(c), 0)
 
   const canSort = Boolean(basePath && query)
 
@@ -254,10 +219,6 @@ export function MovementTable({
     startSorting(() => push(buildMovementHref(basePath, query, patch, defaultSort, extraParams)))
   }
 
-  /**
-   * Actualiza el ancho de `<col>` y `minWidth` de la tabla directo en el DOM
-   * durante el arrastre para mantener 60fps sin re-renderizar las filas.
-   */
   const handleResize = useCallback(
     (c: ColumnDef, rawWidth: number) => {
       const table = tableRef.current
@@ -280,7 +241,9 @@ export function MovementTable({
       )) {
         max = Math.max(max, el.scrollWidth)
       }
-      const head = table.querySelector<HTMLElement>(`th[data-col="${c.id}"] button, th[data-col="${c.id}"] > div > span`)
+      const head = table.querySelector<HTMLElement>(
+        `th[data-col="${c.id}"] button, th[data-col="${c.id}"] > div > span`,
+      )
       if (head) max = Math.max(max, head.scrollWidth + 16)
       setWidth(c.id, clampWidth(c, max + CELL_CHROME))
     },
@@ -297,7 +260,6 @@ export function MovementTable({
     >
       <Table ref={tableRef} className="table-fixed" style={{ minWidth: totalWidth }}>
         <colgroup>
-          <col style={{ width: CHEVRON_WIDTH }} />
           {visibleColumns.map((c) => (
             <col key={c.id} data-col={c.id} style={{ width: widthOf(c) }} />
           ))}
@@ -308,7 +270,6 @@ export function MovementTable({
           className="bg-muted/40 [&_tr]:border-b [&_tr]:border-border/80"
         >
           <tr data-slot="table-row" className="border-b border-border/80">
-            <th aria-hidden className="h-10" />
             {visibleColumns.map((c, i) => (
               <ColumnHeader
                 key={c.id}
@@ -326,7 +287,10 @@ export function MovementTable({
                 onMoveBy={(delta) => {
                   const target = i + delta
                   if (target < 0 || target >= visibleIds.length) return
-                  moveColumn(c.id, delta < 0 ? visibleIds[target] : (visibleIds[target + 1] ?? null))
+                  moveColumn(
+                    c.id,
+                    delta < 0 ? visibleIds[target] : (visibleIds[target + 1] ?? null),
+                  )
                 }}
                 shouldIgnoreClick={reorder.shouldIgnoreClick}
                 dragging={reorder.draggingId === c.id}
@@ -339,40 +303,30 @@ export function MovementTable({
           </tr>
         </thead>
         <TableBody>
-          {groups.map((group) => (
-            <Fragment key={group.key}>
-              {group.items.map((m) => (
-                <MovementTableRow
-                  key={m.id}
-                  movement={m}
-                  kind={assertInstallmentMovementKind(m.kind)}
-                  showSign={kind === "all"}
-                  today={today}
-                  categories={categories}
-                  categoryLabel={categoryLabel}
-                  cardName={m.creditCardId ? cardNameById.get(m.creditCardId) : undefined}
-                  availableTags={availableTags}
-                  activeTagIds={query?.tagIds}
-                  onTagClick={onTagClick}
-                  visibleColumns={visibleColumns}
-                  visibleIds={visibleIds}
-                  showNextDue={showNextDue}
-                  isOpen={expanded.has(m.id)}
-                  deleting={deletingId === m.id}
-                  toggle={toggle}
-                  onEdit={onEdit}
-                  onDelete={onDelete}
-                />
-              ))}
-            </Fragment>
+          {items.map((item) => (
+            <MovementTableRow
+              key={item.installmentId}
+              item={item}
+              kind={assertInstallmentMovementKind(item.kind)}
+              showSign={kind === "all"}
+              today={today}
+              categories={categories}
+              categoryLabel={categoryLabel}
+              cardName={item.creditCardId ? cardNameById.get(item.creditCardId) : undefined}
+              availableTags={availableTags}
+              activeTagIds={query?.tagIds}
+              onTagClick={onTagClick}
+              visibleColumns={visibleColumns}
+              deleting={deletingMovementId === item.movementId}
+              onSelect={onSelect}
+              onEdit={onEdit}
+              onDelete={onDelete}
+            />
           ))}
         </TableBody>
         {(totals || (kind === "all" && summaryTotals)) && visibleIds.includes("amount") && (
           <TableFooter className="border-t border-border/80 bg-muted/35">
             <TableRow className="hover:bg-transparent">
-              <TableCell className="px-2 py-2.5 text-xs font-medium text-muted-foreground">
-                {visibleIds[0] === "amount" ? (kind === "all" ? "Balance" : "Total") : null}
-              </TableCell>
               {visibleColumns.map((c, i) => (
                 <TableCell
                   key={c.id}
@@ -387,15 +341,17 @@ export function MovementTable({
                     <CellContent align="right">
                       {kind === "all" && summaryTotals
                         ? (() => {
-                            const netArs = summaryTotals.income.arsCents - summaryTotals.expense.arsCents
-                            const netUsd = summaryTotals.income.usdCents - summaryTotals.expense.usdCents
+                            const netArs =
+                              summaryTotals.income.arsCents - summaryTotals.expense.arsCents
+                            const netUsd =
+                              summaryTotals.income.usdCents - summaryTotals.expense.usdCents
                             if (netArs === 0 && netUsd === 0) return formatMoney(0, "ARS")
                             return [
                               netArs !== 0 ? formatSignedMoney(netArs, "ARS", undefined, 2) : null,
                               netUsd !== 0 ? formatSignedMoney(netUsd, "USD", undefined, 2) : null,
                             ]
                               .filter(Boolean)
-                              .join(" + ")
+                              .join(" · ")
                           })()
                         : formatCurrencyBucket(sumFilterTotals(totals!))}
                     </CellContent>

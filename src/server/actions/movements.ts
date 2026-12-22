@@ -36,7 +36,12 @@ import {
   syncMovementTags,
 } from "@/server/movement-writes"
 import { listCardOptions, type CardOption } from "@/server/card-queries"
-import { queryMovementsView, type MovementListItem } from "@/server/queries"
+import {
+  getMovementDetail,
+  queryMovementsView,
+  type MovementInstallmentItem,
+  type MovementListItem,
+} from "@/server/queries"
 import { requireUser } from "@/server/session"
 
 function readCardId(formData: FormData): string | null | undefined {
@@ -635,7 +640,7 @@ const fetchMovementListPageSchema = z.object({
     status: z.enum(["all", ...STATUS_VALUES]),
     from: fetchPageDateSchema,
     to: fetchPageDateSchema,
-    dateField: z.enum(["date", "paid"]),
+    dateField: z.enum(["effective", "date", "paid"]),
     minCents: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable(),
     maxCents: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable(),
     sort: z.enum(SORT_VALUES),
@@ -652,7 +657,12 @@ export async function fetchMovementListPage(
   kind: MovementKindFilter,
   query: MovementQuery,
   page: number,
-): Promise<{ items: MovementListItem[]; page: number; totalPages: number; totalCount: number }> {
+): Promise<{
+  items: MovementInstallmentItem[]
+  page: number
+  totalPages: number
+  totalCount: number
+}> {
   const user = await requireUser()
   const parsed = fetchMovementListPageSchema.safeParse({ kind, query, page })
   if (!parsed.success) {
@@ -666,7 +676,7 @@ export async function fetchMovementListPage(
     parsed.data.kind,
     { ...parsed.data.query, page: parsed.data.page },
     today,
-    { includeTotals: false },
+    { includeTotals: false, includeSummaryTotals: false },
   )
   return {
     items: view.items,
@@ -674,6 +684,13 @@ export async function fetchMovementListPage(
     totalPages: view.totalPages,
     totalCount: view.totalCount,
   }
+}
+
+export async function fetchMovementDetail(movementId: string): Promise<MovementListItem | null> {
+  const user = await requireUser()
+  const parsed = z.string().min(1).max(100).safeParse(movementId)
+  if (!parsed.success) return null
+  return getMovementDetail(user.id, parsed.data)
 }
 
 export async function fetchCardOptions(): Promise<CardOption[]> {

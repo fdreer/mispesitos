@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  effectiveInstallmentDate,
   formatCurrencyBucket,
   groupModeFor,
   groupMovements,
   groupMovementsByDay,
+  installmentStatus,
+  naturalDir,
   pluralize,
   sortMovements,
   sumFilterTotals,
@@ -211,5 +214,21 @@ describe("groupMovementsByDay", () => {
         ids: ["4"],
       },
     ])
+  })
+
+  it("permite agrupar por fecha efectiva (pago/vencimiento) usando getDate", () => {
+    const items = [
+      { id: "c1", date: "2026-10-01", paid: true, paidDate: "2026-11-05", dueDate: "2026-11-10", amountCents: 10_000, currency: "ARS", kind: "expense" },
+      { id: "c2", date: "2026-10-01", paid: false, paidDate: null, dueDate: "2026-11-04", amountCents: 5_000, currency: "ARS", kind: "expense" },
+    ]
+    const groups = groupMovementsByDay(items, HOY, effectiveInstallmentDate)
+    expect(groups.map((g) => ({ key: g.key, label: g.label, arsCents: g.arsCents }))).toEqual([
+      { key: "2026-11-05", label: "Hoy", arsCents: -10_000 },
+      { key: "2026-11-04", label: "Ayer", arsCents: -5_000 },
+    ])
+    expect(installmentStatus(items[0], HOY)).toBe("paid")
+    expect(installmentStatus(items[1], HOY)).toBe("overdue")
+    expect(installmentStatus({ paid: false, dueDate: "2026-11-05" }, HOY)).toBe("pending")
+    expect(naturalDir("effectiveDate")).toBe("desc")
   })
 })

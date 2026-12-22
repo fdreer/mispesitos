@@ -17,7 +17,7 @@ export type TablePrefs = {
 }
 
 export function tablePrefsKey(kind: MovementKind): string {
-  return `mispesitos.table.${kind}.v1`
+  return `mispesitos.table.${kind}.v2`
 }
 
 export function defaultTablePrefs(kind: MovementKind): TablePrefs {

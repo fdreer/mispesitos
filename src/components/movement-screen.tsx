@@ -5,7 +5,11 @@ import { MovementFilters, MovementFiltersSkeleton } from "@/components/movement-
 import { MovementKindTabs } from "@/components/movement-kind-tabs"
 import { MovementList, MovementListSkeleton } from "@/components/movement-list"
 import { MovementPagination } from "@/components/movement-pagination"
-import { MovementStatusPills, MovementTotalsBar } from "@/components/movement-status-pills"
+import {
+  MovementStatusPills,
+  MovementSummaryBar,
+  MovementTotalsBar,
+} from "@/components/movement-status-pills"
 import {
   NewMovementButton,
   NewMovementProvider,
@@ -47,7 +51,7 @@ async function MovementScreenBody({
   const { categories, tags, cards, cardOptions, vista, suggestions } =
     await getMovementScreenData(user.id, kind, query, today)
 
-  const { items, page, totalPages, totalCount, statusCounts, totals } = vista
+  const { items, page, totalPages, totalCount, statusCounts, totals, summaryTotals } = vista
   const filtered = hayFiltrosActivos(query)
   const emptyMessage = filtered
     ? "Ningún movimiento entra en el filtro."
@@ -105,15 +109,21 @@ async function MovementScreenBody({
         middleSlot={<MovementKindTabs kind={kind} query={query} categories={categories} />}
       />
 
-      <div className="hidden items-center justify-between gap-2 lg:flex">
-        <MovementStatusPills
-          basePath={MOVEMENTS_PATH}
-          query={query}
-          defaultSort={defaultSort}
-          counts={statusCounts}
-          extraParams={extraParams}
-        />
-        {kind !== "all" && <MovementTotalsBar totals={totals} />}
+      <div className="hidden flex-wrap items-center justify-between gap-x-4 gap-y-2 lg:flex">
+        <div className="shrink-0">
+          <MovementStatusPills
+            basePath={MOVEMENTS_PATH}
+            query={query}
+            defaultSort={defaultSort}
+            counts={statusCounts}
+            extraParams={extraParams}
+          />
+        </div>
+        {kind === "all" ? (
+          <MovementSummaryBar summary={summaryTotals} />
+        ) : (
+          <MovementTotalsBar totals={totals} />
+        )}
       </div>
 
       <MovementList
@@ -132,6 +142,8 @@ async function MovementScreenBody({
         page={page}
         totalPages={totalPages}
         totalCount={totalCount}
+        totals={kind === "all" ? undefined : totals}
+        summaryTotals={kind === "all" ? summaryTotals : undefined}
       />
 
       <MovementPagination

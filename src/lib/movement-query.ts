@@ -15,7 +15,14 @@ export const KIND_FILTER_VALUES = ["all", "income", "expense"] as const
 
 export type MovementKindFilter = (typeof KIND_FILTER_VALUES)[number]
 
-export const SORT_VALUES = ["due", "date", "description", "category", "amount"] as const satisfies readonly MovementSort[]
+export const SORT_VALUES = [
+  "effectiveDate",
+  "due",
+  "date",
+  "description",
+  "category",
+  "amount",
+] as const satisfies readonly MovementSort[]
 
 export const DIR_VALUES = ["asc", "desc"] as const satisfies readonly SortDir[]
 
@@ -23,7 +30,14 @@ export const SEARCH_MAX = 200
 
 export const CARD_FILTER_CASH = "cash"
 
-export type DateField = "date" | "paid"
+/**
+ * Criterio de fecha cuando hay rango `from` / `to`:
+ * - `"effective"`: Pago / Vencimiento (`COALESCE(paid_date, due_date)`). Default.
+ * - `"date"`: Fecha de operación (`movement.date`). URL: `por=operacion`.
+ * - `"paid"`: Estrictamente cuotas pagadas (`paid = true AND paid_date`), usado
+ *   por los links de drill-down desde el P&L (`por=pago`).
+ */
+export type DateField = "effective" | "date" | "paid"
 
 export type MovementQuery = {
   search: string
@@ -52,7 +66,7 @@ export const FILTER_DEFAULTS = {
   status: "all",
   from: "",
   to: "",
-  dateField: "date" as DateField,
+  dateField: "effective" as DateField,
   minCents: null as number | null,
   maxCents: null as number | null,
 } as const
@@ -85,7 +99,7 @@ export function formatAmountParam(cents: number): string {
 }
 
 export function defaultSortForKind(kind?: MovementKindFilter): MovementSort {
-  return kind === "expense" ? "due" : "date"
+  return kind === "expense" ? "due" : "effectiveDate"
 }
 
 export function parseMovementKind(raw: RawParams): MovementKindFilter {
@@ -159,7 +173,14 @@ export function parseMovementQuery(
       : FILTER_DEFAULTS.status,
     from: validFrom,
     to: validTo,
-    dateField: por === "pago" && (validFrom || validTo) ? "paid" : FILTER_DEFAULTS.dateField,
+    dateField:
+      validFrom || validTo
+        ? por === "pago"
+          ? "paid"
+          : por === "operacion"
+            ? "date"
+            : "effective"
+        : FILTER_DEFAULTS.dateField,
     minCents: parseAmountParam(one(raw.min)),
     maxCents: parseAmountParam(one(raw.max)),
     sort,
@@ -219,8 +240,7 @@ export function movementFiltersFromQuery(query: MovementQuery): {
         : undefined,
     from: query.from || undefined,
     to: query.to || undefined,
-    dateField:
-      query.dateField === "paid" && (query.from || query.to) ? "paid" : undefined,
+    dateField: query.from || query.to ? query.dateField : undefined,
     minCents: query.minCents ?? undefined,
     maxCents: query.maxCents ?? undefined,
   }
@@ -266,7 +286,10 @@ export function buildMovementHref(
   if (next.status !== FILTER_DEFAULTS.status) params.set("status", next.status)
   if (next.from !== FILTER_DEFAULTS.from) params.set("from", next.from)
   if (next.to !== FILTER_DEFAULTS.to) params.set("to", next.to)
-  if (next.dateField === "paid" && (next.from || next.to)) params.set("por", "pago")
+  if (next.from || next.to) {
+    if (next.dateField === "paid") params.set("por", "pago")
+    else if (next.dateField === "date") params.set("por", "operacion")
+  }
   if (next.minCents !== null) params.set("min", formatAmountParam(next.minCents))
   if (next.maxCents !== null) params.set("max", formatAmountParam(next.maxCents))
   if (next.sort !== defaultSort) params.set("sort", next.sort)

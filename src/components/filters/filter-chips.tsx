@@ -114,7 +114,7 @@ export function FilterChips({
           <button
             type="button"
             aria-label={`Quitar filtro ${periodChipLabel}`}
-            onClick={() => onChange({ from: "", to: "", dateField: "date" })}
+            onClick={() => onChange({ from: "", to: "", dateField: "effective" })}
             className="inline-flex size-4 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-paper"
           >
             <XIcon className="size-3" />

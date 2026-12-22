@@ -7,8 +7,9 @@ describe("parseTablePrefs", () => {
     const expense = parseTablePrefs(null, "expense")
     expect(expense).toEqual(defaultTablePrefs("expense"))
     expect(expense.order).toContain("paymentMethod")
+    expect(expense.order).toContain("effectiveDate")
     expect(parseTablePrefs(null, "income").order).not.toContain("paymentMethod")
-    expect(expense.hidden).toEqual(["installments", "nextDue"])
+    expect(expense.hidden).toEqual([])
   })
 
   it("JSON roto o que no es objeto cae en los defaults", () => {
@@ -38,16 +39,16 @@ describe("parseTablePrefs", () => {
       JSON.stringify({ widths: { date: 5, description: 99999, amount: "ancho", nope: 200 } }),
       "expense",
     )
-    expect(prefs.widths.date).toBe(88)
+    expect(prefs.widths.date).toBe(82)
     expect(prefs.widths.description).toBe(640)
     expect(prefs.widths.amount).toBeUndefined()
     expect(Object.keys(prefs.widths)).toEqual(["date", "description"])
   })
 
-  it("usa una clave por tipo", () => {
-    expect(tablePrefsKey("all")).toBe("mispesitos.table.all.v1")
-    expect(tablePrefsKey("expense")).toBe("mispesitos.table.expense.v1")
-    expect(tablePrefsKey("income")).toBe("mispesitos.table.income.v1")
+  it("usa una clave v2 por tipo", () => {
+    expect(tablePrefsKey("all")).toBe("mispesitos.table.all.v2")
+    expect(tablePrefsKey("expense")).toBe("mispesitos.table.expense.v2")
+    expect(tablePrefsKey("income")).toBe("mispesitos.table.income.v2")
   })
 
   it("en modo 'all' incluye la columna paymentMethod", () => {

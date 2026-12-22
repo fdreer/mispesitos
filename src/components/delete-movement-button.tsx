@@ -20,6 +20,7 @@ import { deleteMovement } from "@/server/actions/movements"
 type DialogProps = {
   id: string
   description: string
+  totalInstallments?: number
   open: boolean
   onOpenChange: (open: boolean) => void
   onPendingChange?: (pending: boolean) => void
@@ -29,6 +30,7 @@ type DialogProps = {
 export function DeleteMovementDialog({
   id,
   description,
+  totalInstallments,
   open,
   onOpenChange,
   onPendingChange,
@@ -59,7 +61,9 @@ export function DeleteMovementDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>¿Borrar &ldquo;{description}&rdquo;?</AlertDialogTitle>
           <AlertDialogDescription>
-            Se borran también sus cuotas y no se puede deshacer.
+            {totalInstallments && totalInstallments > 1
+              ? `Se eliminará la operación completa junto con sus ${totalInstallments} cuotas. Esta acción no se puede deshacer.`
+              : "Se borran también sus cuotas y no se puede deshacer."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

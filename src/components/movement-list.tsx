@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useMemo, useOptimistic, useState, useTransition } from "react"
+import { useCallback, useEffect, useMemo, useOptimistic, useState, useTransition } from "react"
 import Link from "next/link"
 import { ChevronRight, CreditCard, Plus } from "lucide-react"
 import { toast } from "sonner"
@@ -11,9 +11,9 @@ import { MovementDetailSheet } from "@/components/movement-detail-sheet"
 import { MovementFormDialog } from "@/components/movement-form-dialog"
 import { MovementTable } from "@/components/movement-table"
 import { useNewMovementCardOptions } from "@/components/new-movement-button"
-import { TagBadge } from "@/components/tag-badges"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -22,24 +22,22 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Skeleton } from "@/components/ui/skeleton"
 import { useMediaQuery } from "@/hooks/use-media-query"
 import { categoryLabels, type CategoryLabel } from "@/lib/category-tree"
-import { type IsoDate } from "@/lib/dates"
-import { nextUnpaidInstallment } from "@/lib/installments"
 import { playSound } from "@/lib/click-sound"
+import { type IsoDate } from "@/lib/dates"
+import { formatShortDate } from "@/lib/installments"
 import { openQuickAddSheet } from "@/lib/mobile-nav"
 import { formatSignedMoney } from "@/lib/money"
 import { assertCurrency, assertInstallmentMovementKind } from "@/lib/movement-asserts"
 import {
+  effectiveInstallmentDate,
   formatCurrencyBucket,
-  groupMovements,
   groupMovementsByDay,
+  installmentStatus,
   sumFilterTotals,
   type DayMovementGroup,
   type FilterTotals,
-  type MovementGroup,
-  type MovementGroupMode,
   type MovementSort,
   type SummaryTotals,
 } from "@/lib/movement-list-view"
@@ -49,14 +47,23 @@ import {
   type MovementKindFilter,
   type MovementQuery,
 } from "@/lib/movement-query"
-import { summarizeMovementStatus } from "@/lib/movement-status"
 import { cn } from "@/lib/utils"
-import { deleteMovement, fetchCardOptions, fetchMovementListPage } from "@/server/actions/movements"
+import {
+  deleteMovement,
+  fetchCardOptions,
+  fetchMovementDetail,
+  fetchMovementListPage,
+} from "@/server/actions/movements"
 import type { CardOption, CardSummary } from "@/server/card-queries"
-import type { Category, MovementListItem, TagSummary } from "@/server/queries"
+import type {
+  Category,
+  MovementInstallmentItem,
+  MovementListItem,
+  TagSummary,
+} from "@/server/queries"
 
 type Props = {
-  movements: MovementListItem[]
+  movements: MovementInstallmentItem[]
   categories: Category[]
   cards?: CardSummary[]
   cardOptions?: CardOption[]
@@ -67,7 +74,6 @@ type Props = {
   basePath?: string
   kind?: MovementKindFilter
   extraParams?: Record<string, string | undefined>
-  groupBy?: MovementGroupMode
   query?: MovementQuery
   /** Orden por defecto de la pantalla: el tercer click en un encabezado vuelve acá. */
   defaultSort?: MovementSort
@@ -79,21 +85,53 @@ type Props = {
 }
 
 const EMPTY_DELETED_IDS: string[] = []
-const EMPTY_MOVEMENTS: MovementListItem[] = []
-const EMPTY_DESKTOP_GROUPS: MovementGroup<MovementListItem>[] = []
-const EMPTY_DAY_GROUPS: DayMovementGroup<MovementListItem>[] = []
+const EMPTY_ITEMS: MovementInstallmentItem[] = []
+const EMPTY_DAY_GROUPS: DayMovementGroup<MovementInstallmentItem>[] = []
 
 function isCardOptionList(cards: readonly (CardSummary | CardOption)[]): cards is CardOption[] {
   return cards.length > 0 && "statements" in cards[0]
 }
 
-const SKELETON_COLUMNS = ["Fecha", "Descripción", "Categoría", "Importe", "Estado"] as const
+function singleItemToMovementDetail(item: MovementInstallmentItem): MovementListItem {
+  return {
+    id: item.movementId,
+    kind: item.kind,
+    description: item.description,
+    categoryId: item.categoryId,
+    date: item.date,
+    currency: item.currency,
+    amountCents: item.movementAmountCents,
+    creditCardId: item.creditCardId,
+    tags: item.tags,
+    installments: [
+      {
+        id: item.installmentId,
+        movementId: item.movementId,
+        number: item.number,
+        amountCents: item.amountCents,
+        dueDate: item.dueDate,
+        paid: item.paid,
+        paidDate: item.paidDate,
+        statementId: item.statementId,
+        statementPeriod: item.statementPeriod,
+      },
+    ],
+  }
+}
+
+const SKELETON_COLUMNS = [
+  "Operación",
+  "Pago / Vto.",
+  "Descripción",
+  "Categoría",
+  "Importe",
+  "Estado",
+] as const
 
 function SkeletonTableHeader() {
   return (
     <TableHeader className="bg-muted/40 [&_tr]:border-b [&_tr]:border-border/80">
       <TableRow className="border-b border-border/80 hover:bg-transparent">
-        <TableHead className="h-10 w-8 px-2" />
         {SKELETON_COLUMNS.map((c) => (
           <TableHead
             key={c}
@@ -110,42 +148,6 @@ function SkeletonTableHeader() {
   )
 }
 
-function CardPrimaryBadge({
-  movement,
-  today,
-}: {
-  movement: MovementListItem
-  today: IsoDate
-}) {
-  if (movement.tags.length > 0) {
-    const tag = movement.tags[0]
-    return <TagBadge name={tag.name} color={tag.color} className="h-5 shrink-0 px-2 text-[11px]" />
-  }
-
-  const summary = summarizeMovementStatus(movement.installments, today)
-  if (summary.status === "overdue") {
-    return (
-      <Badge variant="destructive" className="h-5 shrink-0 rounded-full px-2 text-[11px]">
-        Vencido
-      </Badge>
-    )
-  }
-
-  if (movement.installments.length > 1) {
-    const next = nextUnpaidInstallment(movement.installments)
-    const label = next
-      ? `Cuota ${next.number}/${movement.installments.length}`
-      : `${movement.installments.length} cuotas`
-    return (
-      <Badge variant="secondary" className="h-5 shrink-0 rounded-full px-2 text-[11px] tabular-nums">
-        {label}
-      </Badge>
-    )
-  }
-
-  return null
-}
-
 function MovementCards({
   dayGroups,
   cardNameById,
@@ -156,12 +158,12 @@ function MovementCards({
   totals,
   showTotalsFooter,
 }: {
-  dayGroups: DayMovementGroup<MovementListItem>[]
+  dayGroups: DayMovementGroup<MovementInstallmentItem>[]
   cardNameById: Map<string, string>
   categoryLabel: Map<string, CategoryLabel>
   categoryById: Map<string, Category>
   today: IsoDate
-  onSelect: (id: string) => void
+  onSelect: (item: MovementInstallmentItem) => void
   totals?: FilterTotals
   showTotalsFooter: boolean
 }) {
@@ -186,29 +188,31 @@ function MovementCards({
           </header>
 
           <div className="space-y-2">
-            {group.items.map((m) => {
-              const currency = assertCurrency(m.currency)
-              const kind = assertInstallmentMovementKind(m.kind)
-              const categoria = m.categoryId ? categoryLabel.get(m.categoryId) : undefined
-              const cat = m.categoryId ? categoryById.get(m.categoryId) : undefined
+            {group.items.map((item) => {
+              const currency = assertCurrency(item.currency)
+              const kind = assertInstallmentMovementKind(item.kind)
+              const status = installmentStatus(item, today)
+              const categoria = item.categoryId ? categoryLabel.get(item.categoryId) : undefined
+              const cat = item.categoryId ? categoryById.get(item.categoryId) : undefined
               const parentCat = cat?.parentId ? categoryById.get(cat.parentId) : undefined
-              const cardName = m.creditCardId ? cardNameById.get(m.creditCardId) : undefined
+              const cardName = item.creditCardId ? cardNameById.get(item.creditCardId) : undefined
               const categoryText = categoria
                 ? categoria.parentName
                   ? `${categoria.parentName} › ${categoria.name}`
                   : categoria.name
                 : "Sin categoría"
+              const showOpDate = item.date !== group.key
 
               return (
                 <article
-                  key={m.id}
-                  aria-label={m.description}
+                  key={item.installmentId}
+                  aria-label={item.description}
                   className="overflow-hidden rounded-2xl border border-border bg-card transition-colors hover:bg-foreground/[0.02]"
                 >
                   <button
                     type="button"
-                    onClick={() => onSelect(m.id)}
-                    aria-label={`Ver detalle de ${m.description}`}
+                    onClick={() => onSelect(item)}
+                    aria-label={`Ver detalle de ${item.description}`}
                     className="flex min-h-[64px] w-full cursor-pointer items-center gap-3 p-3.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                   >
                     <CategoryIconTile
@@ -218,11 +222,26 @@ function MovementCards({
                     />
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex min-w-0 items-center gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
                         <span className="truncate font-medium text-foreground">
-                          {m.description}
+                          {item.description}
                         </span>
-                        <CardPrimaryBadge movement={m} today={today} />
+                        {item.totalInstallments > 1 && (
+                          <Badge
+                            variant="secondary"
+                            className="h-5 shrink-0 rounded-full px-2 text-[11px] tabular-nums"
+                          >
+                            {item.number}/{item.totalInstallments}
+                          </Badge>
+                        )}
+                        {status === "overdue" && (
+                          <Badge
+                            variant="destructive"
+                            className="h-5 shrink-0 rounded-full px-2 text-[11px]"
+                          >
+                            Vencida
+                          </Badge>
+                        )}
                       </div>
                       <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
                         <span className="truncate">{categoryText}</span>
@@ -237,6 +256,16 @@ function MovementCards({
                             </span>
                           </>
                         )}
+                        {showOpDate && (
+                          <>
+                            <span aria-hidden className="shrink-0">
+                              ·
+                            </span>
+                            <span className="shrink-0 tabular-nums">
+                              Op. {formatShortDate(item.date, today)}
+                            </span>
+                          </>
+                        )}
                       </p>
                     </div>
 
@@ -248,7 +277,7 @@ function MovementCards({
                         )}
                       >
                         {formatSignedMoney(
-                          m.amountCents,
+                          item.amountCents,
                           currency,
                           kind === "income" ? "+" : "-",
                         )}
@@ -289,7 +318,6 @@ export function MovementList({
   basePath,
   kind,
   extraParams,
-  groupBy = "none",
   query,
   defaultSort,
   page = 1,
@@ -315,70 +343,140 @@ export function MovementList({
   const categoryLabel = useMemo(() => categoryLabels(categories), [categories])
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
   const cardNameById = useMemo(() => new Map(cards.map((c) => [c.id, c.name])), [cards])
-  const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  const [extraMovements, setExtraMovements] = useState<MovementListItem[]>([])
+
+  const [extraMovements, setExtraMovements] = useState<MovementInstallmentItem[]>([])
   const [loadedPage, setLoadedPage] = useState(page)
   const [lastInitialMovements, setLastInitialMovements] = useState(movements)
   const [lastPage, setLastPage] = useState(page)
   const [loadingMore, startLoadMore] = useTransition()
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+
+  const [selectedInstallmentId, setSelectedInstallmentId] = useState<string | null>(null)
+  const [detailCache, setDetailCache] = useState<Record<string, MovementListItem | null>>({})
+
   const [editing, setEditing] = useState<{
-    movement: MovementListItem
+    movementId: string
     kind: "income" | "expense"
+    movement: MovementListItem | null
   } | null>(null)
-  const [deleting, setDeleting] = useState<MovementListItem | null>(null)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [optimisticDeletedIds, markOptimisticDeleted] = useOptimistic<string[], string>(
+  const [deleting, setDeleting] = useState<MovementInstallmentItem | null>(null)
+  const [deletingMovementId, setDeletingMovementId] = useState<string | null>(null)
+  const [optimisticDeletedMovementIds, markOptimisticDeleted] = useOptimistic<string[], string>(
     EMPTY_DELETED_IDS,
     (prev, id) => (prev.includes(id) ? prev : [...prev, id]),
   )
   const [, startDeleteTransition] = useTransition()
 
   // Si llegan movimientos nuevos del servidor (cambio de filtro, recarga o
-  // acción), reinicia el acumulado de "Cargar más" en móvil.
+  // acción), reinicia el acumulado de "Cargar más" en móvil y limpia el cache
+  // de detalles para que el modal refleje cualquier pago/edición reciente.
   if (movements !== lastInitialMovements || page !== lastPage) {
     setLastInitialMovements(movements)
     setLastPage(page)
     setExtraMovements([])
     setLoadedPage(page)
+    setDetailCache({})
   }
 
-  const toggle = useCallback((id: string) => {
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+  const visibleItems = useMemo(
+    () =>
+      optimisticDeletedMovementIds.length === 0
+        ? movements
+        : movements.filter((m) => !optimisticDeletedMovementIds.includes(m.movementId)),
+    [movements, optimisticDeletedMovementIds],
+  )
+
+  const mobileItems = useMemo(() => {
+    if (!showMobile) return EMPTY_ITEMS
+    if (extraMovements.length === 0) return visibleItems
+    const filteredExtra =
+      optimisticDeletedMovementIds.length === 0
+        ? extraMovements
+        : extraMovements.filter((m) => !optimisticDeletedMovementIds.includes(m.movementId))
+    return [...visibleItems, ...filteredExtra]
+  }, [showMobile, visibleItems, extraMovements, optimisticDeletedMovementIds])
+
+  const selectedItem =
+    selectedInstallmentId !== null
+      ? (showMobile ? mobileItems : visibleItems).find(
+          (m) => m.installmentId === selectedInstallmentId,
+        ) ?? null
+      : null
+
+  const selectedDetail =
+    selectedItem === null
+      ? null
+      : selectedItem.totalInstallments === 1
+        ? singleItemToMovementDetail(selectedItem)
+        : (detailCache[selectedItem.movementId] ?? null)
+
+  const loadDetailFor = useCallback((movementId: string) => {
+    return fetchMovementDetail(movementId)
+      .then((loaded) => {
+        setDetailCache((prev) => ({ ...prev, [movementId]: loaded }))
+        return loaded
+      })
+      .catch(() => {
+        setDetailCache((prev) => ({ ...prev, [movementId]: null }))
+        toast.error("No pudimos cargar el detalle de la operación.")
+        return null
+      })
   }, [])
 
+  const handleSelect = useCallback(
+    (item: MovementInstallmentItem) => {
+      setSelectedInstallmentId(item.installmentId)
+      if (item.totalInstallments > 1 && !(item.movementId in detailCache)) {
+        void loadDetailFor(item.movementId)
+      }
+    },
+    [detailCache, loadDetailFor],
+  )
+
   const handleEdit = useCallback(
-    (movement: MovementListItem, itemKind: "income" | "expense") => {
-      setEditing({ movement, kind: itemKind })
+    (item: MovementInstallmentItem, itemKind: "income" | "expense") => {
+      const immediate =
+        item.totalInstallments === 1
+          ? singleItemToMovementDetail(item)
+          : (detailCache[item.movementId] ?? null)
+
+      setEditing({ movementId: item.movementId, kind: itemKind, movement: immediate })
+
+      if (!immediate) {
+        void loadDetailFor(item.movementId).then((loaded) => {
+          if (loaded) {
+            setEditing((curr) =>
+              curr?.movementId === item.movementId ? { ...curr, movement: loaded } : curr,
+            )
+          } else {
+            setEditing((curr) => (curr?.movementId === item.movementId ? null : curr))
+          }
+        })
+      }
+
       if (itemKind === "expense" && resolvedCardOptions === null) {
         void fetchCardOptions()
           .then((loaded) => setFetchedCardOptions(loaded))
           .catch(() => {
             toast.error("No pudimos cargar las tarjetas. Probá de nuevo.")
-            setEditing((curr) => (curr?.movement.id === movement.id ? null : curr))
+            setEditing((curr) => (curr?.movementId === item.movementId ? null : curr))
           })
       }
     },
-    [resolvedCardOptions],
+    [detailCache, loadDetailFor, resolvedCardOptions],
   )
 
-  const handleDelete = useCallback((movement: MovementListItem) => {
-    setDeleting(movement)
+  const handleDelete = useCallback((item: MovementInstallmentItem) => {
+    setDeleting(item)
   }, [])
 
-  function confirmDelete(target: MovementListItem) {
+  function confirmDelete(target: MovementInstallmentItem) {
     setDeleting(null)
-    if (selectedId === target.id) setSelectedId(null)
+    if (selectedItem?.movementId === target.movementId) setSelectedInstallmentId(null)
     startDeleteTransition(async () => {
-      markOptimisticDeleted(target.id)
-      setDeletingId(target.id)
-      const result = await deleteMovement(target.id)
-      setDeletingId((curr) => (curr === target.id ? null : curr))
+      markOptimisticDeleted(target.movementId)
+      setDeletingMovementId(target.movementId)
+      const result = await deleteMovement(target.movementId)
+      setDeletingMovementId((curr) => (curr === target.movementId ? null : curr))
       if (result.ok) {
         playSound("cancel")
         toast.success("Borrado", { description: target.description })
@@ -392,51 +490,56 @@ export function MovementList({
     startLoadMore(async () => {
       const res = await fetchMovementListPage(kind, query, nextPage)
       setExtraMovements((prev) => {
-        const seen = new Set([...movements, ...prev].map((m) => m.id))
-        return [...prev, ...res.items.filter((m) => !seen.has(m.id))]
+        const seen = new Set([...movements, ...prev].map((m) => m.installmentId))
+        return [...prev, ...res.items.filter((m) => !seen.has(m.installmentId))]
       })
       setLoadedPage(res.page)
     })
   }
 
-  const visibleMovements = useMemo(
-    () =>
-      optimisticDeletedIds.length === 0
-        ? movements
-        : movements.filter((m) => !optimisticDeletedIds.includes(m.id)),
-    [movements, optimisticDeletedIds],
-  )
+  const groupByOperationDate =
+    query?.sort === "date" ||
+    Boolean((query?.from || query?.to) && query?.dateField === "date")
 
-  const paidGroupLabel = kind === "income" ? "Cobrados" : "Pagados"
-  const desktopGroups = useMemo(
-    () =>
-      showDesktop
-        ? groupMovements(visibleMovements, groupBy, today, paidGroupLabel)
-        : EMPTY_DESKTOP_GROUPS,
-    [showDesktop, visibleMovements, groupBy, today, paidGroupLabel],
-  )
-  const mobileMovements = useMemo(() => {
-    if (!showMobile) return EMPTY_MOVEMENTS
-    if (extraMovements.length === 0) return visibleMovements
-    const filteredExtra =
-      optimisticDeletedIds.length === 0
-        ? extraMovements
-        : extraMovements.filter((m) => !optimisticDeletedIds.includes(m.id))
-    return [...visibleMovements, ...filteredExtra]
-  }, [showMobile, visibleMovements, extraMovements, optimisticDeletedIds])
   const mobileDayGroups = useMemo(
-    () => (showMobile ? groupMovementsByDay(mobileMovements, today) : EMPTY_DAY_GROUPS),
-    [showMobile, mobileMovements, today],
-  )
-  const selectedMovement = useMemo(
     () =>
-      selectedId
-        ? (showMobile ? mobileMovements : visibleMovements).find((m) => m.id === selectedId) ?? null
-        : null,
-    [showMobile, mobileMovements, visibleMovements, selectedId],
+      showMobile
+        ? groupMovementsByDay(
+            mobileItems,
+            today,
+            groupByOperationDate ? (m) => m.date : effectiveInstallmentDate,
+          )
+        : EMPTY_DAY_GROUPS,
+    [showMobile, mobileItems, today, groupByOperationDate],
   )
 
-  if (visibleMovements.length === 0) {
+  // Si el modal sigue abierto después de un refresh del servidor (ej. al pagar
+  // una cuota desde adentro), volvemos a cargar el plan actualizado.
+  const selectedMovementIdToRefresh =
+    selectedItem && selectedItem.totalInstallments > 1 && !(selectedItem.movementId in detailCache)
+      ? selectedItem.movementId
+      : null
+
+  useEffect(() => {
+    if (!selectedMovementIdToRefresh) return
+    let active = true
+    void fetchMovementDetail(selectedMovementIdToRefresh)
+      .then((loaded) => {
+        if (active) {
+          setDetailCache((prev) => ({ ...prev, [selectedMovementIdToRefresh]: loaded }))
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setDetailCache((prev) => ({ ...prev, [selectedMovementIdToRefresh]: null }))
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [selectedMovementIdToRefresh])
+
+  if (visibleItems.length === 0) {
     const clearHref =
       basePath && query
         ? buildMovementHref(
@@ -476,7 +579,7 @@ export function MovementList({
     )
   }
 
-  const tableKind = kind ?? assertInstallmentMovementKind(visibleMovements[0].kind)
+  const tableKind = kind ?? assertInstallmentMovementKind(visibleItems[0].kind)
   const canLoadMore = Boolean(kind && query && loadedPage < totalPages)
 
   return (
@@ -485,16 +588,15 @@ export function MovementList({
         <div className="hidden lg:block">
           <MovementTable
             kind={tableKind}
-            groups={desktopGroups}
+            items={visibleItems}
             categories={categories}
             categoryLabel={categoryLabel}
             cardNameById={cardNameById}
             today={today}
-            expanded={expanded}
-            toggle={toggle}
+            onSelect={handleSelect}
             onEdit={handleEdit}
             onDelete={handleDelete}
-            deletingId={deletingId}
+            deletingMovementId={deletingMovementId}
             basePath={basePath}
             query={query}
             defaultSort={defaultSort}
@@ -513,7 +615,7 @@ export function MovementList({
           categoryLabel={categoryLabel}
           categoryById={categoryById}
           today={today}
-          onSelect={setSelectedId}
+          onSelect={handleSelect}
           totals={totals}
           showTotalsFooter={kind !== "all"}
         />
@@ -523,7 +625,7 @@ export function MovementList({
         <div className="flex flex-col items-center gap-2 lg:hidden">
           {totalCount !== undefined && (
             <p className="text-muted-foreground text-xs tabular-nums">
-              Mostrando {mobileMovements.length} de {totalCount}
+              Mostrando {mobileItems.length} de {totalCount}
             </p>
           )}
           <Button
@@ -539,10 +641,16 @@ export function MovementList({
       )}
 
       <MovementDetailSheet
-        movement={selectedMovement}
-        open={selectedMovement !== null}
+        item={selectedItem}
+        detail={selectedDetail}
+        detailLoading={
+          selectedItem !== null &&
+          selectedItem.totalInstallments > 1 &&
+          !(selectedItem.movementId in detailCache)
+        }
+        open={selectedItem !== null}
         onOpenChange={(open) => {
-          if (!open) setSelectedId(null)
+          if (!open) setSelectedInstallmentId(null)
         }}
         categoryLabel={categoryLabel}
         categoryById={categoryById}
@@ -550,7 +658,7 @@ export function MovementList({
         today={today}
         onEdit={handleEdit}
         onDelete={handleDelete}
-        deleting={selectedMovement !== null && deletingId === selectedMovement.id}
+        deleting={selectedItem !== null && deletingMovementId === selectedItem.movementId}
       />
 
       {editing && (
@@ -558,9 +666,12 @@ export function MovementList({
           kind={editing.kind}
           categories={categories.filter((c) => c.kind === editing.kind)}
           today={today}
-          movement={editing.movement}
+          movement={editing.movement ?? undefined}
           cards={editing.kind === "expense" ? (resolvedCardOptions ?? []) : []}
-          loading={editing.kind === "expense" && resolvedCardOptions === null}
+          loading={
+            editing.movement === null ||
+            (editing.kind === "expense" && resolvedCardOptions === null)
+          }
           availableTags={tags}
           open={true}
           onOpenChange={(open) => {
@@ -571,8 +682,9 @@ export function MovementList({
 
       {deleting && (
         <DeleteMovementDialog
-          id={deleting.id}
+          id={deleting.movementId}
           description={deleting.description}
+          totalInstallments={deleting.totalInstallments}
           open={true}
           onOpenChange={(open) => {
             if (!open) setDeleting(null)
@@ -593,7 +705,6 @@ export function MovementListSkeleton({ rows = 5 }: { rows?: number }) {
           <TableBody>
             {Array.from({ length: rows }, (_, i) => (
               <TableRow key={i} className="border-b border-border/50 hover:bg-transparent">
-                <TableCell className="px-2 py-3" />
                 {SKELETON_COLUMNS.map((c) => (
                   <TableCell key={c} className="px-3 py-3">
                     <Skeleton className="h-4 rounded" />

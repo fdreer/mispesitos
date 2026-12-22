@@ -110,9 +110,36 @@ export function earliestUnpaidDueDate(installments: readonly InstallmentLike[]):
   return min
 }
 
-export type MovementSort = "due" | "date" | "description" | "category" | "amount"
+export type MovementSort =
+  | "effectiveDate"
+  | "due"
+  | "date"
+  | "description"
+  | "category"
+  | "amount"
 
 export type SortDir = "asc" | "desc"
+
+/**
+ * Fecha efectiva (percibida/flujo) de una cuota: `paidDate` si está pagada,
+ * `dueDate` si sigue pendiente o vencida.
+ */
+export function effectiveInstallmentDate(item: {
+  paid: boolean
+  paidDate: IsoDate | null
+  dueDate: IsoDate
+}): IsoDate {
+  return item.paid && item.paidDate ? item.paidDate : item.dueDate
+}
+
+/** Estado puntual de una cuota individual respecto a `today`. */
+export function installmentStatus(
+  item: { paid: boolean; dueDate: IsoDate },
+  today: IsoDate,
+): MovementStatus {
+  if (item.paid) return "paid"
+  return item.dueDate < today ? "overdue" : "pending"
+}
 
 /**
  * Sentido "natural" de cada orden: el que aplica el primer click en el
@@ -120,7 +147,7 @@ export type SortDir = "asc" | "desc"
  * van de mayor a menor; texto y vencimientos, de menor a mayor.
  */
 export function naturalDir(sort: MovementSort): SortDir {
-  return sort === "date" || sort === "amount" ? "desc" : "asc"
+  return sort === "date" || sort === "effectiveDate" || sort === "amount" ? "desc" : "asc"
 }
 
 function createdAtMs(value?: Date | number | string): number {
@@ -256,19 +283,27 @@ export type DayMovementGroup<T> = {
   items: T[]
 }
 
+export type DayGroupItem = {
+  date: IsoDate
+  amountCents: number
+  currency: string
+  kind: string
+}
+
 /**
- * Agrupa los movimientos por día (`Hoy`, `Ayer` o fecha) preservando el orden
- * en que llegan y acumulando el neto diario separado por moneda.
+ * Agrupa los movimientos o cuotas por día (`Hoy`, `Ayer` o fecha) preservando
+ * el orden en que llegan y acumulando el neto diario separado por moneda.
  */
-export function groupMovementsByDay<T extends MovementForList & { kind: string }>(
+export function groupMovementsByDay<T extends DayGroupItem>(
   movements: readonly T[],
   today: IsoDate,
+  getDate: (item: T) => IsoDate = (m) => m.date,
 ): DayMovementGroup<T>[] {
   const groups: DayMovementGroup<T>[] = []
   const byDate = new Map<string, DayMovementGroup<T>>()
 
   for (const m of movements) {
-    const key = m.date
+    const key = getDate(m)
     let group = byDate.get(key)
     if (!group) {
       group = {

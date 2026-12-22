@@ -44,6 +44,7 @@ import {
   CARD_FILTER_CASH,
   movementFiltersFromQuery,
   PAGE_SIZE,
+  type DateField,
   type MovementKindFilter,
   type MovementQuery,
   type Page,
@@ -74,6 +75,27 @@ export type MovementListItem = Pick<
   "id" | "kind" | "description" | "categoryId" | "date" | "currency" | "amountCents" | "creditCardId"
 > & {
   installments: InstallmentListItem[]
+  tags: TagSummary[]
+}
+export type MovementInstallmentItem = {
+  installmentId: string
+  number: number
+  totalInstallments: number
+  paidInstallmentsCount: number
+  amountCents: number
+  dueDate: IsoDate
+  paid: boolean
+  paidDate: IsoDate | null
+  statementId: string | null
+  statementPeriod: string | null
+  movementId: string
+  kind: string
+  description: string
+  categoryId: string | null
+  date: IsoDate
+  currency: string
+  movementAmountCents: number
+  creditCardId: string | null
   tags: TagSummary[]
 }
 export type ExchangeRow = Pick<
@@ -179,7 +201,7 @@ export type MovementFilters = {
   currency?: "ARS" | "USD"
   from?: string
   to?: string
-  dateField?: "date" | "paid"
+  dateField?: DateField
   minCents?: number
   maxCents?: number
   search?: string
@@ -288,37 +310,137 @@ function movementConditions(userId: string, filters: MovementFilters) {
 const MOVEMENT_ORDER = [desc(movement.date), desc(movement.createdAt), desc(movement.id)]
 
 /**
- * `ORDER BY` de la lista según `sort` y `dir`. Siempre termina en
- * `MOVEMENT_ORDER` como desempate, para que LIMIT/OFFSET sea determinista.
+ * `ORDER BY` de la lista de cuotas según `sort` y `dir`. Siempre termina con
+ * desempates determinísticos (`created_at`, `installment.number`, `installment.id`)
+ * para que LIMIT/OFFSET nunca duplique ni saltee filas entre páginas.
  */
-function movementOrderBy(
-  query: Pick<MovementQuery, "sort" | "dir">,
-  earliestUnpaidDue: SQL.Aliased<string | null>,
-): SQL[] {
-  const tieBreak = MOVEMENT_ORDER
+function installmentOrderBy(query: Pick<MovementQuery, "sort" | "dir">): SQL[] {
+  const effectiveDateSql = sql`coalesce(${installment.paidDate}, ${installment.dueDate})`
+  const tieBreak = [desc(movement.createdAt), asc(installment.number), asc(installment.id)]
   const dir = query.dir === "asc" ? sql`asc` : sql`desc`
   switch (query.sort) {
+    case "effectiveDate":
+      return query.dir === "asc"
+        ? [sql`${effectiveDateSql} asc`, asc(movement.createdAt), asc(installment.number), asc(installment.id)]
+        : [sql`${effectiveDateSql} desc`, ...tieBreak]
     case "date":
       return query.dir === "asc"
-        ? [asc(movement.date), asc(movement.createdAt), asc(movement.id)]
-        : tieBreak
+        ? [asc(movement.date), asc(movement.createdAt), asc(installment.number), asc(installment.id)]
+        : [desc(movement.date), ...tieBreak]
     case "amount":
-      return [
-        sql`${movement.amountCents} ${dir}`,
-        ...tieBreak,
-      ]
+      return [sql`${installment.amountCents} ${dir}`, ...tieBreak]
     case "description":
       return [sql`lower(${movement.description}) ${dir}`, ...tieBreak]
     case "category":
-      // Por el nombre de la categoría asignada, como se ve en la tabla; sin categoría va al final.
-      return [
-        sql`lower(${category.name}) ${dir} nulls last`,
-        ...tieBreak,
-      ]
+      return [sql`lower(${category.name}) ${dir} nulls last`, ...tieBreak]
     case "due":
     default:
-      return [sql`${earliestUnpaidDue} ${dir} nulls last`, ...tieBreak]
+      return [
+        sql`case when ${installment.paid} = false then ${installment.dueDate} else null end ${dir} nulls last`,
+        sql`${effectiveDateSql} desc`,
+        ...tieBreak,
+      ]
   }
+}
+
+function installmentViewConditions(userId: string, filters: MovementFilters): SQL[] {
+  const conditions: SQL[] = [eq(installment.userId, userId), eq(movement.userId, userId)]
+  if (filters.kind) conditions.push(eq(movement.kind, filters.kind))
+
+  const selectedCategories = [
+    ...(filters.categoryId ? [filters.categoryId] : []),
+    ...(filters.categoryIds ?? []),
+  ]
+  if (selectedCategories.length > 0) {
+    const idsSql = sql.join(
+      selectedCategories.map((id) => sql`${id}`),
+      sql`, `,
+    )
+    conditions.push(
+      sql`${movement.categoryId} IN (
+        SELECT c."id" FROM "category" c
+        WHERE c."user_id" = ${userId}
+          AND (c."id" IN (${idsSql}) OR c."parent_id" IN (${idsSql}))
+      )`,
+    )
+  }
+
+  if (filters.tagIds && filters.tagIds.length > 0) {
+    for (const tagId of new Set(filters.tagIds)) {
+      conditions.push(
+        sql`EXISTS (
+          SELECT 1 FROM "movement_tag" mt
+          WHERE mt."movement_id" = ${movement.id}
+            AND mt."user_id" = ${userId}
+            AND mt."tag_id" = ${tagId}
+        )`,
+      )
+    }
+  }
+
+  if (filters.cardId === CARD_FILTER_CASH) {
+    conditions.push(isNull(movement.creditCardId))
+  } else if (filters.cardId) {
+    conditions.push(eq(movement.creditCardId, filters.cardId))
+  }
+
+  if (filters.currency) conditions.push(eq(movement.currency, filters.currency))
+
+  if (filters.from || filters.to) {
+    if (filters.dateField === "paid") {
+      conditions.push(eq(installment.paid, true))
+      if (filters.from) conditions.push(gte(installment.paidDate, filters.from))
+      if (filters.to) conditions.push(lte(installment.paidDate, filters.to))
+    } else if (filters.dateField === "date") {
+      if (filters.from) conditions.push(gte(movement.date, filters.from))
+      if (filters.to) conditions.push(lte(movement.date, filters.to))
+    } else {
+      const effectiveDateSql = sql`coalesce(${installment.paidDate}, ${installment.dueDate})`
+      if (filters.from) conditions.push(sql`${effectiveDateSql} >= ${filters.from}`)
+      if (filters.to) conditions.push(sql`${effectiveDateSql} <= ${filters.to}`)
+    }
+  }
+
+  if (filters.minCents !== undefined) conditions.push(gte(installment.amountCents, filters.minCents))
+  if (filters.maxCents !== undefined) conditions.push(lte(installment.amountCents, filters.maxCents))
+
+  if (filters.search) {
+    const pattern = `%${escapeLike(filters.search)}%`
+    const searchOr = [
+      ilike(movement.description, pattern),
+      sql`${movement.categoryId} IN (
+        SELECT c."id" FROM "category" c
+        LEFT JOIN "category" p ON p."id" = c."parent_id" AND p."user_id" = c."user_id"
+        WHERE c."user_id" = ${userId}
+          AND (c."name" ILIKE ${pattern} OR p."name" ILIKE ${pattern})
+      )`,
+    ]
+
+    const cleanedAmount = filters.search.trim().replace(/^(?:US\$|\$)\s*/i, "")
+    const amountCents = parseAmountToCents(cleanedAmount)
+    if (amountCents !== null && amountCents >= 0) {
+      searchOr.push(eq(installment.amountCents, amountCents))
+      searchOr.push(eq(movement.amountCents, amountCents))
+    }
+
+    conditions.push(or(...searchOr)!)
+  }
+
+  return conditions
+}
+
+function installmentStatusCondition(
+  status: MovementQuery["status"],
+  today: IsoDate,
+): SQL | undefined {
+  if (status === "paid") return eq(installment.paid, true)
+  if (status === "overdue") {
+    return and(eq(installment.paid, false), sql`${installment.dueDate} < ${today}`)
+  }
+  if (status === "pending") {
+    return and(eq(installment.paid, false), sql`${installment.dueDate} >= ${today}`)
+  }
+  return undefined
 }
 
 /** Le cuelga a cada movimiento sus cuotas (ordenadas por número) y sus etiquetas. */
@@ -432,7 +554,36 @@ export async function listMovements(
   })
 }
 
-export type MovementListView = Page<MovementListItem> & {
+/** Carga un movimiento completo (con todas sus cuotas y etiquetas) para el modal de detalle / edición. */
+export async function selectMovementDetail(
+  tx: Tx,
+  userId: string,
+  movementId: string,
+): Promise<MovementListItem | null> {
+  const rows = await tx
+    .select(MOVEMENT_LIST_COLS)
+    .from(movement)
+    .where(
+      and(
+        eq(movement.id, movementId),
+        eq(movement.userId, userId),
+        inArray(movement.kind, ["income", "expense"]),
+      ),
+    )
+    .limit(1)
+  if (rows.length === 0) return null
+  const [item] = await conCuotasParaVista(tx, userId, rows)
+  return item ?? null
+}
+
+export async function getMovementDetail(
+  userId: string,
+  movementId: string,
+): Promise<MovementListItem | null> {
+  return withUser(userId, (tx) => selectMovementDetail(tx, userId, movementId))
+}
+
+export type MovementListView = Page<MovementInstallmentItem> & {
   statusCounts: StatusCounts
   totals: FilterTotals
   summaryTotals: SummaryTotals
@@ -449,66 +600,75 @@ const ZERO_SUMMARY_TOTALS: SummaryTotals = {
   expense: { arsCents: 0, usdCents: 0 },
 }
 
-function buildInstStatsCte(
+type RawInstallmentViewRow = Omit<
+  MovementInstallmentItem,
+  "totalInstallments" | "paidInstallmentsCount" | "tags"
+>
+
+async function attachInstallmentRowMeta(
   tx: Tx,
   userId: string,
-  today: IsoDate,
-  baseWhere: SQL | undefined,
-  cteName: string,
-) {
-  return tx.$with(cteName).as(
+  rows: RawInstallmentViewRow[],
+): Promise<MovementInstallmentItem[]> {
+  if (rows.length === 0) return []
+  const movementIds = [...new Set(rows.map((r) => r.movementId))]
+
+  const [countsRows, tagRows] = await Promise.all([
     tx
       .select({
         movementId: installment.movementId,
-        pendingCount: sql<number>`count(*) filter (where ${installment.paid} = false)`.as(
-          "pending_count",
-        ),
-        overdueCount:
-          sql<number>`count(*) filter (where ${installment.paid} = false and ${installment.dueDate} < ${today})`.as(
-            "overdue_count",
-          ),
-        earliestUnpaidDue:
-          sql<string | null>`min(${installment.dueDate}) filter (where ${installment.paid} = false)`.as(
-            "earliest_unpaid_due",
-          ),
+        totalInstallments: sql<number>`count(*)::int`,
+        paidInstallmentsCount: sql<number>`count(*) filter (where ${installment.paid} = true)::int`,
       })
       .from(installment)
-      .where(
-        and(
-          eq(installment.userId, userId),
-          inArray(
-            installment.movementId,
-            tx.select({ id: movement.id }).from(movement).where(baseWhere),
-          ),
-        ),
-      )
+      .where(and(eq(installment.userId, userId), inArray(installment.movementId, movementIds)))
       .groupBy(installment.movementId),
-  )
-}
+    tx
+      .select({
+        movementId: movementTag.movementId,
+        id: tag.id,
+        name: tag.name,
+        color: tag.color,
+      })
+      .from(movementTag)
+      .innerJoin(tag, and(eq(tag.id, movementTag.tagId), eq(tag.userId, movementTag.userId)))
+      .where(and(eq(movementTag.userId, userId), inArray(movementTag.movementId, movementIds)))
+      .orderBy(asc(tag.name)),
+  ])
 
-function statusConditionFor(
-  stats: { pendingCount: unknown; overdueCount: unknown },
-  status: MovementQuery["status"],
-): SQL | undefined {
-  if (status === "paid") return sql`coalesce(${stats.pendingCount}, 0) = 0`
-  if (status === "overdue") return sql`coalesce(${stats.overdueCount}, 0) > 0`
-  if (status === "pending") {
-    return sql`coalesce(${stats.pendingCount}, 0) > 0 and coalesce(${stats.overdueCount}, 0) = 0`
+  const countsByMovement = new Map(
+    countsRows.map((c) => [
+      c.movementId,
+      { total: c.totalInstallments, paid: c.paidInstallmentsCount },
+    ]),
+  )
+  const tagsByMovement = new Map<string, TagSummary[]>()
+  for (const row of tagRows) {
+    const list = tagsByMovement.get(row.movementId) ?? []
+    list.push({ id: row.id, name: row.name, color: row.color })
+    tagsByMovement.set(row.movementId, list)
   }
-  return undefined
+
+  return rows.map((row) => {
+    const meta = countsByMovement.get(row.movementId)
+    return {
+      ...row,
+      totalInstallments: meta?.total ?? 1,
+      paidInstallmentsCount: meta?.paid ?? (row.paid ? 1 : 0),
+      tags: tagsByMovement.get(row.movementId) ?? [],
+    }
+  })
 }
 
 /**
  * Consulta compartida de /movimientos (y la carga incremental móvil):
- * resuelve en SQL los conteos por estado (antes del filtro de estado, para que
- * las pastillas conserven sus números al cambiar de estado), los totales por
- * estado de cuota y moneda (respetando lo percibido), el resumen de
- * ingresos/gastos sobre los filtros activos sin restringir por tipo, el
- * ordenamiento (`due`, `date`, `amount`, etc.) y la paginación (`LIMIT`/`OFFSET`),
- * trayendo a Node sólo las cuotas de la página actual.
- *
- * `includeTotals: false` saltea la suma de cuotas por estado y el resumen:
- * "Cargar más" sólo necesita la página siguiente y cuántas hay, no los totales.
+ * opera a nivel de **cuota** (`installment` unido a `movement`). Resuelve en
+ * SQL los conteos por estado (antes del filtro de estado, para que las
+ * pastillas conserven sus números al cambiar de estado), los totales por
+ * estado de cuota y moneda, el resumen de ingresos/gastos sobre los filtros
+ * activos sin restringir por tipo, el ordenamiento determinístico y la
+ * paginación (`LIMIT`/`OFFSET`), trayendo a Node sólo las cuotas de la página
+ * actual.
  */
 export async function selectMovementsView(
   tx: Tx,
@@ -523,7 +683,7 @@ export async function selectMovementsView(
 ): Promise<MovementListView> {
   const filterParams = movementFiltersFromQuery(query)
   const baseConditions = [
-    ...movementConditions(userId, {
+    ...installmentViewConditions(userId, {
       ...(kind === "all" ? {} : { kind }),
       ...filterParams,
     }),
@@ -531,58 +691,48 @@ export async function selectMovementsView(
   ]
   const baseWhere = and(...baseConditions)
 
-  // Sólo las cuotas de los movimientos que pasan el filtro, no todas las
-  // del usuario: con años de historia, agrupar todo era lo que más pesaba.
-  const instStats = buildInstStatsCte(tx, userId, today, baseWhere, "inst_stats")
+  const statusFilter = installmentStatusCondition(query.status, today)
 
   const summaryBaseConditions =
     kind === "all"
       ? baseConditions
-      : [...movementConditions(userId, filterParams), inArray(movement.kind, ["income", "expense"])]
-  const summaryBaseWhere = and(...summaryBaseConditions)
+      : [
+          ...installmentViewConditions(userId, filterParams),
+          inArray(movement.kind, ["income", "expense"]),
+        ]
+  const summaryWhere = statusFilter
+    ? and(...summaryBaseConditions, statusFilter)
+    : and(...summaryBaseConditions)
 
   const countsPromise = tx
-    .with(instStats)
     .select({
       all: sql<number>`count(*)::int`,
-      overdue: sql<number>`count(*) filter (where coalesce(${instStats.overdueCount}, 0) > 0)::int`,
-      pending: sql<number>`count(*) filter (where coalesce(${instStats.pendingCount}, 0) > 0 and coalesce(${instStats.overdueCount}, 0) = 0)::int`,
-      paid: sql<number>`count(*) filter (where coalesce(${instStats.pendingCount}, 0) = 0)::int`,
+      overdue: sql<number>`count(*) filter (where ${installment.paid} = false and ${installment.dueDate} < ${today})::int`,
+      pending: sql<number>`count(*) filter (where ${installment.paid} = false and ${installment.dueDate} >= ${today})::int`,
+      paid: sql<number>`count(*) filter (where ${installment.paid} = true)::int`,
     })
-    .from(movement)
-    .leftJoin(instStats, eq(instStats.movementId, movement.id))
+    .from(installment)
+    .innerJoin(
+      movement,
+      and(eq(movement.id, installment.movementId), eq(movement.userId, installment.userId)),
+    )
     .where(baseWhere)
 
-  const summaryPromise = (() => {
-    if (!includeSummaryTotals) return Promise.resolve(null)
-    if (query.status === "all") {
-      return tx
+  const summaryPromise = includeSummaryTotals
+    ? tx
         .select({
-          incomeArs: sql<string>`coalesce(sum(${movement.amountCents}) filter (where ${movement.kind} = 'income' and ${movement.currency} = 'ARS'), 0)`,
-          incomeUsd: sql<string>`coalesce(sum(${movement.amountCents}) filter (where ${movement.kind} = 'income' and ${movement.currency} = 'USD'), 0)`,
-          expenseArs: sql<string>`coalesce(sum(${movement.amountCents}) filter (where ${movement.kind} = 'expense' and ${movement.currency} = 'ARS'), 0)`,
-          expenseUsd: sql<string>`coalesce(sum(${movement.amountCents}) filter (where ${movement.kind} = 'expense' and ${movement.currency} = 'USD'), 0)`,
+          incomeArs: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.kind} = 'income' and ${movement.currency} = 'ARS'), 0)`,
+          incomeUsd: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.kind} = 'income' and ${movement.currency} = 'USD'), 0)`,
+          expenseArs: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.kind} = 'expense' and ${movement.currency} = 'ARS'), 0)`,
+          expenseUsd: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.kind} = 'expense' and ${movement.currency} = 'USD'), 0)`,
         })
-        .from(movement)
-        .where(summaryBaseWhere)
-    }
-    const stats =
-      kind === "all"
-        ? instStats
-        : buildInstStatsCte(tx, userId, today, summaryBaseWhere, "summary_inst_stats")
-    const statusSql = statusConditionFor(stats, query.status)!
-    return tx
-      .with(stats)
-      .select({
-        incomeArs: sql<string>`coalesce(sum(${movement.amountCents}) filter (where ${movement.kind} = 'income' and ${movement.currency} = 'ARS'), 0)`,
-        incomeUsd: sql<string>`coalesce(sum(${movement.amountCents}) filter (where ${movement.kind} = 'income' and ${movement.currency} = 'USD'), 0)`,
-        expenseArs: sql<string>`coalesce(sum(${movement.amountCents}) filter (where ${movement.kind} = 'expense' and ${movement.currency} = 'ARS'), 0)`,
-        expenseUsd: sql<string>`coalesce(sum(${movement.amountCents}) filter (where ${movement.kind} = 'expense' and ${movement.currency} = 'USD'), 0)`,
-      })
-      .from(movement)
-      .leftJoin(stats, eq(stats.movementId, movement.id))
-      .where(and(...summaryBaseConditions, statusSql))
-  })()
+        .from(installment)
+        .innerJoin(
+          movement,
+          and(eq(movement.id, installment.movementId), eq(movement.userId, installment.userId)),
+        )
+        .where(summaryWhere)
+    : Promise.resolve(null)
 
   const [[countsRow], summaryRows] = await Promise.all([countsPromise, summaryPromise])
   const summaryRow = summaryRows?.[0]
@@ -622,59 +772,69 @@ export async function selectMovementsView(
     }
   }
 
-  const filteredConditions = [...baseConditions]
-  const statusFilter = statusConditionFor(instStats, query.status)
-  if (statusFilter) filteredConditions.push(statusFilter)
-  const filteredWhere = and(...filteredConditions)
+  const filteredWhere = statusFilter ? and(...baseConditions, statusFilter) : baseWhere
 
-  const totalsPromise = (() => {
-    if (!includeTotals) return Promise.resolve(null)
-    let totalsQuery = tx
-      .with(instStats)
-      .select({
-        pendingArs: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.currency} = 'ARS' and ${installment.paid} = false and ${installment.dueDate} >= ${today}), 0)`,
-        pendingUsd: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.currency} = 'USD' and ${installment.paid} = false and ${installment.dueDate} >= ${today}), 0)`,
-        overdueArs: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.currency} = 'ARS' and ${installment.paid} = false and ${installment.dueDate} < ${today}), 0)`,
-        overdueUsd: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.currency} = 'USD' and ${installment.paid} = false and ${installment.dueDate} < ${today}), 0)`,
-        paidArs: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.currency} = 'ARS' and ${installment.paid} = true), 0)`,
-        paidUsd: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.currency} = 'USD' and ${installment.paid} = true), 0)`,
-      })
-      .from(movement)
-      .innerJoin(
-        installment,
-        and(eq(installment.movementId, movement.id), eq(installment.userId, userId)),
-      )
-      .$dynamic()
-    // Con estado "todos" el filtro no mira `inst_stats`: Postgres ni
-    // ejecuta un CTE que nadie referencia.
-    if (query.status !== "all") {
-      totalsQuery = totalsQuery.leftJoin(instStats, eq(instStats.movementId, movement.id))
-    }
-    return totalsQuery.where(filteredWhere)
-  })()
+  const totalsPromise = includeTotals
+    ? tx
+        .select({
+          pendingArs: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.currency} = 'ARS' and ${installment.paid} = false and ${installment.dueDate} >= ${today}), 0)`,
+          pendingUsd: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.currency} = 'USD' and ${installment.paid} = false and ${installment.dueDate} >= ${today}), 0)`,
+          overdueArs: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.currency} = 'ARS' and ${installment.paid} = false and ${installment.dueDate} < ${today}), 0)`,
+          overdueUsd: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.currency} = 'USD' and ${installment.paid} = false and ${installment.dueDate} < ${today}), 0)`,
+          paidArs: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.currency} = 'ARS' and ${installment.paid} = true), 0)`,
+          paidUsd: sql<string>`coalesce(sum(${installment.amountCents}) filter (where ${movement.currency} = 'USD' and ${installment.paid} = true), 0)`,
+        })
+        .from(installment)
+        .innerJoin(
+          movement,
+          and(eq(movement.id, installment.movementId), eq(movement.userId, installment.userId)),
+        )
+        .where(filteredWhere)
+    : Promise.resolve(null)
 
-  const orderBy = movementOrderBy(query, instStats.earliestUnpaidDue)
+  const orderBy = installmentOrderBy(query)
 
   let rowsQuery = tx
-    .with(instStats)
-    .select(MOVEMENT_LIST_COLS)
-    .from(movement)
-    .leftJoin(instStats, eq(instStats.movementId, movement.id))
+    .select({
+      installmentId: installment.id,
+      number: installment.number,
+      amountCents: installment.amountCents,
+      dueDate: installment.dueDate,
+      paid: installment.paid,
+      paidDate: installment.paidDate,
+      statementId: installment.statementId,
+      statementPeriod: cardStatement.period,
+      movementId: movement.id,
+      kind: movement.kind,
+      description: movement.description,
+      categoryId: movement.categoryId,
+      date: movement.date,
+      currency: movement.currency,
+      movementAmountCents: movement.amountCents,
+      creditCardId: movement.creditCardId,
+    })
+    .from(installment)
+    .innerJoin(
+      movement,
+      and(eq(movement.id, installment.movementId), eq(movement.userId, installment.userId)),
+    )
+    .leftJoin(cardStatement, eq(installment.statementId, cardStatement.id))
     .$dynamic()
-  // La categoría sólo hace falta para ordenar por su nombre.
+
   if (query.sort === "category") {
     rowsQuery = rowsQuery.leftJoin(
       category,
       and(eq(category.id, movement.categoryId), eq(category.userId, movement.userId)),
     )
   }
+
   const rowsPromise = rowsQuery
     .where(filteredWhere)
     .orderBy(...orderBy)
     .limit(PAGE_SIZE)
     .offset((current - 1) * PAGE_SIZE)
 
-  const [totalsRows, movementRows] = await Promise.all([totalsPromise, rowsPromise])
+  const [totalsRows, rawRows] = await Promise.all([totalsPromise, rowsPromise])
   const totalsRow = totalsRows?.[0]
   const totals: FilterTotals = includeTotals
     ? {
@@ -693,7 +853,7 @@ export async function selectMovementsView(
       }
     : ZERO_TOTALS
 
-  const items = await conCuotasParaVista(tx, userId, movementRows)
+  const items = await attachInstallmentRowMeta(tx, userId, rawRows)
 
   return {
     items,

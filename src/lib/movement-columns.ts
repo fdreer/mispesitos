@@ -5,11 +5,10 @@ export type MovementKind = MovementKindFilter
 
 export type ColumnId =
   | "date"
+  | "effectiveDate"
   | "description"
   | "category"
   | "paymentMethod"
-  | "installments"
-  | "nextDue"
   | "amount"
   | "status"
 
@@ -28,26 +27,21 @@ export type ColumnDef = {
 const ALL_KINDS: readonly MovementKind[] = ["all", "income", "expense"]
 
 /**
- * Columnas de la tabla de movimientos (escritorio). El chevron y las acciones
- * no están acá: son fijas, no se reordenan ni se ocultan.
- *
- * "Cuotas" y "Próx. vencimiento" arrancan ocultas: mientras lo estén, su dato
- * vuelve como subtítulo de la descripción, que es como se leía antes.
+ * Columnas de la tabla de movimientos (escritorio, 1 cuota = 1 fila).
+ * Las acciones no están acá: son fijas a la derecha, no se reordenan ni se ocultan.
  */
 export const MOVEMENT_COLUMNS: readonly ColumnDef[] = [
-  { id: "date", label: "Fecha", defaultWidth: 112, minWidth: 88, sortKey: "date", align: "left", kinds: ALL_KINDS, defaultVisible: true },
-  { id: "description", label: "Descripción", defaultWidth: 280, minWidth: 140, sortKey: "description", align: "left", kinds: ALL_KINDS, defaultVisible: true },
-  { id: "category", label: "Categoría", defaultWidth: 180, minWidth: 110, sortKey: "category", align: "left", kinds: ALL_KINDS, defaultVisible: true },
-  { id: "paymentMethod", label: "Medio de pago", defaultWidth: 150, minWidth: 100, align: "left", kinds: ["all", "expense"], defaultVisible: true },
-  { id: "installments", label: "Cuotas", defaultWidth: 96, minWidth: 72, align: "left", kinds: ALL_KINDS, defaultVisible: false },
-  { id: "nextDue", label: "Próx. vencimiento", defaultWidth: 170, minWidth: 120, sortKey: "due", align: "left", kinds: ALL_KINDS, defaultVisible: false },
-  { id: "amount", label: "Importe", defaultWidth: 140, minWidth: 96, sortKey: "amount", align: "right", kinds: ALL_KINDS, defaultVisible: true },
-  { id: "status", label: "Estado", defaultWidth: 150, minWidth: 110, sortKey: "due", align: "left", kinds: ALL_KINDS, defaultVisible: true },
+  { id: "date", label: "Operación", defaultWidth: 92, minWidth: 82, sortKey: "date", align: "left", kinds: ALL_KINDS, defaultVisible: true },
+  { id: "effectiveDate", label: "Pago / Vto.", defaultWidth: 134, minWidth: 108, sortKey: "effectiveDate", align: "left", kinds: ALL_KINDS, defaultVisible: true },
+  { id: "description", label: "Descripción", defaultWidth: 215, minWidth: 130, sortKey: "description", align: "left", kinds: ALL_KINDS, defaultVisible: true },
+  { id: "category", label: "Categoría", defaultWidth: 135, minWidth: 100, sortKey: "category", align: "left", kinds: ALL_KINDS, defaultVisible: true },
+  { id: "paymentMethod", label: "Medio de pago", defaultWidth: 122, minWidth: 92, align: "left", kinds: ["all", "expense"], defaultVisible: true },
+  { id: "amount", label: "Importe", defaultWidth: 116, minWidth: 88, sortKey: "amount", align: "right", kinds: ALL_KINDS, defaultVisible: true },
+  { id: "status", label: "Estado", defaultWidth: 104, minWidth: 92, sortKey: "due", align: "left", kinds: ALL_KINDS, defaultVisible: true },
 ]
 
-/** Ancho fijo del chevron y mínimo de la columna de acciones. */
-export const CHEVRON_WIDTH = 32
-export const ACTIONS_MIN_WIDTH = 120
+/** Ancho mínimo de la columna de acciones. */
+export const ACTIONS_MIN_WIDTH = 100
 export const MAX_COLUMN_WIDTH = 640
 
 export function columnsForKind(kind: MovementKind): ColumnDef[] {

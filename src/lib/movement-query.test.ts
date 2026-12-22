@@ -23,7 +23,7 @@ describe("parseMovementQuery", () => {
       status: "all",
       from: "",
       to: "",
-      dateField: "date",
+      dateField: "effective",
       minCents: null,
       maxCents: null,
       sort: "date",
@@ -32,10 +32,10 @@ describe("parseMovementQuery", () => {
     })
   })
 
-  it("usa vencimiento por defecto en egresos y fecha en ingresos y todos", () => {
+  it("usa vencimiento por defecto en egresos y pago/vencimiento en ingresos y todos", () => {
     expect(parseMovementQuery({}, defaultSortForKind("expense")).sort).toBe("due")
-    expect(parseMovementQuery({}, defaultSortForKind("income")).sort).toBe("date")
-    expect(parseMovementQuery({}, defaultSortForKind("all")).sort).toBe("date")
+    expect(parseMovementQuery({}, defaultSortForKind("income")).sort).toBe("effectiveDate")
+    expect(parseMovementQuery({}, defaultSortForKind("all")).sort).toBe("effectiveDate")
   })
 
   it("lee los filtros que vienen bien, incluyendo múltiples categorías, tarjeta, importes y orden", () => {
@@ -62,7 +62,7 @@ describe("parseMovementQuery", () => {
       status: "overdue",
       from: "2026-01-01",
       to: "2026-12-31",
-      dateField: "date",
+      dateField: "effective",
       minCents: 100_000,
       maxCents: 250_050,
       sort: "amount",
@@ -250,13 +250,24 @@ describe("buildMovementHref", () => {
     )
   })
 
-  it("serializa por=pago sólo cuando hay fechas y conserva parámetros extra", () => {
+  it("serializa por=pago y por=operacion sólo cuando hay fechas y conserva parámetros extra", () => {
     expect(
       buildMovementHref("/egresos", vacia, { from: "2026-10-01", to: "2026-10-31", dateField: "paid" }, "due"),
     ).toBe("/egresos?from=2026-10-01&to=2026-10-31&por=pago")
 
+    expect(
+      buildMovementHref("/egresos", vacia, { from: "2026-10-01", to: "2026-10-31", dateField: "date" }, "due"),
+    ).toBe("/egresos?from=2026-10-01&to=2026-10-31&por=operacion")
+
+    expect(
+      buildMovementHref("/egresos", vacia, { from: "2026-10-01", to: "2026-10-31", dateField: "effective" }, "due"),
+    ).toBe("/egresos?from=2026-10-01&to=2026-10-31")
+
     expect(buildMovementHref("/egresos", vacia, { dateField: "paid" }, "due")).toBe("/egresos")
-    expect(parseMovementQuery({ por: "pago" }).dateField).toBe("date")
+    expect(parseMovementQuery({ por: "pago" }).dateField).toBe("effective")
+    expect(parseMovementQuery({ from: "2026-10-01", por: "operacion" }).dateField).toBe("date")
+    expect(parseMovementQuery({ from: "2026-10-01", por: "pago" }).dateField).toBe("paid")
+    expect(parseMovementQuery({ from: "2026-10-01" }).dateField).toBe("effective")
 
     expect(
       buildMovementHref(

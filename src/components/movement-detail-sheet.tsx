@@ -6,43 +6,52 @@ import { CreditCard, Pencil, Trash2 } from "lucide-react"
 import { CategoryIconTile } from "@/components/category-icon-tile"
 import { InstallmentPaidButton } from "@/components/installment-paid-button"
 import { InstallmentRows } from "@/components/installment-rows"
-import { MovementStatusBadge } from "@/components/movement-cells"
-import { PayNextButton } from "@/components/movement-row-actions"
+import { InstallmentStatusBadge, MovementStatusBadge } from "@/components/movement-cells"
+import { MovementSheetContent } from "@/components/movement-form-dialog"
+import { PayInstallmentButton } from "@/components/movement-row-actions"
 import { TagBadges } from "@/components/tag-badges"
 import { Button } from "@/components/ui/button"
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Skeleton } from "@/components/ui/skeleton"
 import { formatPeriod } from "@/lib/cards"
 import type { CategoryLabel } from "@/lib/category-tree"
 import { formatIsoForDisplay, type IsoDate } from "@/lib/dates"
-import { nextUnpaidInstallment } from "@/lib/installments"
-import { formatSignedMoney } from "@/lib/money"
+import { formatMoney, formatSignedMoney } from "@/lib/money"
 import { assertCurrency, assertInstallmentMovementKind } from "@/lib/movement-asserts"
+import { installmentStatus } from "@/lib/movement-list-view"
 import { summarizeMovementStatus } from "@/lib/movement-status"
 import { cn } from "@/lib/utils"
-import type { Category, MovementListItem } from "@/server/queries"
+import type {
+  Category,
+  MovementInstallmentItem,
+  MovementListItem,
+} from "@/server/queries"
 
 type Props = {
-  movement: MovementListItem | null
+  item: MovementInstallmentItem | null
+  detail: MovementListItem | null
+  detailLoading?: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   categoryLabel: Map<string, CategoryLabel>
   categoryById: Map<string, Category>
   cardNameById: Map<string, string>
   today: IsoDate
-  onEdit: (movement: MovementListItem, kind: "income" | "expense") => void
-  onDelete: (movement: MovementListItem) => void
+  onEdit: (item: MovementInstallmentItem, kind: "income" | "expense") => void
+  onDelete: (item: MovementInstallmentItem) => void
   deleting?: boolean
 }
 
 export function MovementDetailSheet({
-  movement,
+  item,
+  detail,
+  detailLoading = false,
   open,
   onOpenChange,
   categoryLabel,
@@ -53,49 +62,55 @@ export function MovementDetailSheet({
   onDelete,
   deleting = false,
 }: Props) {
-  if (!movement) return null
+  if (!item) return null
 
-  const kind = assertInstallmentMovementKind(movement.kind)
-  const currency = assertCurrency(movement.currency)
-  const summary = summarizeMovementStatus(movement.installments, today)
-  const catLabel = movement.categoryId ? categoryLabel.get(movement.categoryId) : undefined
-  const cat = movement.categoryId ? categoryById.get(movement.categoryId) : undefined
+  const kind = assertInstallmentMovementKind(item.kind)
+  const currency = assertCurrency(item.currency)
+  const catLabel = item.categoryId ? categoryLabel.get(item.categoryId) : undefined
+  const cat = item.categoryId ? categoryById.get(item.categoryId) : undefined
   const parentCat = cat?.parentId ? categoryById.get(cat.parentId) : undefined
-  const cardName = movement.creditCardId ? cardNameById.get(movement.creditCardId) : undefined
+  const cardName = item.creditCardId ? cardNameById.get(item.creditCardId) : undefined
   const categoryText = catLabel
     ? catLabel.parentName
       ? `${catLabel.parentName} › ${catLabel.name}`
       : catLabel.name
     : "Sin categoría"
 
-  const nextUnpaid = nextUnpaidInstallment(movement.installments)
-  const single = movement.installments.length === 1 ? movement.installments[0] : null
-  const periods = [
-    ...new Set(
-      movement.installments
-        .filter((i) => i.statementPeriod)
-        .map((i) => i.statementPeriod as string),
-    ),
-  ]
-  const payNextLabel =
-    kind === "income"
-      ? movement.installments.length > 1
-        ? "Cobrar próxima cuota"
-        : "Cobrar"
-      : movement.installments.length > 1
-        ? "Pagar próxima cuota"
-        : "Pagar"
+  const installments = detail?.installments ?? null
+  const activeInstallment =
+    installments?.find((i) => i.id === item.installmentId) ?? {
+      id: item.installmentId,
+      movementId: item.movementId,
+      number: item.number,
+      amountCents: item.amountCents,
+      dueDate: item.dueDate,
+      paid: item.paid,
+      paidDate: item.paidDate,
+      statementId: item.statementId,
+      statementPeriod: item.statementPeriod,
+    }
+
+  const totalInstallments = installments?.length ?? item.totalInstallments
+  const paidCount = installments
+    ? installments.filter((i) => i.paid).length
+    : item.paidInstallmentsCount
+  const progressPct = totalInstallments > 0 ? Math.round((paidCount / totalInstallments) * 100) : 0
+  const selectedStatus = installmentStatus(activeInstallment, today)
+  const movementSummary = installments
+    ? summarizeMovementStatus(installments, today)
+    : null
+
+  const paidWordPlural = kind === "income" ? "cobradas" : "pagadas"
+  const paidWordSingular = kind === "income" ? "Cobrada" : "Pagada"
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       {open && (
-        <SheetContent
-          side="bottom"
-          className="group/sheet flex max-h-[88dvh] flex-col gap-0 rounded-t-2xl border-t border-foreground/[0.08] p-0 sm:inset-x-auto sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2"
-        >
-          <div data-sheet-handle="" className="shrink-0 touch-none select-none px-4 pt-3 pb-3">
-            <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-foreground/15" />
-            <SheetHeader className="p-0 pr-8">
+        <MovementSheetContent className="sm:max-w-lg">
+          {/* Bloque 1: Encabezado (operación completa) */}
+          <div data-sheet-handle="" className="shrink-0 touch-none select-none px-5 pt-3 pb-3 sm:pt-5">
+            <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-foreground/15 sm:hidden" />
+            <DialogHeader className="p-0 pr-8 text-left">
               <div className="flex items-start gap-3">
                 <CategoryIconTile
                   icon={cat?.icon ?? parentCat?.icon}
@@ -103,37 +118,58 @@ export function MovementDetailSheet({
                   kind={kind}
                 />
                 <div className="min-w-0 flex-1">
-                  <SheetTitle className="truncate text-base font-semibold text-paper">
-                    {movement.description}
-                  </SheetTitle>
-                  <SheetDescription className="truncate text-xs">
+                  <DialogTitle className="truncate text-base font-semibold text-paper">
+                    {item.description}
+                  </DialogTitle>
+                  <DialogDescription className="truncate text-xs">
                     {categoryText}
-                  </SheetDescription>
+                  </DialogDescription>
                 </div>
               </div>
-              <p
-                className={cn(
-                  "pt-2 text-2xl font-semibold tracking-tight tabular-nums",
-                  kind === "income" ? "text-pulse-green" : "text-paper",
+
+              <div className="pt-2.5">
+                <p
+                  className={cn(
+                    "text-2xl font-semibold tracking-tight tabular-nums",
+                    kind === "income" ? "text-pulse-green" : "text-paper",
+                  )}
+                >
+                  {formatSignedMoney(
+                    item.movementAmountCents,
+                    currency,
+                    kind === "income" ? "+" : "-",
+                  )}
+                </p>
+                {totalInstallments > 1 && (
+                  <div className="mt-1.5 flex items-center gap-2.5">
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {totalInstallments} cuotas · {paidCount}/{totalInstallments} {paidWordPlural}
+                    </span>
+                    <span
+                      aria-hidden
+                      className="h-1.5 w-20 overflow-hidden rounded-full bg-foreground/10"
+                    >
+                      <span
+                        className={cn(
+                          "block h-full rounded-full transition-all",
+                          paidCount === totalInstallments ? "bg-pulse-green" : "bg-primary",
+                        )}
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </span>
+                  </div>
                 )}
-              >
-                {formatSignedMoney(movement.amountCents, currency, kind === "income" ? "+" : "-")}
-              </p>
-            </SheetHeader>
+              </div>
+            </DialogHeader>
           </div>
 
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 pb-4">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-4">
+            {/* Metadatos de la operación */}
             <dl className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-foreground/[0.02] text-sm">
               <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                <dt className="text-muted-foreground">Fecha</dt>
+                <dt className="text-muted-foreground">Fecha de operación</dt>
                 <dd className="font-medium text-foreground tabular-nums">
-                  {formatIsoForDisplay(movement.date)}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                <dt className="text-muted-foreground">Estado</dt>
-                <dd>
-                  <MovementStatusBadge {...summary} />
+                  {formatIsoForDisplay(item.date)}
                 </dd>
               </div>
               {(kind === "expense" || cardName) && (
@@ -151,83 +187,190 @@ export function MovementDetailSheet({
                   </dd>
                 </div>
               )}
-              {movement.tags.length > 0 && (
+              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                <dt className="text-muted-foreground">Estado general</dt>
+                <dd>
+                  {movementSummary ? (
+                    <MovementStatusBadge {...movementSummary} />
+                  ) : (
+                    <InstallmentStatusBadge status={selectedStatus} kind={kind} />
+                  )}
+                </dd>
+              </div>
+              {item.tags.length > 0 && (
                 <div className="flex items-start justify-between gap-3 px-3.5 py-2.5">
                   <dt className="shrink-0 pt-0.5 text-muted-foreground">Etiquetas</dt>
                   <dd className="flex justify-end">
-                    <TagBadges tags={movement.tags} className="justify-end" />
+                    <TagBadges tags={item.tags} className="justify-end" />
                   </dd>
                 </div>
               )}
             </dl>
 
-            {movement.installments.length > 1 ? (
-              <div className="space-y-2.5">
+            {/* Bloque 2: Cuota seleccionada */}
+            {totalInstallments > 1 ? (
+              <section
+                aria-label={`Cuota ${activeInstallment.number} de ${totalInstallments}`}
+                className="space-y-2.5 rounded-xl border border-primary/25 bg-primary/[0.04] p-3.5"
+              >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-medium text-muted-foreground">
-                    Cuotas ({movement.installments.filter((i) => i.paid).length}/
-                    {movement.installments.length})
-                  </h3>
-                  {nextUnpaid && !movement.creditCardId && (
-                    <PayNextButton movement={movement} kind={kind} label={payNextLabel} />
-                  )}
-                </div>
-                <InstallmentRows
-                  rows={movement.installments}
-                  currency={currency}
-                  today={today}
-                  description={movement.description}
-                  kind={kind}
-                  cardId={movement.creditCardId}
-                />
-              </div>
-            ) : single ? (
-              !movement.creditCardId ? (
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-foreground/[0.02] px-3.5 py-2.5">
-                  <span className="text-sm text-muted-foreground">
-                    {single.paid
-                      ? `${kind === "income" ? "Cobrado" : "Pagado"}${single.paidDate ? ` el ${formatIsoForDisplay(single.paidDate)}` : ""}`
-                      : `Vence ${formatIsoForDisplay(single.dueDate)}`}
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-paper tabular-nums">
+                      Cuota {activeInstallment.number}/{totalInstallments}
+                    </span>
+                    <InstallmentStatusBadge status={selectedStatus} kind={kind} />
+                  </div>
+                  <span className="text-base font-semibold text-paper tabular-nums">
+                    {formatMoney(activeInstallment.amountCents, currency)}
                   </span>
-                  {nextUnpaid ? (
-                    <PayNextButton movement={movement} kind={kind} label={payNextLabel} />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="space-y-0.5 tabular-nums">
+                    <p
+                      className={cn(
+                        selectedStatus === "overdue"
+                          ? "font-medium text-coral-red"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      {selectedStatus === "overdue" ? "Venció" : "Vence"}{" "}
+                      {formatIsoForDisplay(activeInstallment.dueDate)}
+                    </p>
+                    {activeInstallment.paid && activeInstallment.paidDate && (
+                      <p className="text-foreground">
+                        {paidWordSingular} el {formatIsoForDisplay(activeInstallment.paidDate)}
+                      </p>
+                    )}
+                  </div>
+
+                  {item.creditCardId ? (
+                    activeInstallment.statementPeriod && (
+                      <Link
+                        href={`/tarjetas/${item.creditCardId}?periodo=${activeInstallment.statementPeriod}`}
+                        onClick={() => onOpenChange(false)}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                      >
+                        <CreditCard className="size-3.5" aria-hidden />
+                        Resumen {formatPeriod(activeInstallment.statementPeriod)}
+                      </Link>
+                    )
+                  ) : !activeInstallment.paid ? (
+                    <PayInstallmentButton
+                      installmentId={activeInstallment.id}
+                      number={activeInstallment.number}
+                      totalInstallments={totalInstallments}
+                      paid={activeInstallment.paid}
+                      creditCardId={item.creditCardId}
+                      description={item.description}
+                      kind={kind}
+                    />
                   ) : (
                     <InstallmentPaidButton
-                      id={single.id}
-                      paid={single.paid}
-                      paidDate={single.paidDate}
+                      id={activeInstallment.id}
+                      paid={activeInstallment.paid}
+                      paidDate={activeInstallment.paidDate}
                       today={today}
-                      number={single.number}
-                      description={movement.description}
+                      number={activeInstallment.number}
+                      description={item.description}
                       kind={kind}
                     />
                   )}
                 </div>
-              ) : (
-                periods.length > 0 && (
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-foreground/[0.02] px-3.5 py-2.5 text-sm">
-                    <span className="text-muted-foreground">Se paga con el resumen</span>
-                    <Link
-                      href={`/tarjetas/${movement.creditCardId}?periodo=${periods[0]}`}
-                      onClick={() => onOpenChange(false)}
-                      className="font-medium underline underline-offset-2 hover:text-foreground"
-                    >
-                      Resumen {formatPeriod(periods[0])}
-                    </Link>
-                  </div>
-                )
+              </section>
+            ) : !item.creditCardId ? (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-foreground/[0.02] px-3.5 py-2.5">
+                <span
+                  className={cn(
+                    "text-sm tabular-nums",
+                    selectedStatus === "overdue" ? "font-medium text-coral-red" : "text-muted-foreground",
+                  )}
+                >
+                  {activeInstallment.paid
+                    ? `${paidWordSingular}${activeInstallment.paidDate ? ` el ${formatIsoForDisplay(activeInstallment.paidDate)}` : ""}`
+                    : `${selectedStatus === "overdue" ? "Venció" : "Vence"} ${formatIsoForDisplay(activeInstallment.dueDate)}`}
+                </span>
+                {!activeInstallment.paid ? (
+                  <PayInstallmentButton
+                    installmentId={activeInstallment.id}
+                    number={activeInstallment.number}
+                    totalInstallments={1}
+                    paid={activeInstallment.paid}
+                    creditCardId={item.creditCardId}
+                    description={item.description}
+                    kind={kind}
+                  />
+                ) : (
+                  <InstallmentPaidButton
+                    id={activeInstallment.id}
+                    paid={activeInstallment.paid}
+                    paidDate={activeInstallment.paidDate}
+                    today={today}
+                    number={activeInstallment.number}
+                    description={item.description}
+                    kind={kind}
+                  />
+                )}
+              </div>
+            ) : (
+              activeInstallment.statementPeriod && (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-foreground/[0.02] px-3.5 py-2.5 text-sm">
+                  <span className="text-muted-foreground">Se paga con el resumen</span>
+                  <Link
+                    href={`/tarjetas/${item.creditCardId}?periodo=${activeInstallment.statementPeriod}`}
+                    onClick={() => onOpenChange(false)}
+                    className="font-medium underline underline-offset-2 hover:text-foreground"
+                  >
+                    Resumen {formatPeriod(activeInstallment.statementPeriod)}
+                  </Link>
+                </div>
               )
-            ) : null}
+            )}
+
+            {/* Bloque 3: Plan de cuotas (solo si totalInstallments > 1) */}
+            {totalInstallments > 1 && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-medium text-muted-foreground">
+                  Plan de cuotas ({paidCount}/{totalInstallments})
+                </h3>
+                {detailLoading || !installments ? (
+                  <div
+                    aria-busy
+                    aria-label="Cargando plan de cuotas"
+                    className="space-y-2 rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] p-3"
+                  >
+                    {Array.from({ length: Math.min(totalInstallments, 4) }, (_, i) => (
+                      <div key={i} className="flex items-center justify-between gap-3">
+                        <Skeleton className="h-4 w-28 rounded" />
+                        <Skeleton className="h-4 w-20 rounded" />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="max-h-60 overflow-y-auto">
+                    <InstallmentRows
+                      rows={installments}
+                      currency={currency}
+                      today={today}
+                      description={item.description}
+                      kind={kind}
+                      cardId={item.creditCardId}
+                      selectedInstallmentId={item.installmentId}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          <SheetFooter className="mt-0 shrink-0 flex-row gap-2 border-t border-foreground/[0.06] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <DialogFooter className="mt-0 shrink-0 flex-row gap-2 border-t border-foreground/[0.06] px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
             <Button
               type="button"
               variant="outline"
               className="h-10 flex-1 gap-1.5"
               onClick={() => {
                 onOpenChange(false)
-                onEdit(movement, kind)
+                onEdit(item, kind)
               }}
             >
               <Pencil className="size-4" />
@@ -240,15 +383,15 @@ export function MovementDetailSheet({
               disabled={deleting}
               onClick={() => {
                 onOpenChange(false)
-                onDelete(movement)
+                onDelete(item)
               }}
             >
               <Trash2 className="size-4" />
               Eliminar
             </Button>
-          </SheetFooter>
-        </SheetContent>
+          </DialogFooter>
+        </MovementSheetContent>
       )}
-    </Sheet>
+    </Dialog>
   )
 }
