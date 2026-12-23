@@ -27,14 +27,29 @@ export type ApiTokenOwner = { userId: string; tokenId: string; scope: ApiTokenSc
 const usable = (now: Date) =>
   and(isNull(apiToken.revokedAt), or(isNull(apiToken.expiresAt), gt(apiToken.expiresAt, now)))
 
+export type ResolveApiTokenOptions = {
+  now?: Date
+  /**
+   * Programador opcional para ejecutar la actualización best-effort de
+   * `last_used_at` tras enviar la respuesta HTTP (p. ej. `after` de
+   * `next/server`, evitando que un entorno serverless corte la promesa).
+   */
+  schedule?: (task: () => Promise<void>) => void
+}
+
 /**
  * El dueño de un token, o null si no existe, está revocado o vencido, o su
  * dueño tiene el acceso quitado. Una sola consulta con el usuario, y el
  * `last_used_at` se actualiza aparte y sin esperar, como mucho cada cinco
  * minutos.
  */
-export async function resolveApiToken(token: string, now = new Date()): Promise<ApiTokenOwner | null> {
+export async function resolveApiToken(
+  token: string,
+  nowOrOptions: Date | ResolveApiTokenOptions = {},
+): Promise<ApiTokenOwner | null> {
   if (!looksLikeApiToken(token)) return null
+  const now = nowOrOptions instanceof Date ? nowOrOptions : (nowOrOptions.now ?? new Date())
+  const schedule = nowOrOptions instanceof Date ? undefined : nowOrOptions.schedule
   const tokenHash = hashApiToken(token)
 
   const [row] = await db
@@ -54,16 +69,26 @@ export async function resolveApiToken(token: string, now = new Date()): Promise<
 
   if (!row.lastUsedAt || now.getTime() - row.lastUsedAt.getTime() > LAST_USED_THROTTLE_MS) {
     const stale = new Date(now.getTime() - LAST_USED_THROTTLE_MS)
-    void db
-      .update(apiToken)
-      .set({ lastUsedAt: now })
-      .where(
-        and(
-          eq(apiToken.id, row.id),
-          or(isNull(apiToken.lastUsedAt), lt(apiToken.lastUsedAt, stale)),
-        ),
-      )
-      .catch(() => {})
+    const touchLastUsed = async () => {
+      try {
+        await db
+          .update(apiToken)
+          .set({ lastUsedAt: now })
+          .where(
+            and(
+              eq(apiToken.id, row.id),
+              or(isNull(apiToken.lastUsedAt), lt(apiToken.lastUsedAt, stale)),
+            ),
+          )
+      } catch {
+        // Best-effort: `last_used_at` es orientativo.
+      }
+    }
+    if (schedule) {
+      schedule(touchLastUsed)
+    } else {
+      void touchLastUsed()
+    }
   }
 
   return { userId: row.userId, tokenId: row.id, scope: row.scope === "read" ? "read" : "write" }

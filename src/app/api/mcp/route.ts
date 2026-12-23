@@ -1,3 +1,4 @@
+import { after } from "next/server"
 import {
   createMcpHandler,
   hostHeaderValidationResponse,
@@ -112,7 +113,7 @@ async function handle(request: Request): Promise<Response> {
 
   let owner: ApiTokenOwner | null
   try {
-    owner = await resolveApiToken(match[1])
+    owner = await resolveApiToken(match[1], { schedule: after })
   } catch (error) {
     logDbError("mcp.auth", error)
     return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE })

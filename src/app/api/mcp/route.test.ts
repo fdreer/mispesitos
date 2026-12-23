@@ -1,3 +1,4 @@
+import { after } from "next/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("server-only", () => ({}))
@@ -81,15 +82,17 @@ describe("POST /api/mcp — seguridad de frontera (SEC-01, SEC-02, HARD-02)", ()
   })
 
   it("devuelve 500 con Cache-Control: no-store si falla la consulta de token (HARD-02)", async () => {
+    const token = "mp_token_de_prueba_valido_en_formato_1234567890"
     resolveApiTokenMock.mockRejectedValueOnce(new Error("db down"))
     const res = await POST(
       makeRequest({
-        authorization: "Bearer mp_token_de_prueba_valido_en_formato_1234567890",
+        authorization: `Bearer ${token}`,
         "x-forwarded-for": "10.0.0.4",
       }),
     )
     expect(res.status).toBe(500)
     expect(res.headers.get("cache-control")).toBe("no-store")
+    expect(resolveApiTokenMock).toHaveBeenCalledWith(token, { schedule: after })
   })
 
   it("frena con 429 antes de llamar a resolveApiToken tras superar el límite pre-auth por IP (SEC-01)", async () => {
