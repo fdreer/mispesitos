@@ -16,7 +16,6 @@ import {
 } from "@/components/new-movement-button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { todayInAr, type IsoDate } from "@/lib/dates"
-import { pluralize } from "@/lib/movement-list-view"
 import {
   defaultSortForKind,
   hayFiltrosActivos,
@@ -60,18 +59,7 @@ async function MovementScreenBody({
         ? "Todavía no cargaste ningún egreso."
         : "Todavía no cargaste ningún movimiento."
 
-  const headerTitle = (
-    <div>
-      <h1 className="font-heading text-2xl font-semibold tracking-tight text-paper">
-        Movimientos
-      </h1>
-      <p className="text-xs text-muted-foreground tabular-nums">
-        {pluralize(totalCount, "registro", "registros")}
-      </p>
-    </div>
-  )
-
-  const headerAction =
+  const mobileAction =
     kind === "all" ? (
       <QuickAddButton circle />
     ) : (
@@ -102,8 +90,7 @@ async function MovementScreenBody({
         showPaymentMethod={kind !== "income"}
         layout="toolbar"
         searchPlaceholder="Buscar almuerzo, transporte, sueldo..."
-        headerTitle={headerTitle}
-        headerAction={headerAction}
+        mobileAction={mobileAction}
         trailing={trailingDesktop}
         middleSlot={<MovementKindTabs kind={kind} query={query} categories={categories} />}
       />
@@ -170,17 +157,6 @@ async function MovementScreenBody({
 function MovementScreenSkeleton() {
   return (
     <div className="space-y-4" aria-hidden>
-      <div className="flex items-center justify-between gap-3">
-        <div className="space-y-1.5">
-          <Skeleton className="h-7 w-36 rounded-md" />
-          <Skeleton className="h-3.5 w-20 rounded" />
-        </div>
-        <div className="flex items-center gap-2 lg:hidden">
-          <Skeleton className="size-10 rounded-full" />
-          <Skeleton className="size-10 rounded-full" />
-        </div>
-      </div>
-
       <MovementFiltersSkeleton layout="toolbar" />
 
       <Skeleton className="h-9 w-full rounded-full md:max-w-sm" />

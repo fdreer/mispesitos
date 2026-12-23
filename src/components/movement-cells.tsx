@@ -941,8 +941,8 @@ function DescriptionCell({
                   disabled={pending}
                   aria-label={`Editar etiquetas de ${item.description}`}
                   className={cn(
-                    "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring",
-                    open ? "opacity-100" : "opacity-0 group-hover/desc:opacity-100",
+                    "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
+                    open && "bg-foreground/[0.06] text-foreground",
                   )}
                 />
               }
