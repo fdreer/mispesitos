@@ -1,9 +1,12 @@
+import type { IsoDate } from "@/lib/dates"
 import type { CashflowRow } from "@/lib/reports-cashflow"
 
 export type CashflowChartInputRow = Pick<
   CashflowRow,
   "key" | "label" | "inflowsCents" | "outflowsCents" | "closingCents"
 > & {
+  from?: IsoDate
+  to?: IsoDate
   initialCents?: number
   netCents?: number
 }
@@ -11,6 +14,8 @@ export type CashflowChartInputRow = Pick<
 export type CashflowChartPoint = {
   key: string
   label: string
+  from?: IsoDate
+  to?: IsoDate
   periodLabel: string
   shortLabel: string
   ingresos: number
@@ -295,6 +300,8 @@ export function buildCashflowChartSeries(
     const point: CashflowChartPoint = {
       key: row.key,
       label: row.label,
+      from: row.from,
+      to: row.to,
       periodLabel: formatCashflowPeriodLabel(row.key, row.label),
       shortLabel: formatCashflowShortTick(row.key, row.label),
       ingresos: row.inflowsCents / 100,

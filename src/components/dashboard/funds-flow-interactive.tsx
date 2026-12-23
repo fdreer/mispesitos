@@ -1,6 +1,7 @@
 "use client"
 
 import { useId, useMemo, useState } from "react"
+import Link from "next/link"
 import { ChevronDown } from "lucide-react"
 
 import { DynamicCashflowChart } from "@/components/charts/dynamic-charts"
@@ -9,8 +10,10 @@ import {
   formatCashflowPeriodLabel,
 } from "@/lib/cashflow-chart-math"
 import { formatMoney, formatSignedMoney } from "@/lib/money"
-import type { CashflowRow } from "@/lib/reports-cashflow"
+import { buildCashflowMovementsHref, type CashflowRow } from "@/lib/reports-cashflow"
 import { cn } from "@/lib/utils"
+
+const FLOW_LINK_CLASS = "underline-offset-2 hover:underline"
 
 const ars = (cents: number) => formatMoney(cents, "ARS", 0)
 const signedArs = (cents: number) =>
@@ -38,6 +41,9 @@ export function FundsFlowInteractive({
   )
 
   if (rows.length === 0) return null
+
+  const totalFrom = rows[0].from
+  const totalTo = rows[rows.length - 1].to
 
   return (
     <div className="space-y-3">
@@ -95,29 +101,47 @@ export function FundsFlowInteractive({
                       ) : (
                         <>
                           {row.inflowsCents > 0 && (
-                            <span className="text-pulse-green">
+                            <Link
+                              href={buildCashflowMovementsHref({
+                                kind: "income",
+                                from: row.from,
+                                to: row.to,
+                              })}
+                              className={cn("text-pulse-green", FLOW_LINK_CLASS)}
+                            >
                               Entra {ars(row.inflowsCents)}
-                            </span>
+                            </Link>
                           )}
                           {row.inflowsCents > 0 && row.outflowsCents > 0 && " · "}
                           {row.outflowsCents > 0 && (
-                            <span className="text-coral-red/90">
+                            <Link
+                              href={buildCashflowMovementsHref({
+                                kind: "expense",
+                                from: row.from,
+                                to: row.to,
+                              })}
+                              className={cn("text-coral-red/90", FLOW_LINK_CLASS)}
+                            >
                               Sale {ars(row.outflowsCents)}
-                            </span>
+                            </Link>
                           )}
                           {" · "}
-                          <span
-                            className={cn(
-                              "font-medium",
-                              row.netCents > 0
-                                ? "text-pulse-green"
-                                : row.netCents < 0
-                                  ? "text-coral-red"
-                                  : "text-muted-foreground",
-                            )}
-                          >
-                            Neto {signedArs(row.netCents)}
-                          </span>
+                          {row.netCents !== 0 ? (
+                            <Link
+                              href={buildCashflowMovementsHref({ from: row.from, to: row.to })}
+                              className={cn(
+                                "font-medium",
+                                FLOW_LINK_CLASS,
+                                row.netCents > 0 ? "text-pulse-green" : "text-coral-red",
+                              )}
+                            >
+                              Neto {signedArs(row.netCents)}
+                            </Link>
+                          ) : (
+                            <span className="font-medium text-muted-foreground">
+                              Neto {signedArs(row.netCents)}
+                            </span>
+                          )}
                         </>
                       )}
                     </p>
@@ -139,26 +163,52 @@ export function FundsFlowInteractive({
                   </span>
                 </div>
                 <p className="text-muted-foreground text-xs tabular-nums">
-                  <span className={series.totalInflowsCents > 0 ? "text-pulse-green" : undefined}>
-                    Entra {ars(series.totalInflowsCents)}
-                  </span>
+                  {series.totalInflowsCents > 0 ? (
+                    <Link
+                      href={buildCashflowMovementsHref({
+                        kind: "income",
+                        from: totalFrom,
+                        to: totalTo,
+                      })}
+                      className={cn("text-pulse-green", FLOW_LINK_CLASS)}
+                    >
+                      Entra {ars(series.totalInflowsCents)}
+                    </Link>
+                  ) : (
+                    <span>Entra {ars(series.totalInflowsCents)}</span>
+                  )}
                   {" · "}
-                  <span className={series.totalOutflowsCents > 0 ? "text-coral-red/90" : undefined}>
-                    Sale {ars(series.totalOutflowsCents)}
-                  </span>
+                  {series.totalOutflowsCents > 0 ? (
+                    <Link
+                      href={buildCashflowMovementsHref({
+                        kind: "expense",
+                        from: totalFrom,
+                        to: totalTo,
+                      })}
+                      className={cn("text-coral-red/90", FLOW_LINK_CLASS)}
+                    >
+                      Sale {ars(series.totalOutflowsCents)}
+                    </Link>
+                  ) : (
+                    <span>Sale {ars(series.totalOutflowsCents)}</span>
+                  )}
                   {" · "}
-                  <span
-                    className={cn(
-                      "font-medium",
-                      series.totalNetCents > 0
-                        ? "text-pulse-green"
-                        : series.totalNetCents < 0
-                          ? "text-coral-red"
-                          : "text-muted-foreground",
-                    )}
-                  >
-                    Neto {signedArs(series.totalNetCents)}
-                  </span>
+                  {series.totalNetCents !== 0 ? (
+                    <Link
+                      href={buildCashflowMovementsHref({ from: totalFrom, to: totalTo })}
+                      className={cn(
+                        "font-medium",
+                        FLOW_LINK_CLASS,
+                        series.totalNetCents > 0 ? "text-pulse-green" : "text-coral-red",
+                      )}
+                    >
+                      Neto {signedArs(series.totalNetCents)}
+                    </Link>
+                  ) : (
+                    <span className="font-medium text-muted-foreground">
+                      Neto {signedArs(series.totalNetCents)}
+                    </span>
+                  )}
                 </p>
               </li>
             </ul>
@@ -215,28 +265,48 @@ export function FundsFlowInteractive({
                         </td>
                         <td className="px-2 py-2 text-right whitespace-nowrap">
                           {row.inflowsCents > 0 ? (
-                            <span className="text-pulse-green">{ars(row.inflowsCents)}</span>
+                            <Link
+                              href={buildCashflowMovementsHref({
+                                kind: "income",
+                                from: row.from,
+                                to: row.to,
+                              })}
+                              className={cn("text-pulse-green", FLOW_LINK_CLASS)}
+                            >
+                              {ars(row.inflowsCents)}
+                            </Link>
                           ) : (
                             <Dash />
                           )}
                         </td>
                         <td className="px-2 py-2 text-right whitespace-nowrap">
                           {row.outflowsCents > 0 ? (
-                            <span className="text-coral-red/90">{ars(row.outflowsCents)}</span>
+                            <Link
+                              href={buildCashflowMovementsHref({
+                                kind: "expense",
+                                from: row.from,
+                                to: row.to,
+                              })}
+                              className={cn("text-coral-red/90", FLOW_LINK_CLASS)}
+                            >
+                              {ars(row.outflowsCents)}
+                            </Link>
                           ) : (
                             <Dash />
                           )}
                         </td>
                         <td className="px-2 py-2 text-right whitespace-nowrap">
                           {row.netCents !== 0 ? (
-                            <span
+                            <Link
+                              href={buildCashflowMovementsHref({ from: row.from, to: row.to })}
                               className={cn(
                                 "font-medium",
+                                FLOW_LINK_CLASS,
                                 row.netCents > 0 ? "text-pulse-green" : "text-coral-red",
                               )}
                             >
                               {signedArs(row.netCents)}
-                            </span>
+                            </Link>
                           ) : (
                             <Dash />
                           )}
@@ -260,30 +330,48 @@ export function FundsFlowInteractive({
                     </td>
                     <td className="px-2 py-2 text-right whitespace-nowrap">
                       {series.totalInflowsCents > 0 ? (
-                        <span className="text-pulse-green">{ars(series.totalInflowsCents)}</span>
+                        <Link
+                          href={buildCashflowMovementsHref({
+                            kind: "income",
+                            from: totalFrom,
+                            to: totalTo,
+                          })}
+                          className={cn("text-pulse-green", FLOW_LINK_CLASS)}
+                        >
+                          {ars(series.totalInflowsCents)}
+                        </Link>
                       ) : (
                         <Dash />
                       )}
                     </td>
                     <td className="px-2 py-2 text-right whitespace-nowrap">
                       {series.totalOutflowsCents > 0 ? (
-                        <span className="text-coral-red/90">
+                        <Link
+                          href={buildCashflowMovementsHref({
+                            kind: "expense",
+                            from: totalFrom,
+                            to: totalTo,
+                          })}
+                          className={cn("text-coral-red/90", FLOW_LINK_CLASS)}
+                        >
                           {ars(series.totalOutflowsCents)}
-                        </span>
+                        </Link>
                       ) : (
                         <Dash />
                       )}
                     </td>
                     <td className="px-2 py-2 text-right whitespace-nowrap">
                       {series.totalNetCents !== 0 ? (
-                        <span
+                        <Link
+                          href={buildCashflowMovementsHref({ from: totalFrom, to: totalTo })}
                           className={cn(
                             "font-medium",
+                            FLOW_LINK_CLASS,
                             series.totalNetCents > 0 ? "text-pulse-green" : "text-coral-red",
                           )}
                         >
                           {signedArs(series.totalNetCents)}
-                        </span>
+                        </Link>
                       ) : (
                         <Dash />
                       )}

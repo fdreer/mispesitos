@@ -1,6 +1,7 @@
 "use client"
 
 import { memo, useCallback, useId, useMemo, useSyncExternalStore } from "react"
+import { useRouter } from "next/navigation"
 import {
   Area,
   Bar,
@@ -43,6 +44,7 @@ import {
   type Currency,
 } from "@/lib/money"
 import type { CashflowGranularity } from "@/lib/report-query"
+import { buildCashflowMovementsHref } from "@/lib/reports-cashflow"
 import { cn } from "@/lib/utils"
 
 const PNL_CONFIG = {
@@ -258,6 +260,7 @@ export const CashflowChart = memo(function CashflowChart({
   showMonthRail = false,
   height = 260,
 }: CashflowChartProps) {
+  const router = useRouter()
   const isCompact = useIsCompactViewport()
   const instanceId = useId()
   const cleanId = instanceId.replace(/[^\w-]/g, "")
@@ -336,6 +339,28 @@ export const CashflowChart = memo(function CashflowChart({
   const handleMouseLeave = useCallback(() => {
     onHoverKey?.(null)
   }, [onHoverKey])
+
+  const handleBarClick = useCallback(
+    (kind: "income" | "expense", barData: { payload?: CashflowChartPoint }) => {
+      if (interactiveMode !== "tooltip") return
+      const point = barData.payload
+      if (!point?.from || !point.to) return
+      const cents = kind === "income" ? point.inflowsCents : point.outflowsCents
+      if (cents <= 0) return
+      router.push(buildCashflowMovementsHref({ kind, from: point.from, to: point.to }))
+    },
+    [interactiveMode, router],
+  )
+
+  const handleIncomeBarClick = useCallback(
+    (barData: { payload?: CashflowChartPoint }) => handleBarClick("income", barData),
+    [handleBarClick],
+  )
+
+  const handleExpenseBarClick = useCallback(
+    (barData: { payload?: CashflowChartPoint }) => handleBarClick("expense", barData),
+    [handleBarClick],
+  )
 
   const handleClick = useCallback(
     (state: { activeTooltipIndex?: number | string | null; activeLabel?: string | number }) => {
@@ -536,6 +561,8 @@ export const CashflowChart = memo(function CashflowChart({
               radius={BAR_RADIUS}
               maxBarSize={32}
               isAnimationActive={false}
+              className={interactiveMode === "tooltip" ? "cursor-pointer" : undefined}
+              onClick={handleIncomeBarClick}
             />
             <Bar
               yAxisId="flow"
@@ -545,6 +572,8 @@ export const CashflowChart = memo(function CashflowChart({
               radius={BAR_RADIUS}
               maxBarSize={32}
               isAnimationActive={false}
+              className={interactiveMode === "tooltip" ? "cursor-pointer" : undefined}
+              onClick={handleExpenseBarClick}
             />
             <Area
               yAxisId="balance"

@@ -8,7 +8,6 @@ export type ColumnId =
   | "effectiveDate"
   | "description"
   | "category"
-  | "paymentMethod"
   | "amount"
   | "status"
 
@@ -32,12 +31,11 @@ const ALL_KINDS: readonly MovementKind[] = ["all", "income", "expense"]
  */
 export const MOVEMENT_COLUMNS: readonly ColumnDef[] = [
   { id: "date", label: "Operación", defaultWidth: 92, minWidth: 82, sortKey: "date", align: "left", kinds: ALL_KINDS, defaultVisible: true },
-  { id: "effectiveDate", label: "Pago / Vto.", defaultWidth: 134, minWidth: 108, sortKey: "effectiveDate", align: "left", kinds: ALL_KINDS, defaultVisible: true },
-  { id: "description", label: "Descripción", defaultWidth: 215, minWidth: 130, sortKey: "description", align: "left", kinds: ALL_KINDS, defaultVisible: true },
-  { id: "category", label: "Categoría", defaultWidth: 135, minWidth: 100, sortKey: "category", align: "left", kinds: ALL_KINDS, defaultVisible: true },
-  { id: "paymentMethod", label: "Medio de pago", defaultWidth: 122, minWidth: 92, align: "left", kinds: ["all", "expense"], defaultVisible: true },
-  { id: "amount", label: "Importe", defaultWidth: 116, minWidth: 88, sortKey: "amount", align: "right", kinds: ALL_KINDS, defaultVisible: true },
-  { id: "status", label: "Estado", defaultWidth: 104, minWidth: 92, sortKey: "due", align: "left", kinds: ALL_KINDS, defaultVisible: true },
+  { id: "effectiveDate", label: "Pago / Vto.", defaultWidth: 102, minWidth: 88, sortKey: "effectiveDate", align: "left", kinds: ALL_KINDS, defaultVisible: true },
+  { id: "description", label: "Descripción", defaultWidth: 320, minWidth: 160, sortKey: "description", align: "left", kinds: ALL_KINDS, defaultVisible: true },
+  { id: "category", label: "Categoría", defaultWidth: 155, minWidth: 110, sortKey: "category", align: "left", kinds: ALL_KINDS, defaultVisible: true },
+  { id: "amount", label: "Importe", defaultWidth: 124, minWidth: 96, sortKey: "amount", align: "right", kinds: ALL_KINDS, defaultVisible: true },
+  { id: "status", label: "Estado", defaultWidth: 108, minWidth: 92, sortKey: "due", align: "left", kinds: ALL_KINDS, defaultVisible: true },
 ]
 
 /** Ancho mínimo de la columna de acciones. */

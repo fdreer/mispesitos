@@ -19,8 +19,10 @@ import { formatCashflowPeriodLabel } from "@/lib/cashflow-chart-math"
 import { formatIsoForDisplay } from "@/lib/dates"
 import { formatMoney } from "@/lib/money"
 import { formatOfficialRateLabel } from "@/lib/rate"
-import type { CashflowReportView } from "@/lib/reports-cashflow"
+import { buildCashflowMovementsHref, type CashflowReportView } from "@/lib/reports-cashflow"
 import { cn } from "@/lib/utils"
+
+const FLOW_LINK_CLASS = "underline-offset-2 hover:underline"
 
 function formatArs(cents: number): string {
   return formatMoney(cents, "ARS", cents % 100 === 0 ? 0 : 2)
@@ -45,6 +47,8 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
   const periodNetCents = rows.reduce((acc, r) => acc + r.netCents, 0)
   const committedCents = totalOutflowsCents + overdue.expenseCents
   const incomingCents = totalInflowsCents + overdue.incomeCents
+  const totalFrom = rows[0]?.from
+  const totalTo = rows.at(-1)?.to
   const hasOverdue =
     overdue.expenseCount > 0 ||
     overdue.incomeCount > 0
@@ -182,7 +186,20 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
                         row.inflowsCents > 0 ? "text-pulse-green" : "text-muted-foreground",
                       )}
                     >
-                      {formatArs(row.inflowsCents)}
+                      {row.inflowsCents > 0 ? (
+                        <Link
+                          href={buildCashflowMovementsHref({
+                            kind: "income",
+                            from: row.from,
+                            to: row.to,
+                          })}
+                          className={FLOW_LINK_CLASS}
+                        >
+                          {formatArs(row.inflowsCents)}
+                        </Link>
+                      ) : (
+                        formatArs(row.inflowsCents)
+                      )}
                     </TableCell>
                     <TableCell
                       className={cn(
@@ -190,7 +207,20 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
                         row.outflowsCents > 0 ? "text-coral-red/90" : "text-muted-foreground",
                       )}
                     >
-                      {formatArs(row.outflowsCents)}
+                      {row.outflowsCents > 0 ? (
+                        <Link
+                          href={buildCashflowMovementsHref({
+                            kind: "expense",
+                            from: row.from,
+                            to: row.to,
+                          })}
+                          className={FLOW_LINK_CLASS}
+                        >
+                          {formatArs(row.outflowsCents)}
+                        </Link>
+                      ) : (
+                        formatArs(row.outflowsCents)
+                      )}
                     </TableCell>
                     <TableCell
                       className={cn(
@@ -202,8 +232,17 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
                             : "text-muted-foreground",
                       )}
                     >
-                      {row.netCents > 0 && "+"}
-                      {formatArs(row.netCents)}
+                      {row.netCents !== 0 ? (
+                        <Link
+                          href={buildCashflowMovementsHref({ from: row.from, to: row.to })}
+                          className={FLOW_LINK_CLASS}
+                        >
+                          {row.netCents > 0 && "+"}
+                          {formatArs(row.netCents)}
+                        </Link>
+                      ) : (
+                        formatArs(row.netCents)
+                      )}
                     </TableCell>
                     <TableCell
                       className={cn(
@@ -231,7 +270,20 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
                         totalInflowsCents > 0 ? "text-pulse-green" : "text-muted-foreground",
                       )}
                     >
-                      {formatArs(totalInflowsCents)}
+                      {totalInflowsCents > 0 && totalFrom && totalTo ? (
+                        <Link
+                          href={buildCashflowMovementsHref({
+                            kind: "income",
+                            from: totalFrom,
+                            to: totalTo,
+                          })}
+                          className={FLOW_LINK_CLASS}
+                        >
+                          {formatArs(totalInflowsCents)}
+                        </Link>
+                      ) : (
+                        formatArs(totalInflowsCents)
+                      )}
                     </TableCell>
                     <TableCell
                       className={cn(
@@ -239,7 +291,20 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
                         totalOutflowsCents > 0 ? "text-coral-red/90" : "text-muted-foreground",
                       )}
                     >
-                      {formatArs(totalOutflowsCents)}
+                      {totalOutflowsCents > 0 && totalFrom && totalTo ? (
+                        <Link
+                          href={buildCashflowMovementsHref({
+                            kind: "expense",
+                            from: totalFrom,
+                            to: totalTo,
+                          })}
+                          className={FLOW_LINK_CLASS}
+                        >
+                          {formatArs(totalOutflowsCents)}
+                        </Link>
+                      ) : (
+                        formatArs(totalOutflowsCents)
+                      )}
                     </TableCell>
                     <TableCell
                       className={cn(
@@ -251,8 +316,17 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
                             : "text-muted-foreground",
                       )}
                     >
-                      {periodNetCents > 0 && "+"}
-                      {formatArs(periodNetCents)}
+                      {periodNetCents !== 0 && totalFrom && totalTo ? (
+                        <Link
+                          href={buildCashflowMovementsHref({ from: totalFrom, to: totalTo })}
+                          className={FLOW_LINK_CLASS}
+                        >
+                          {periodNetCents > 0 && "+"}
+                          {formatArs(periodNetCents)}
+                        </Link>
+                      ) : (
+                        formatArs(periodNetCents)
+                      )}
                     </TableCell>
                     <TableCell
                       className={cn(

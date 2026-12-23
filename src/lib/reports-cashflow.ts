@@ -9,6 +9,14 @@ import {
 } from "@/lib/dates"
 import { convertToArs } from "@/lib/money"
 import { assertCurrency, assertInstallmentMovementKind } from "@/lib/movement-asserts"
+import { naturalDir } from "@/lib/movement-list-view"
+import {
+  buildMovementHref,
+  defaultSortForKind,
+  FILTER_DEFAULTS,
+  type MovementQuery,
+} from "@/lib/movement-query"
+import { MOVEMENTS_PATH } from "@/lib/movement-routes"
 import type { OfficialRateSnapshot } from "@/lib/rate"
 import type { CashflowGranularity } from "@/lib/report-query"
 import { formatShortMonth, monthsInRange } from "@/lib/reports-pnl"
@@ -378,4 +386,34 @@ export function buildCashflowReport(input: CashflowInput): CashflowReportView {
     currentBalanceCents,
     projectedEndBalanceCents,
   }
+}
+
+/**
+ * Construye el enlace a `/movimientos` filtrando las cuotas pendientes
+ * (`status=pending`, vencimiento >= hoy) del período y tipo indicados.
+ */
+export function buildCashflowMovementsHref(params: {
+  kind?: "income" | "expense"
+  from: IsoDate
+  to: IsoDate
+}): string {
+  const { kind, from, to } = params
+  const defaultSort = defaultSortForKind(kind)
+  const base: MovementQuery = {
+    ...FILTER_DEFAULTS,
+    status: "pending",
+    from,
+    to,
+    dateField: "effective",
+    sort: defaultSort,
+    dir: naturalDir(defaultSort),
+    page: 1,
+  }
+  return buildMovementHref(
+    MOVEMENTS_PATH,
+    base,
+    {},
+    defaultSort,
+    kind ? { tipo: kind } : undefined,
+  )
 }

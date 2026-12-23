@@ -6,7 +6,7 @@ describe("parseTablePrefs", () => {
   it("sin nada guardado devuelve los defaults del tipo", () => {
     const expense = parseTablePrefs(null, "expense")
     expect(expense).toEqual(defaultTablePrefs("expense"))
-    expect(expense.order).toContain("paymentMethod")
+    expect(expense.order).not.toContain("paymentMethod")
     expect(expense.order).toContain("effectiveDate")
     expect(parseTablePrefs(null, "income").order).not.toContain("paymentMethod")
     expect(expense.hidden).toEqual([])
@@ -51,8 +51,8 @@ describe("parseTablePrefs", () => {
     expect(tablePrefsKey("income")).toBe("mispesitos.table.income.v2")
   })
 
-  it("en modo 'all' incluye la columna paymentMethod", () => {
+  it("en modo 'all' no incluye la columna paymentMethod (se muestra bajo la descripción)", () => {
     const all = parseTablePrefs(null, "all")
-    expect(all.order).toContain("paymentMethod")
+    expect(all.order).not.toContain("paymentMethod")
   })
 })

@@ -77,8 +77,8 @@ export function InstallmentStatusBadge({
 
 function CardLabel({ name }: { name: string }) {
   return (
-    <span className="inline-flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-      <CreditCard className="size-3.5 shrink-0" aria-hidden />
+    <span className="inline-flex min-w-0 items-center gap-1 text-[11px] leading-tight text-muted-foreground">
+      <CreditCard className="size-3 shrink-0" aria-hidden />
       <span className="truncate">{name}</span>
     </span>
   )
@@ -388,7 +388,7 @@ function EffectiveDateCell({
   }
   return (
     <span className="text-xs text-muted-foreground tabular-nums">
-      Vence {formatIsoForDisplay(item.dueDate)}
+      {formatIsoForDisplay(item.dueDate)}
     </span>
   )
 }
@@ -872,11 +872,15 @@ function TagPopoverBody({
 
 function DescriptionCell({
   item,
+  kind,
+  cardName,
   availableTags = [],
   activeTagIds,
   onTagClick,
 }: {
   item: MovementInstallmentItem
+  kind: "income" | "expense"
+  cardName?: string
   availableTags?: TagSummary[]
   activeTagIds?: string[]
   onTagClick?: (tagId: string) => void
@@ -901,60 +905,69 @@ function DescriptionCell({
   }
 
   return (
-    <div className="group/desc flex min-w-0 items-center gap-2">
-      <span className="min-w-0 truncate font-medium text-paper">{item.description}</span>
-      {item.totalInstallments > 1 && (
-        <span
-          title={`Cuota ${item.number} de ${item.totalInstallments} · Total de la operación: ${formatMoney(item.movementAmountCents, currency)}`}
-          className="inline-flex h-5 shrink-0 items-center rounded-md bg-foreground/[0.06] px-1.5 text-[11px] font-medium text-muted-foreground tabular-nums"
-        >
-          {item.number}/{item.totalInstallments}
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <div className="group/desc flex min-w-0 items-center gap-2">
+        <span className="min-w-0 truncate leading-snug font-medium text-paper">
+          {item.description}
         </span>
-      )}
-      {tags.length > 0 && (
-        <TagBadges
-          tags={tags}
-          activeTagIds={activeTagIds}
-          onTagClick={onTagClick}
-          className="shrink-0 flex-nowrap"
-        />
-      )}
-      <StopRowClick>
-        <Popover
-          open={open}
-          onOpenChange={(o) => {
-            setOpen(o)
-            if (!o) setQuery("")
-          }}
-        >
-          <PopoverTrigger
-            render={
-              <button
-                type="button"
-                disabled={pending}
-                aria-label={`Editar etiquetas de ${item.description}`}
-                className={cn(
-                  "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring",
-                  open ? "opacity-100" : "opacity-0 group-hover/desc:opacity-100",
-                )}
-              />
-            }
+        {item.totalInstallments > 1 && (
+          <span
+            title={`Cuota ${item.number} de ${item.totalInstallments} · Total de la operación: ${formatMoney(item.movementAmountCents, currency)}`}
+            className="inline-flex h-5 shrink-0 items-center rounded-md bg-foreground/[0.06] px-1.5 text-[11px] font-medium text-muted-foreground tabular-nums"
           >
-            <Tag className="size-3" aria-hidden />
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-64 p-2">
-            {open && (
-              <TagPopoverBody
-                tags={tags}
-                availableTags={availableTags}
-                query={query}
-                onQueryChange={setQuery}
-                onCommitTags={commitTags}
-              />
-            )}
-          </PopoverContent>
-        </Popover>
-      </StopRowClick>
+            {item.number}/{item.totalInstallments}
+          </span>
+        )}
+        {tags.length > 0 && (
+          <TagBadges
+            tags={tags}
+            activeTagIds={activeTagIds}
+            onTagClick={onTagClick}
+            className="shrink-0 flex-nowrap"
+          />
+        )}
+        <StopRowClick>
+          <Popover
+            open={open}
+            onOpenChange={(o) => {
+              setOpen(o)
+              if (!o) setQuery("")
+            }}
+          >
+            <PopoverTrigger
+              render={
+                <button
+                  type="button"
+                  disabled={pending}
+                  aria-label={`Editar etiquetas de ${item.description}`}
+                  className={cn(
+                    "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring",
+                    open ? "opacity-100" : "opacity-0 group-hover/desc:opacity-100",
+                  )}
+                />
+              }
+            >
+              <Tag className="size-3" aria-hidden />
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-64 p-2">
+              {open && (
+                <TagPopoverBody
+                  tags={tags}
+                  availableTags={availableTags}
+                  query={query}
+                  onQueryChange={setQuery}
+                  onCommitTags={commitTags}
+                />
+              )}
+            </PopoverContent>
+          </Popover>
+        </StopRowClick>
+      </div>
+      {kind === "expense" && (
+        <div className="flex min-w-0 items-center text-[11px] leading-tight text-muted-foreground">
+          {cardName ? <CardLabel name={cardName} /> : <span>Efectivo / débito</span>}
+        </div>
+      )}
     </div>
   )
 }
@@ -988,6 +1001,8 @@ export function MovementCell({ column, ...ctx }: { column: ColumnId } & Movement
       return (
         <DescriptionCell
           item={item}
+          kind={ctx.kind}
+          cardName={ctx.cardName}
           availableTags={ctx.availableTags}
           activeTagIds={ctx.activeTagIds}
           onTagClick={ctx.onTagClick}
@@ -997,16 +1012,6 @@ export function MovementCell({ column, ...ctx }: { column: ColumnId } & Movement
     case "category":
       return (
         <CategoryCell item={item} categories={ctx.categories} categoryLabel={ctx.categoryLabel} />
-      )
-
-    case "paymentMethod":
-      if (ctx.kind === "income") {
-        return <span className="text-muted-foreground">—</span>
-      }
-      return ctx.cardName ? (
-        <CardLabel name={ctx.cardName} />
-      ) : (
-        <span className="text-xs text-muted-foreground">Efectivo / débito</span>
       )
 
     case "amount":

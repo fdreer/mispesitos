@@ -120,7 +120,7 @@ const MovementTableRow = memo(function MovementTableRow({
           key={c.id}
           data-col={c.id}
           className={cn(
-            "overflow-hidden px-3 py-2.5",
+            "overflow-hidden px-3 py-2 align-middle",
             c.align === "right" && "text-right",
             c.id === "date" && "text-xs tabular-nums",
             c.id === "amount" && "font-semibold tracking-tight tabular-nums",
@@ -263,7 +263,7 @@ export function MovementTable({
           {visibleColumns.map((c) => (
             <col key={c.id} data-col={c.id} style={{ width: widthOf(c) }} />
           ))}
-          <col />
+          <col style={{ width: ACTIONS_MIN_WIDTH }} />
         </colgroup>
         <thead
           data-slot="table-header"
