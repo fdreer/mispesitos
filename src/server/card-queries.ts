@@ -222,6 +222,62 @@ export async function listStatementInstallments(userId: string, statementId: str
 }
 
 /**
+ * Variante en lote de `selectStatementInstallments` para evitar N+1 cuando se
+ * consultan varios resúmenes a la vez (p. ej. en MCP con `include_items: true`).
+ */
+export async function selectStatementInstallmentsByIds(
+  tx: Tx,
+  userId: string,
+  statementIds: string[],
+) {
+  if (statementIds.length === 0) return []
+  const i2 = aliasedTable(installment, "i2")
+  const totals = tx.$with("installment_totals").as(
+    tx
+      .select({
+        movementId: sql<string>`${i2.movementId}`.as("totals_movement_id"),
+        total: sql<number>`count(*)::int`.as("installment_total"),
+      })
+      .from(i2)
+      .where(
+        and(
+          eq(i2.userId, userId),
+          inArray(
+            i2.movementId,
+            tx
+              .select({ id: installment.movementId })
+              .from(installment)
+              .where(
+                and(eq(installment.userId, userId), inArray(installment.statementId, statementIds)),
+              ),
+          ),
+        ),
+      )
+      .groupBy(i2.movementId),
+  )
+
+  return tx
+    .with(totals)
+    .select({
+      statementId: installment.statementId,
+      id: installment.id,
+      number: installment.number,
+      amountCents: installment.amountCents,
+      movementId: movement.id,
+      description: movement.description,
+      date: movement.date,
+      currency: movement.currency,
+      categoryId: movement.categoryId,
+      total: sql<number>`coalesce(${totals.total}, 1)`,
+    })
+    .from(installment)
+    .innerJoin(movement, eq(installment.movementId, movement.id))
+    .leftJoin(totals, eq(totals.movementId, installment.movementId))
+    .where(and(eq(installment.userId, userId), inArray(installment.statementId, statementIds)))
+    .orderBy(asc(movement.date), asc(movement.description))
+}
+
+/**
  * Una tarjeta como la necesita el formulario de carga: su ciclo, para
  * proponer los resúmenes que todavía no existen, y los que sí existen, con
  * sus fechas reales. Con eso el formulario muestra los vencimientos que va a

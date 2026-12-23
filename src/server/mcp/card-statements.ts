@@ -10,7 +10,7 @@ import { convertToArs } from "@/lib/money"
 import type { OfficialRateSnapshot } from "@/lib/rate"
 import {
   selectCards,
-  selectStatementInstallments,
+  selectStatementInstallmentsByIds,
   selectStatementSummaries,
   selectUnpaidCardInstallments,
 } from "@/server/card-queries"
@@ -129,13 +129,21 @@ export async function getCardStatements(
         return true
       })
 
-      const itemsMap = new Map<string, Awaited<ReturnType<typeof selectStatementInstallments>>>()
+      const itemsMap = new Map<
+        string,
+        Awaited<ReturnType<typeof selectStatementInstallmentsByIds>>
+      >()
       if (input.include_items && statements.length > 0) {
-        const fetched = await Promise.all(
-          statements.map(async (s) => [s.id, await selectStatementInstallments(tx, userId, s.id)] as const),
+        const allItems = await selectStatementInstallmentsByIds(
+          tx,
+          userId,
+          statements.map((s) => s.id),
         )
-        for (const [stmtId, items] of fetched) {
-          itemsMap.set(stmtId, items)
+        for (const item of allItems) {
+          if (!item.statementId) continue
+          const list = itemsMap.get(item.statementId) ?? []
+          list.push(item)
+          itemsMap.set(item.statementId, list)
         }
       }
 

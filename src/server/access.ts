@@ -7,6 +7,7 @@ import { and, asc, desc, eq, gt, isNull, or, sql } from "drizzle-orm"
 import { db } from "@/db/client"
 import { invitation, session, user } from "@/db/schema"
 import { generateInviteToken, hashInviteToken, inviteExpiry } from "@/lib/invitations"
+import { clearUserDisabled, markUserDisabled } from "@/server/disabled-users"
 
 export async function hasAnyUser(): Promise<boolean> {
   const rows = await db.execute(sql`SELECT EXISTS (SELECT 1 FROM "user") AS "exists"`)
@@ -31,18 +32,37 @@ export async function findUsableInvitation(token: string) {
   return row ?? null
 }
 
-export async function claimInvitation(token: string, email: string): Promise<boolean> {
+export async function claimInvitation(token: string, email: string): Promise<Date | null> {
+  const claimedAt = new Date()
   const rows = await db
     .update(invitation)
-    .set({ usedAt: new Date() })
+    .set({ usedAt: claimedAt })
     .where(
       and(
-        validInvitationWhere(hashInviteToken(token), new Date()),
+        validInvitationWhere(hashInviteToken(token), claimedAt),
         or(isNull(invitation.email), sql`lower(${invitation.email}) = lower(${email})`),
       ),
     )
     .returning({ id: invitation.id })
-  return rows.length === 1
+  return rows.length === 1 ? claimedAt : null
+}
+
+/**
+ * Revierte un reclamo si el alta de usuario falló después del hook `before`.
+ * Condiciona por `usedAt = claimedAt` y `usedBy IS NULL` para no interferir
+ * con otros requests ni revertir un alta completada.
+ */
+export async function releaseInvitationClaim(token: string, claimedAt: Date): Promise<void> {
+  await db
+    .update(invitation)
+    .set({ usedAt: null })
+    .where(
+      and(
+        eq(invitation.tokenHash, hashInviteToken(token)),
+        eq(invitation.usedAt, claimedAt),
+        isNull(invitation.usedBy),
+      ),
+    )
 }
 
 /** Después del alta: deja registrado quién usó la invitación. */
@@ -135,7 +155,7 @@ export async function revokeInvitationById(id: string): Promise<boolean> {
  * venza. Sus datos no se tocan. Nunca aplica al admin (ni a uno mismo).
  */
 export async function setUserDisabled(userId: string, disabled: boolean): Promise<boolean> {
-  return db.transaction(async (tx) => {
+  const updated = await db.transaction(async (tx) => {
     const rows = await tx
       .update(user)
       .set({ disabledAt: disabled ? new Date() : null })
@@ -145,4 +165,9 @@ export async function setUserDisabled(userId: string, disabled: boolean): Promis
     if (disabled) await tx.delete(session).where(eq(session.userId, userId))
     return true
   })
+  if (updated) {
+    if (disabled) markUserDisabled(userId)
+    else clearUserDisabled(userId)
+  }
+  return updated
 }

@@ -63,10 +63,12 @@ const userIdSchema = z.string().min(1).max(100)
 export async function setUserAccess(userId: string, enabled: boolean): Promise<ActionResult> {
   const admin = await requireAdmin()
   if (!userIdSchema.safeParse(userId).success) return failure("Usuario inválido.")
+  const enabledParsed = z.boolean().safeParse(enabled)
+  if (!enabledParsed.success) return failure("Parámetro inválido.")
   if (userId === admin.id) return failure("No podés quitarte el acceso a vos.")
 
   try {
-    if (!(await setUserDisabled(userId, !enabled))) {
+    if (!(await setUserDisabled(userId, !enabledParsed.data))) {
       return failure("No se puede cambiar el acceso de esa cuenta.")
     }
   } catch (error) {

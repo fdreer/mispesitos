@@ -1,6 +1,6 @@
 import "server-only"
 
-import { and, count, desc, eq, gt, isNull, lt, or } from "drizzle-orm"
+import { and, count, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm"
 
 import { db } from "@/db/client"
 import { apiToken, user } from "@/db/schema"
@@ -121,6 +121,37 @@ export async function insertApiToken(
     expiresAt: options.expiresAt ?? null,
   })
   return token
+}
+
+/**
+ * Crea un token respetando `maxTokens` de forma atómica por usuario mediante
+ * un advisory lock transaccional. Devuelve `null` si ya alcanzó el tope.
+ */
+export async function createApiTokenAtomic(
+  userId: string,
+  name: string,
+  maxTokens: number,
+  options: { scope?: ApiTokenScope; expiresAt?: Date | null } = {},
+): Promise<string | null> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`api_token:${userId}`}))`)
+    const [row] = await tx
+      .select({ n: count() })
+      .from(apiToken)
+      .where(and(eq(apiToken.userId, userId), usable(new Date())))
+    if ((row?.n ?? 0) >= maxTokens) return null
+
+    const token = generateApiToken()
+    await tx.insert(apiToken).values({
+      id: crypto.randomUUID(),
+      userId,
+      name,
+      tokenHash: hashApiToken(token),
+      scope: options.scope ?? "write",
+      expiresAt: options.expiresAt ?? null,
+    })
+    return token
+  })
 }
 
 export async function revokeApiTokenById(userId: string, id: string): Promise<boolean> {

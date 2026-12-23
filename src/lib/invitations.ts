@@ -4,6 +4,13 @@ export const INVITE_COOKIE = "mp_invitacion"
 
 export const INVITE_TTL_DAYS = 7
 
+/** Formato exacto de `randomBytes(32).toString("base64url")`: 43 caracteres base64url. */
+const INVITE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/
+
+export function looksLikeInviteToken(token: string): boolean {
+  return INVITE_TOKEN_PATTERN.test(token)
+}
+
 export function generateInviteToken(): string {
   return randomBytes(32).toString("base64url")
 }

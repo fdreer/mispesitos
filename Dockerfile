@@ -6,7 +6,7 @@
 #   node scripts/init-secrets.mjs  genera las contraseñas (servicio `secrets`)
 #   node scripts/db-setup.mjs      roles, migraciones y app_user (servicio `migrate`)
 
-FROM node:24-alpine AS base
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
 WORKDIR /app
 # pnpm en la versión exacta de `packageManager` de package.json.
 RUN corepack enable
@@ -44,7 +44,7 @@ RUN --mount=type=cache,id=next-cache,target=/app/.next/cache \
     BETTER_AUTH_URL="http://localhost:3000" \
     ./node_modules/.bin/next build
 
-FROM node:24-alpine AS runner
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

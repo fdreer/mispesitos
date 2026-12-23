@@ -5,6 +5,43 @@ const devOrigins = (process.env.ALLOWED_DEV_ORIGINS ?? "")
   .map((s) => s.trim())
   .filter(Boolean);
 
+const cspReportOnly = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "media-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const authenticatedRoutes = [
+  "/dashboard",
+  "/dashboard/:path*",
+  "/movimientos",
+  "/movimientos/:path*",
+  "/tarjetas",
+  "/tarjetas/:path*",
+  "/categorias",
+  "/categorias/:path*",
+  "/cambios",
+  "/cambios/:path*",
+  "/informes",
+  "/informes/:path*",
+  "/ajustes",
+  "/ajustes/:path*",
+  "/onboarding",
+  "/onboarding/:path*",
+  "/ingresos",
+  "/ingresos/:path*",
+  "/egresos",
+  "/egresos/:path*",
+];
+
 const nextConfig: NextConfig = {
   reactCompiler: true,
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
@@ -24,6 +61,10 @@ const nextConfig: NextConfig = {
         source: "/sounds/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
+      ...authenticatedRoutes.map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "private, no-store" }],
+      })),
       {
         source: "/(.*)",
         headers: [
@@ -31,6 +72,9 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+          { key: "Content-Security-Policy-Report-Only", value: cspReportOnly },
         ],
       },
     ];

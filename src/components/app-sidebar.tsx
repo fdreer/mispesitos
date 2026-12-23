@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import { Suspense, useEffect, useState, type MouseEvent } from "react"
 import {
   ArrowDownLeft,
@@ -310,7 +310,6 @@ type Props = {
 
 export function AppSidebar({ onQuickAdd }: Props = {}) {
   const pathname = usePathname()
-  const router = useRouter()
   const [pending, setPending] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [optimisticPath, setOptimisticPath] = useState<{
@@ -365,8 +364,8 @@ export function AppSidebar({ onQuickAdd }: Props = {}) {
     setPending(false)
     if (result.error) return
     setMoreOpen(false)
-    router.push("/login")
-    router.refresh()
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- SEC-06: recarga completa para descartar el Router Cache tras cerrar sesión
+    window.location.assign("/login")
   }
 
   const salir = pending ? "Saliendo…" : "Salir"

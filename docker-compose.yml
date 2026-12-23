@@ -46,7 +46,7 @@ services:
       - secrets:/secrets
 
   db:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     restart: unless-stopped
     logging: *logging
     security_opt:
@@ -77,6 +77,12 @@ services:
     restart: "no"
     logging: *logging
     <<: *hardening
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    mem_limit: 256m
+    cpus: "0.5"
+    pids_limit: 64
     volumes:
       - secrets:/secrets:ro
     depends_on:
@@ -89,6 +95,12 @@ services:
     restart: unless-stopped
     logging: *logging
     <<: *hardening
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    mem_limit: 512m
+    cpus: "1.0"
+    pids_limit: 128
     # tini como PID 1: reenvía SIGTERM a Node y recoge procesos huérfanos.
     init: true
     environment:

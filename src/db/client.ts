@@ -77,6 +77,9 @@ export async function withUser<T>(
   userId: string,
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
+  if (!userId || userId.trim() === "") {
+    throw new Error("withUser requiere un userId no vacío.")
+  }
   await verificarRolSinBypassRls()
 
   return db.transaction(async (tx) => {

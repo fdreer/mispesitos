@@ -13,7 +13,7 @@ import {
 } from "@/lib/api-tokens"
 import { logDbError } from "@/lib/log-db-error"
 import { failure, success, type ActionResult } from "@/server/actions/result"
-import { countActiveApiTokens, insertApiToken, revokeApiTokenById } from "@/server/api-tokens"
+import { createApiTokenAtomic, revokeApiTokenById } from "@/server/api-tokens"
 import { requireUser } from "@/server/session"
 
 const PATH = "/ajustes"
@@ -45,13 +45,13 @@ export async function createApiToken(
   if (!expiry.success) return failure(expiry.error.issues[0]?.message ?? "Revisá el vencimiento.")
 
   try {
-    if ((await countActiveApiTokens(user.id)) >= API_TOKENS_PER_USER_MAX) {
-      return failure(`Ya tenés ${API_TOKENS_PER_USER_MAX} tokens: revocá alguno que no uses.`)
-    }
-    const token = await insertApiToken(user.id, name.data, {
+    const token = await createApiTokenAtomic(user.id, name.data, API_TOKENS_PER_USER_MAX, {
       scope: scope.data,
       expiresAt: apiTokenExpiresAt(expiry.data),
     })
+    if (!token) {
+      return failure(`Ya tenés ${API_TOKENS_PER_USER_MAX} tokens: revocá alguno que no uses.`)
+    }
     revalidatePath(PATH)
     return { ok: true, token }
   } catch (error) {

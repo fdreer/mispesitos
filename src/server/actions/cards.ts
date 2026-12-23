@@ -128,12 +128,14 @@ export async function setCardArchived(id: string, archived: boolean): Promise<Ac
   const user = await requireUser()
   const parsed = cardIdSchema.safeParse(id)
   if (!parsed.success) return failure("Esa tarjeta no existe.")
+  const archivedParsed = z.boolean().safeParse(archived)
+  if (!archivedParsed.success) return failure("Parámetro inválido.")
 
   try {
     const updated = await withUser(user.id, (tx) =>
       tx
         .update(creditCard)
-        .set({ archived })
+        .set({ archived: archivedParsed.data })
         .where(and(eq(creditCard.id, parsed.data), eq(creditCard.userId, user.id)))
         .returning({ id: creditCard.id }),
     )

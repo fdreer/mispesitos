@@ -19,6 +19,11 @@ import {
   isUserDisabled,
   recordInvitationUser,
 } from "@/server/access"
+import { SESSION_COOKIE_CACHE_MAX_AGE_SEC } from "@/server/disabled-users"
+import {
+  clearPendingInviteClaim,
+  trackPendingInviteClaim,
+} from "@/server/invite-claim-context"
 
 const trustedOrigins = (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? "")
   .split(",")
@@ -31,15 +36,30 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+  rateLimit: {
+    enabled: process.env.NODE_ENV === "production",
+    window: 60,
+    max: 100,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 10 },
+      "/sign-up/email": { window: 60, max: 10 },
+    },
+  },
+  advanced: {
+    ipAddress: {
+      ipAddressHeaders: ["x-forwarded-for", "x-real-ip"],
+    },
+  },
   session: {
     /*
      * La sesión (con el usuario) viaja firmada en una cookie y se relee de la
      * base recién cuando vence: sin esto, cada request —layout, página y cada
-     * Server Action— consultaba `session` + `user`. El costo: deshabilitar a
-     * alguien o cambiarle el rol tarda hasta `maxAge` en llegar a una sesión
-     * abierta. Por eso es corto, y `requireAdmin` igual lee el rol de la base.
+     * Server Action— consultaba `session` + `user`. Al deshabilitar a alguien,
+     * `src/server/disabled-users.ts` invalida de inmediato la sesión en
+     * memoria sin esperar a que venza el cache, y `requireAdmin` igual lee el
+     * rol de la base.
      */
-    cookieCache: { enabled: true, maxAge: 60 },
+    cookieCache: { enabled: true, maxAge: SESSION_COOKIE_CACHE_MAX_AGE_SEC },
   },
   user: {
     additionalFields: {
@@ -62,15 +82,18 @@ export const auth = betterAuth({
           if (!token) {
             throw new APIError("FORBIDDEN", { code: "SIGNUP_CLOSED", message: SIGNUP_CLOSED_MESSAGE })
           }
-          if (!(await claimInvitation(token, newUser.email))) {
+          const claimedAt = await claimInvitation(token, newUser.email)
+          if (!claimedAt) {
             throw new APIError("FORBIDDEN", { code: "INVITE_INVALID", message: INVITE_INVALID_MESSAGE })
           }
+          trackPendingInviteClaim(token, claimedAt)
           return { data: { ...newUser, role: "member" } }
         },
         after: async (createdUser, ctx) => {
           const token = ctx?.getCookie(INVITE_COOKIE)
           if (!token) return
           await recordInvitationUser(token, createdUser.id)
+          clearPendingInviteClaim()
           ctx?.setCookie(INVITE_COOKIE, "", {
             httpOnly: true,
             sameSite: "lax",

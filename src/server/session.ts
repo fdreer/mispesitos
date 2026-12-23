@@ -6,13 +6,14 @@ import { redirect } from "next/navigation"
 
 import { auth } from "@/auth"
 import { getUserRole } from "@/server/access"
+import { isUserRecentlyDisabled } from "@/server/disabled-users"
 import { getSettings } from "@/server/queries"
 
 export const getOptionalUser = cache(async () => {
   const session = await auth.api.getSession({ headers: await headers() })
   const user = session?.user
   if (!user) return null
-  if (user.disabledAt) return null
+  if (user.disabledAt || isUserRecentlyDisabled(user.id)) return null
   return user
 })
 

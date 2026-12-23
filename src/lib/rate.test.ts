@@ -80,6 +80,14 @@ describe("fetchSuggestedRate", () => {
     expect(await fetchSuggestedRate("blue")).toBeNull()
   })
 
+  it("devuelve null si el TC supera la cota de numeric(12,4)", async () => {
+    stubFetch(() => ok({ compra: 100_000_000, venta: 1450 }))
+    expect(await fetchSuggestedRate("blue")).toBeNull()
+
+    stubFetch(() => ok({ compra: 1400, venta: 100_000_000 }))
+    expect(await fetchSuggestedRate("blue")).toBeNull()
+  })
+
   it("devuelve null si uno solo de los dos lados es inservible", async () => {
     const mitades = [
       { compra: 1400 },

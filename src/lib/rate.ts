@@ -26,6 +26,9 @@ const CACHE_SECONDS = 600
 
 const TIMEOUT_MS = 3_000
 
+/** Cota máxima de `numeric(12, 4)` en PostgreSQL. */
+const MAX_RATE = 99_999_999.9999
+
 type DolarQuote = {
   compra: number
   venta: number
@@ -65,9 +68,9 @@ async function fetchDolarEndpoint(endpoint: string): Promise<DolarQuote | null> 
     }
     if (typeof compra !== "number" || typeof venta !== "number") return null
     if (!Number.isFinite(compra) || !Number.isFinite(venta)) return null
-    // Un TC cero o negativo no es una cotización: pre-llenar el formulario con
-    // eso valuaría los dólares en nada. Mejor campo vacío y que lo tipee.
-    if (compra <= 0 || venta <= 0) return null
+    // Un TC cero, negativo o fuera de `numeric(12, 4)` no es una cotización
+    // válida: mejor campo vacío y que lo tipee.
+    if (compra <= 0 || venta <= 0 || compra > MAX_RATE || venta > MAX_RATE) return null
 
     return { compra, venta, updatedAt: parseUpdatedAt(fechaActualizacion, new Date()) }
   } catch {
