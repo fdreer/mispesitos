@@ -20,6 +20,7 @@ import {
   assertInstallmentMovementKind,
 } from "@/lib/movement-asserts"
 import {
+  getQuickAddCatalogs,
   listStatementInstallments,
   listStatementSummaries,
   listUnpaidCardInstallments,
@@ -1825,6 +1826,73 @@ describe("etiquetas (listUserTags y filtro AND)", () => {
       })
       await withUser(USUARIO_B, async (tx) => {
         await tx.delete(tag)
+      })
+    }
+  })
+})
+
+describe("getQuickAddCatalogs", () => {
+  const CARD_QA = "q-card-qa"
+  const STMT_RECIENTE = "q-stmt-qa-reciente"
+  const STMT_VIEJO = "q-stmt-qa-viejo"
+  const TAG_QA = "q-tag-qa"
+
+  it("devuelve categorías por tipo, etiquetas, tarjetas con resúmenes recientes y sugerencias aisladas por usuario", async () => {
+    try {
+      await withUser(USUARIO_A, async (tx) => {
+        await tx.insert(tag).values({ id: TAG_QA, userId: USUARIO_A, name: "rapido" })
+        await tx.insert(creditCard).values({
+          id: CARD_QA,
+          userId: USUARIO_A,
+          name: "Visa QuickAdd",
+          closingDay: 20,
+          dueDay: 5,
+        })
+        await tx.insert(cardStatement).values([
+          {
+            id: STMT_RECIENTE,
+            userId: USUARIO_A,
+            cardId: CARD_QA,
+            period: "2026-04",
+            closingDate: "2026-04-20",
+            dueDate: "2026-05-05",
+            paidDate: null,
+          },
+          {
+            id: STMT_VIEJO,
+            userId: USUARIO_A,
+            cardId: CARD_QA,
+            period: "2024-01",
+            closingDate: "2024-01-20",
+            dueDate: "2024-02-05",
+            paidDate: "2024-02-04",
+          },
+        ])
+      })
+
+      const catA = await getQuickAddCatalogs(USUARIO_A, "2026-04-15")
+      expect(catA.expenseCategories.every((c) => c.kind === "expense")).toBe(true)
+      expect(catA.incomeCategories.every((c) => c.kind === "income")).toBe(true)
+      expect(catA.expenseCategories.length).toBeGreaterThan(0)
+      expect(catA.incomeCategories.length).toBeGreaterThan(0)
+      expect(catA.tags.map((t) => t.name)).toContain("rapido")
+
+      const visa = catA.cards.find((c) => c.id === CARD_QA)
+      expect(visa).toBeDefined()
+      // Sólo incluye resúmenes dentro de la ventana de 13 meses, excluye 2024-01.
+      expect(visa?.statements.map((s) => s.id)).toEqual([STMT_RECIENTE])
+      expect(catA.expenseSuggestions.length).toBeGreaterThan(0)
+      expect(catA.incomeSuggestions.length).toBeGreaterThan(0)
+
+      // Aislamiento: USUARIO_B no ve tarjetas ni etiquetas de USUARIO_A.
+      const catB = await getQuickAddCatalogs(USUARIO_B, "2026-04-15")
+      expect(catB.cards.find((c) => c.id === CARD_QA)).toBeUndefined()
+      expect(catB.tags.map((t) => t.name)).not.toContain("rapido")
+    } finally {
+      await withUser(USUARIO_A, async (tx) => {
+        await tx.delete(cardStatement).where(eq(cardStatement.cardId, CARD_QA))
+        await tx.delete(creditCard).where(eq(creditCard.id, CARD_QA))
+        await tx.delete(tag).where(eq(tag.id, TAG_QA))
       })
     }
   })

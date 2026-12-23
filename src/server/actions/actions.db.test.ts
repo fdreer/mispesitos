@@ -113,6 +113,10 @@ async function conErroresDeConsola<T>(
 }
 
 const rutasRevalidadas = () => vi.mocked(revalidatePath).mock.calls
+const RUTAS_MOVIMIENTOS = [["/dashboard"], ["/movimientos"], ["/informes"], ["/tarjetas", "layout"]]
+const RUTAS_CAMBIOS = [["/dashboard"], ["/cambios"], ["/informes"]]
+const RUTAS_CATEGORIAS = [["/categorias"], ["/movimientos"], ["/dashboard"], ["/informes"]]
+const RUTAS_AJUSTES = [["/ajustes"], ["/dashboard"], ["/informes"], ["/tarjetas", "layout"]]
 
 const movimientosPorDescripcion = (userId: string, descripcion: string) =>
   withUser(userId, (tx) =>
@@ -731,7 +735,7 @@ describe("createMovement", () => {
     comoUsuario(USUARIO_A)
 
     await createMovement(null, formulario({ ...ALTA_VALIDA, description: "Egreso a revalidar" }))
-    expect(rutasRevalidadas()).toEqual([["/", "layout"]])
+    expect(rutasRevalidadas()).toEqual(RUTAS_MOVIMIENTOS)
 
     vi.mocked(revalidatePath).mockClear()
 
@@ -746,7 +750,7 @@ describe("createMovement", () => {
     )
 
     expect(ingreso).toEqual({ ok: true })
-    expect(rutasRevalidadas()).toEqual([["/", "layout"]])
+    expect(rutasRevalidadas()).toEqual(RUTAS_MOVIMIENTOS)
 
     const [fila] = await movimientosPorDescripcion(USUARIO_A, "Ingreso a revalidar")
     expect(fila.kind).toBe("income")
@@ -804,7 +808,7 @@ describe("createExchange", () => {
 
     // Un cambio es instantáneo: no genera cuotas.
     expect(await cuotasDe(USUARIO_A, fila.id)).toEqual([])
-    expect(rutasRevalidadas()).toEqual([["/", "layout"]])
+    expect(rutasRevalidadas()).toEqual(RUTAS_CAMBIOS)
   })
 
   it("una venta se guarda como venta y no como compra", async () => {
@@ -944,7 +948,7 @@ describe("deleteMovement", () => {
     // Las cuotas caen por el ON DELETE CASCADE de la FK compuesta: si no
     // cayeran, el DELETE del movimiento habría fallado o quedarían huérfanas.
     expect(await cuotasDe(USUARIO_A, fila.id)).toEqual([])
-    expect(rutasRevalidadas()).toEqual([["/", "layout"]])
+    expect(rutasRevalidadas()).toEqual(RUTAS_MOVIMIENTOS)
   })
 
   it("un id que no es un UUID se rechaza sin tocar la base", async () => {
@@ -1262,7 +1266,7 @@ describe("patchMovement", () => {
     const [despues] = await movimientosPorDescripcion(USUARIO_A, "Patch categoría")
     expect(despues.categoryId).toBe(destino.id)
     expect((await cuotasDe(USUARIO_A, fila.id)).map((c) => c.id)).toEqual(antes.map((c) => c.id))
-    expect(rutasRevalidadas()).toEqual([["/", "layout"]])
+    expect(rutasRevalidadas()).toEqual(RUTAS_MOVIMIENTOS)
   })
 
   it("no acepta una categoría del otro tipo ni una ajena", async () => {
@@ -1412,7 +1416,7 @@ describe("setInstallmentPaid", () => {
       // Literal, y el día ARGENTINO: con `new Date().toISOString()` acá diría
       // "2026-08-10" y este test se pondría rojo, que es todo el punto.
       expect(cuota.paidDate).toBe("2026-08-09")
-      expect(rutasRevalidadas()).toEqual([["/", "layout"]])
+      expect(rutasRevalidadas()).toEqual(RUTAS_MOVIMIENTOS)
     } finally {
       vi.useRealTimers()
     }
@@ -1512,7 +1516,7 @@ describe("createCategory", () => {
       archived: false,
     })
     expect(fila.id).toMatch(UUID_V4)
-    expect(rutasRevalidadas()).toEqual([["/", "layout"]])
+    expect(rutasRevalidadas()).toEqual(RUTAS_CATEGORIAS)
   })
 
   it("avisa nombre repetido cuando el nombre está repetido de verdad", async () => {
@@ -1818,7 +1822,7 @@ describe("saveSettings", () => {
         .sort(),
     ).toEqual(PRECARGA.map(conPadre).sort())
     expect(categorias.every((c) => !c.archived)).toBe(true)
-    expect(rutasRevalidadas()).toEqual([["/", "layout"]])
+    expect(rutasRevalidadas()).toEqual(RUTAS_AJUSTES)
   })
 
   /**

@@ -1,7 +1,6 @@
-import { formatDayLabel, formatMonthLabel, isValidIsoDate, monthKey, addDaysIso, type IsoDate } from "@/lib/dates"
+import { formatDayLabel, type IsoDate } from "@/lib/dates"
 import { formatMoney } from "@/lib/money"
-import { assertCurrency } from "@/lib/movement-asserts"
-import { summarizeMovementStatus, type MovementStatus } from "@/lib/movement-status"
+import { type MovementStatus } from "@/lib/movement-status"
 
 export type InstallmentLike = {
   amountCents: number
@@ -9,38 +8,11 @@ export type InstallmentLike = {
   paid: boolean
 }
 
-export type MovementForList = {
-  id: string
-  date: IsoDate
-  amountCents: number
-  currency: string
-  createdAt?: Date | number | string
-  installments: InstallmentLike[]
-}
-
 export type StatusCounts = {
   all: number
   overdue: number
   pending: number
   paid: number
-}
-
-export function summarizeMovementCounts(
-  movements: readonly MovementForList[],
-  today: IsoDate,
-): StatusCounts {
-  let overdue = 0
-  let pending = 0
-  let paid = 0
-
-  for (const m of movements) {
-    const { status } = summarizeMovementStatus(m.installments, today)
-    if (status === "overdue") overdue++
-    else if (status === "pending") pending++
-    else paid++
-  }
-
-  return { all: movements.length, overdue, pending, paid }
 }
 
 export type CurrencyBucket = {
@@ -59,32 +31,6 @@ export type FilterTotals = {
   paid: CurrencyBucket
 }
 
-export function summarizeMovementTotals(
-  movements: readonly MovementForList[],
-  today: IsoDate,
-): FilterTotals {
-  const totals: FilterTotals = {
-    pending: { arsCents: 0, usdCents: 0 },
-    overdue: { arsCents: 0, usdCents: 0 },
-    paid: { arsCents: 0, usdCents: 0 },
-  }
-
-  for (const m of movements) {
-    const currency = assertCurrency(m.currency)
-    for (const i of m.installments) {
-      const bucket: MovementStatus = i.paid
-        ? "paid"
-        : i.dueDate < today
-          ? "overdue"
-          : "pending"
-      if (currency === "ARS") totals[bucket].arsCents += i.amountCents
-      else totals[bucket].usdCents += i.amountCents
-    }
-  }
-
-  return totals
-}
-
 export function sumFilterTotals(totals: FilterTotals): CurrencyBucket {
   return {
     arsCents: totals.pending.arsCents + totals.overdue.arsCents + totals.paid.arsCents,
@@ -100,14 +46,6 @@ export function formatCurrencyBucket(bucket: CurrencyBucket): string {
   ]
     .filter(Boolean)
     .join(" + ")
-}
-
-export function earliestUnpaidDueDate(installments: readonly InstallmentLike[]): IsoDate | null {
-  let min: IsoDate | null = null
-  for (const i of installments) {
-    if (!i.paid && (min === null || i.dueDate < min)) min = i.dueDate
-  }
-  return min
 }
 
 export type MovementSort =
@@ -148,129 +86,6 @@ export function installmentStatus(
  */
 export function naturalDir(sort: MovementSort): SortDir {
   return sort === "date" || sort === "effectiveDate" || sort === "amount" ? "desc" : "asc"
-}
-
-function createdAtMs(value?: Date | number | string): number {
-  if (value === undefined) return 0
-  if (value instanceof Date) return value.getTime()
-  if (typeof value === "number") return value
-  const parsed = Date.parse(value)
-  return Number.isNaN(parsed) ? 0 : parsed
-}
-
-function compareDateDesc(a: MovementForList, b: MovementForList): number {
-  if (a.date !== b.date) return a.date > b.date ? -1 : 1
-  const diffCreated = createdAtMs(b.createdAt) - createdAtMs(a.createdAt)
-  if (diffCreated !== 0) return diffCreated
-  return a.id > b.id ? -1 : a.id < b.id ? 1 : 0
-}
-
-export function sortMovements<T extends MovementForList & { description?: string }>(
-  movements: readonly T[],
-  sort: MovementSort,
-): T[] {
-  const copy = [...movements]
-  if (sort === "date" || sort === "category") return copy.sort(compareDateDesc)
-  if (sort === "description") {
-    return copy.sort((a, b) => {
-      const diff = (a.description ?? "").localeCompare(b.description ?? "", "es", {
-        sensitivity: "base",
-      })
-      return diff !== 0 ? diff : compareDateDesc(a, b)
-    })
-  }
-  if (sort === "amount") {
-    return copy.sort((a, b) => {
-      const diff = b.amountCents - a.amountCents
-      return diff !== 0 ? diff : compareDateDesc(a, b)
-    })
-  }
-  return copy.sort((a, b) => {
-    const dueA = earliestUnpaidDueDate(a.installments)
-    const dueB = earliestUnpaidDueDate(b.installments)
-    if (dueA !== null && dueB !== null) {
-      if (dueA !== dueB) return dueA < dueB ? -1 : 1
-      return compareDateDesc(a, b)
-    }
-    if (dueA !== null) return -1
-    if (dueB !== null) return 1
-    return compareDateDesc(a, b)
-  })
-}
-
-export type MovementGroupMode = "due" | "month" | "none"
-
-export type MovementGroup<T> = {
-  key: string
-  label: string | null
-  items: T[]
-}
-
-export function groupModeFor(
-  kind: "income" | "expense",
-  sort: MovementSort,
-  dir: SortDir = naturalDir(sort),
-): MovementGroupMode {
-  if (sort === "due") return dir === "asc" ? "due" : "none"
-  if (sort === "date") return "month"
-  return "none"
-}
-
-export function groupMovements<T extends MovementForList>(
-  movements: readonly T[],
-  mode: MovementGroupMode,
-  today: IsoDate,
-  paidLabel = "Pagados",
-): MovementGroup<T>[] {
-  if (movements.length === 0) return []
-  if (mode === "none") return [{ key: "all", label: null, items: [...movements] }]
-
-  if (mode === "month") {
-    const groups: MovementGroup<T>[] = []
-    const byKey = new Map<string, MovementGroup<T>>()
-    for (const m of movements) {
-      const key = isValidIsoDate(m.date) ? monthKey(m.date) : "sin-fecha"
-      let group = byKey.get(key)
-      if (!group) {
-        group = {
-          key,
-          label: key === "sin-fecha" ? "Sin fecha" : formatMonthLabel(key),
-          items: [],
-        }
-        byKey.set(key, group)
-        groups.push(group)
-      }
-      group.items.push(m)
-    }
-    return groups
-  }
-
-  const weekEnd = addDaysIso(today, 6)
-  const currentMonth = monthKey(today)
-  const buckets: Record<"overdue" | "week" | "month" | "later" | "paid", MovementGroup<T>> = {
-    overdue: { key: "overdue", label: "Vencidos", items: [] },
-    week: { key: "week", label: "Esta semana", items: [] },
-    month: { key: "month", label: "Este mes", items: [] },
-    later: { key: "later", label: "Más adelante", items: [] },
-    paid: { key: "paid", label: paidLabel, items: [] },
-  }
-
-  for (const m of movements) {
-    const due = earliestUnpaidDueDate(m.installments)
-    if (due === null) {
-      buckets.paid.items.push(m)
-    } else if (due < today) {
-      buckets.overdue.items.push(m)
-    } else if (due <= weekEnd) {
-      buckets.week.items.push(m)
-    } else if (monthKey(due) === currentMonth) {
-      buckets.month.items.push(m)
-    } else {
-      buckets.later.items.push(m)
-    }
-  }
-
-  return Object.values(buckets).filter((g) => g.items.length > 0)
 }
 
 export type DayMovementGroup<T> = {
