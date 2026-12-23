@@ -1,0 +1,664 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0}</style>
+<style data-cape-themes>/*cape-themes {"names":["Dark","Light"],"values":{"1":{"--acid-lime":"#677500","--ash":"#868e96","--background":"#f8f9fa","--bone":"#161b22","--border":"#e2e6ec","--carbon":"#ffffff","--card":"#ffffff","--coral-red":"#d93838","--destructive":"#d93838","--ember-orange":"#d97724","--fog":"#5c6470","--foreground":"#24292f","--graphite":"#e2e6ec","--iris-violet":"#4f46e5","--lavender":"#7c3aed","--mist":"#24292f","--muted":"#f1f3f5","--muted-foreground":"#5c6470","--obsidian":"#f1f3f5","--paper":"#08090a","--popover":"#ffffff","--primary":"#d8eb14","--primary-foreground":"#08090a","--pulse-green":"#168a34","--ring":"#24292f","--signal-teal":"#028fa0","--smoke":"#cbd2dc","--void":"#f8f9fa"}},"groups":{"--acid-lime":"Brand","--ash":"Neutral","--background":"Surface","--bone":"Neutral","--border":"Surface","--carbon":"Neutral","--card":"Surface","--coral-red":"Brand","--destructive":"Semantic","--ember-orange":"Brand","--fog":"Neutral","--font-mono":"Typography","--font-sans":"Typography","--foreground":"Surface","--graphite":"Neutral","--iris-violet":"Brand","--lavender":"Brand","--mist":"Neutral","--muted":"Surface","--muted-foreground":"Surface","--obsidian":"Neutral","--paper":"Neutral","--popover":"Surface","--primary":"Semantic","--primary-foreground":"Semantic","--pulse-green":"Brand","--radius-lg":"Radius","--radius-md":"Radius","--radius-pill":"Radius","--radius-sm":"Radius","--radius-xl":"Radius","--ring":"Semantic","--signal-teal":"Brand","--smoke":"Neutral","--void":"Neutral"}}*/</style></head>
+<body>
+<style data-cape-tokens>
+:root {
+  --acid-lime: #e4f222;
+  --ash: #62666d;
+  --background: var(--void);
+  --bone: #e5e5e6;
+  --border: var(--graphite);
+  --carbon: #0f1011;
+  --card: var(--carbon);
+  --coral-red: #eb5757;
+  --destructive: var(--coral-red);
+  --ember-orange: #f2994a;
+  --fog: #8a8f98;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --foreground: var(--mist);
+  --graphite: #23252a;
+  --iris-violet: #6366f1;
+  --lavender: #8b5cf6;
+  --mist: #d0d6e0;
+  --muted: var(--obsidian);
+  --muted-foreground: var(--fog);
+  --obsidian: #161718;
+  --paper: #ffffff;
+  --popover: var(--obsidian);
+  --primary: var(--acid-lime);
+  --primary-foreground: #08090a;
+  --pulse-green: #27a644;
+  --radius-lg: 6px;
+  --radius-md: 4px;
+  --radius-pill: 9999px;
+  --radius-sm: 2px;
+  --radius-xl: 12px;
+  --ring: var(--mist);
+  --signal-teal: #02b8cc;
+  --smoke: #383b3f;
+  --void: #08090a;
+}
+</style><style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans);
+    background: var(--void);
+    color: var(--mist);
+    font-feature-settings: "cv01" on, "ss03" on, "zero" on;
+    -webkit-font-smoothing: antialiased;
+  }
+  .canvas {
+    width: 100%;
+    padding: 48px 56px 56px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    background: var(--void);
+  }
+  .header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--graphite);
+    gap: 24px;
+  }
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 510;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--acid-lime);
+    margin-bottom: 8px;
+  }
+  .title { font-size: 32px; font-weight: 590; letter-spacing: -0.02em; color: var(--paper); }
+  .subtitle { margin-top: 8px; font-size: 14px; color: var(--fog); }
+  .mono { font-family: var(--font-mono); font-size: 11px; color: var(--fog); }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1.25fr 390px;
+    gap: 32px;
+    align-items: start;
+  }
+  .col-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 12px;
+  }
+  .col-title { font-size: 13px; font-weight: 510; color: var(--mist); }
+
+  /* Dialog / Sheet shell */
+  .dialog {
+    background: var(--carbon);
+    border: 1px solid var(--graphite);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .sheet {
+    background: var(--carbon);
+    border: 1px solid var(--graphite);
+    border-radius: 22px 22px 16px 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .sheet-handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 9999px;
+    background: rgba(208, 214, 224, 0.15);
+    margin: 12px auto 12px;
+  }
+  .dlg-head {
+    padding: 16px 24px;
+    border-bottom: 1px solid rgba(208, 214, 224, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sheet-head {
+    padding: 0 20px 14px;
+    border-bottom: 1px solid rgba(208, 214, 224, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .dlg-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 590;
+    letter-spacing: -0.012em;
+    color: var(--paper);
+  }
+  .kind-badge {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: rgba(235, 87, 87, 0.12);
+    color: var(--coral-red);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .dlg-body {
+    padding: 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .sheet-body {
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* Segmented pill (segmented-styles.ts) */
+  .seg-track {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    height: 36px;
+    padding: 4px;
+    border-radius: 9999px;
+    border: 1px solid rgba(208, 214, 224, 0.06);
+    background: rgba(208, 214, 224, 0.04);
+  }
+  .seg-track.auto { display: inline-flex; width: auto; }
+  .seg-item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 0 12px;
+    border-radius: 9999px;
+    font-size: 12px;
+    color: var(--fog);
+  }
+  .seg-item.active {
+    background: rgba(208, 214, 224, 0.12);
+    color: var(--paper);
+    font-weight: 510;
+  }
+
+  /* Hero Amount */
+  .amount-box {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(208, 214, 224, 0.08);
+    background: rgba(208, 214, 224, 0.02);
+  }
+  .amount-prefix { font-size: 20px; font-weight: 510; color: rgba(208, 214, 224, 0.7); }
+  .amount-val {
+    flex: 1;
+    font-size: 32px;
+    font-weight: 590;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--paper);
+  }
+  .sheet .amount-val { font-size: 28px; }
+
+  /* Form fields */
+  .fields-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .label { font-size: 12px; font-weight: 510; color: var(--fog); }
+  .input {
+    height: 40px;
+    border-radius: 6px;
+    background: rgba(208, 214, 224, 0.04);
+    border: 1px solid transparent;
+    padding: 0 12px;
+    font-size: 14px;
+    color: var(--mist);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .tag-input {
+    min-height: 40px;
+    border-radius: 6px;
+    background: rgba(208, 214, 224, 0.04);
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--fog);
+  }
+  .tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 510;
+  }
+
+  /* PaymentMethodPills (payment-method-pills.tsx) */
+  .divider-section {
+    border-top: 1px solid rgba(208, 214, 224, 0.06);
+    padding-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pills-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pay-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 9999px;
+    border: 1px solid rgba(208, 214, 224, 0.09);
+    background: rgba(208, 214, 224, 0.02);
+    font-size: 12px;
+    font-weight: 510;
+    color: var(--fog);
+  }
+  .pay-pill.active {
+    background: var(--paper);
+    color: var(--void);
+    border-color: transparent;
+  }
+  .card-dot { width: 8px; height: 8px; border-radius: 9999px; }
+  .stmt-hint {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid rgba(208, 214, 224, 0.06);
+    background: rgba(208, 214, 224, 0.02);
+    font-size: 12px;
+    color: var(--fog);
+  }
+
+  /* Installments controls */
+  .cuotas-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .stepper {
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid rgba(208, 214, 224, 0.08);
+    background: rgba(208, 214, 224, 0.02);
+  }
+  .step-btn {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--fog);
+  }
+  .step-num {
+    width: 38px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 510;
+    color: var(--paper);
+  }
+  .shortcuts { display: inline-flex; gap: 4px; }
+  .short-pill {
+    height: 32px;
+    min-width: 36px;
+    padding: 0 12px;
+    border-radius: 9999px;
+    border: 1px solid rgba(208, 214, 224, 0.08);
+    background: rgba(208, 214, 224, 0.02);
+    font-size: 12px;
+    font-weight: 510;
+    color: var(--fog);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .short-pill.active {
+    background: var(--paper);
+    color: var(--void);
+    border-color: transparent;
+  }
+  .plan-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(208, 214, 224, 0.07);
+    background: rgba(208, 214, 224, 0.02);
+  }
+  .plan-text { font-size: 13px; font-weight: 510; color: var(--mist); }
+  .plan-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 510;
+    color: var(--fog);
+  }
+
+  /* Settled card (mobile) */
+  .settled-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(208, 214, 224, 0.07);
+    background: rgba(208, 214, 224, 0.02);
+  }
+  .settled-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: rgba(39, 166, 68, 0.12);
+    color: var(--pulse-green);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .switch-on {
+    width: 36px;
+    height: 20px;
+    border-radius: 9999px;
+    background: var(--primary);
+    padding: 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+  }
+  .switch-thumb { width: 16px; height: 16px; border-radius: 9999px; background: var(--void); }
+
+  /* Footer */
+  .dlg-foot {
+    border-top: 1px solid rgba(208, 214, 224, 0.06);
+    padding: 12px 24px;
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: 8px;
+  }
+  .sheet-foot {
+    border-top: 1px solid rgba(208, 214, 224, 0.06);
+    padding: 12px 20px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .btn-primary {
+    height: 40px;
+    padding: 0 20px;
+    min-width: 128px;
+    border-radius: 9999px;
+    background: var(--primary);
+    color: #08090a;
+    font-size: 14px;
+    font-weight: 590;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-ghost {
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 510;
+    color: var(--fog);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+</style>
+
+<div class="canvas" data-name="01 Movimiento &amp; Quick Add">
+  <header class="header" data-name="Header">
+    <div>
+      <div class="eyebrow">Mis Pesitos · Forms</div>
+      <h1 class="title">Nuevo Movimiento &amp; Carga Rápida</h1>
+      <p class="subtitle">Diálogo de escritorio (<span class="mono">MovementFormDialog</span>) y hoja inferior móvil (<span class="mono">QuickAddSheet</span>) compartiendo <span class="mono">MovementForm</span>.</p>
+    </div>
+    <span class="mono">movement-form.tsx · quick-add-sheet-content.tsx</span>
+  </header>
+
+  <div class="grid">
+    <div data-name="Desktop MovementFormDialog">
+      <div class="col-head">
+        <span class="col-title">Desktop · MovementFormDialog (con tarjeta y cuotas)</span>
+        <span class="mono">sm:max-w-lg</span>
+      </div>
+      <div class="dialog">
+        <div class="dlg-head">
+          <div class="dlg-title">
+            <span class="kind-badge">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+            </span>
+            Nuevo egreso
+          </div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--fog)" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </div>
+
+        <div class="dlg-body">
+          <div class="amount-box">
+            <span class="amount-prefix">$</span>
+            <span class="amount-val tabular">48.500,00</span>
+            <div class="seg-track auto">
+              <span class="seg-item active">ARS</span>
+              <span class="seg-item">USD</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label">Descripción</span>
+            <div class="input">Supermercado Coto · compra semanal</div>
+          </div>
+
+          <div class="fields-2">
+            <div class="field">
+              <span class="label">Categoría</span>
+              <div class="input">
+                <span style="display: inline-flex; align-items: center; gap: 7px;">
+                  <span class="card-dot" style="background: oklch(0.78 0.13 272);"></span>
+                  Supermercado
+                </span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--fog)" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+            </div>
+            <div class="field">
+              <span class="label">Fecha de la compra</span>
+              <div class="input tabular">
+                <span style="display: inline-flex; align-items: center; gap: 8px;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--fog)" stroke-width="1.8" stroke-linecap="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                  23/12/2026
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label">Etiquetas <span style="font-weight: 400; opacity: 0.7;">(opcional)</span></span>
+            <div class="tag-input">
+              <span class="tag-pill" style="color: oklch(0.78 0.13 190); background: oklch(0.78 0.13 190 / 0.16);">hogar ×</span>
+              <span class="tag-pill" style="color: oklch(0.78 0.13 250); background: oklch(0.78 0.13 250 / 0.16);">semanal ×</span>
+              <span>Agregar etiqueta…</span>
+            </div>
+          </div>
+
+          <div class="divider-section">
+            <span class="label">Medio de pago</span>
+            <div class="pills-row">
+              <span class="pay-pill">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+                Efectivo / débito
+              </span>
+              <span class="pay-pill active">
+                <span class="card-dot" style="background: oklch(0.78 0.13 190);"></span>
+                Visa Galicia
+              </span>
+              <span class="pay-pill">
+                <span class="card-dot" style="background: oklch(0.78 0.13 90);"></span>
+                Master BBVA
+              </span>
+            </div>
+            <div class="stmt-hint tabular">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><circle cx="16" cy="16" r="6"/><path d="M16 14v2.2l1.6 1"/></svg>
+              <span>Primer resumen Enero 2027 · cierra el 24/12 · vence el 05/01</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label">Cuotas</span>
+            <div class="cuotas-row">
+              <div class="stepper">
+                <span class="step-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></span>
+                <span class="step-num tabular">3</span>
+                <span class="step-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+              </div>
+              <div class="shortcuts">
+                <span class="short-pill tabular">1</span>
+                <span class="short-pill active tabular">3</span>
+                <span class="short-pill tabular">6</span>
+                <span class="short-pill tabular">12</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="plan-box">
+            <span class="plan-text tabular">3 cuotas de $ 16.166,67 desde 05/01</span>
+            <span class="plan-toggle">
+              Editar cuotas
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+            </span>
+          </div>
+        </div>
+
+        <div class="dlg-foot">
+          <span class="btn-primary">Guardar</span>
+          <span class="btn-ghost">Guardar y cargar otro</span>
+        </div>
+      </div>
+    </div>
+
+    <div data-name="Mobile QuickAddSheet">
+      <div class="col-head">
+        <span class="col-title">Mobile · QuickAddSheet</span>
+        <span class="mono">390px · 92dvh</span>
+      </div>
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head">
+          <div class="dlg-title">
+            <span class="kind-badge">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+            </span>
+            Nuevo egreso
+          </div>
+          <div class="seg-track">
+            <span class="seg-item active">Egreso</span>
+            <span class="seg-item">Ingreso</span>
+          </div>
+        </div>
+
+        <div class="sheet-body">
+          <div class="amount-box">
+            <span class="amount-prefix">$</span>
+            <span class="amount-val tabular">12.500,00</span>
+            <div class="seg-track auto">
+              <span class="seg-item active">ARS</span>
+              <span class="seg-item">USD</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label">Descripción</span>
+            <div class="input">Café y medialunas</div>
+          </div>
+
+          <div class="field">
+            <span class="label">Categoría</span>
+            <div class="input">
+              <span style="display: inline-flex; align-items: center; gap: 7px;">
+                <span class="card-dot" style="background: oklch(0.78 0.13 348);"></span>
+                Gastronomía
+              </span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--fog)" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label">Fecha</span>
+            <div class="input tabular">
+              <span style="display: inline-flex; align-items: center; gap: 8px;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--fog)" stroke-width="1.8" stroke-linecap="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                23/12/2026
+              </span>
+            </div>
+          </div>
+
+          <div class="divider-section">
+            <span class="label">Medio de pago</span>
+            <div class="pills-row">
+              <span class="pay-pill active">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+                Efectivo / débito
+              </span>
+              <span class="pay-pill">
+                <span class="card-dot" style="background: oklch(0.78 0.13 190);"></span>
+                Visa Galicia
+              </span>
+            </div>
+          </div>
+
+          <div class="settled-card">
+            <div class="settled-icon">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <div style="flex: 1; min-width: 0;">
+              <div style="font-size: 13px; font-weight: 510; color: var(--mist);">Ya está pagado</div>
+              <div class="tabular" style="font-size: 11px; color: var(--fog); margin-top: 2px;">En la fecha del movimiento, por $ 12.500,00</div>
+            </div>
+            <div class="switch-on"><div class="switch-thumb"></div></div>
+          </div>
+        </div>
+
+        <div class="sheet-foot">
+          <span class="btn-primary" style="width: 100%;">Guardar</span>
+          <span class="btn-ghost" style="width: 100%;">Guardar y cargar otro</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

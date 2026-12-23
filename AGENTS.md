@@ -27,6 +27,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Dev: `pnpm dev` (puerto `3100`) o `pnpm dev:docker` (levanta Postgres y genera `.env.local`).
 - Verificación: `pnpm typecheck`, `pnpm lint`, `pnpm test` (unitarios), `pnpm test:db` (Postgres real de `.env.local`; **nunca contra datos reales**), `pnpm build`.
 - DB: `pnpm db:generate` (migración Drizzle), `pnpm db:setup` (roles + migraciones idempotentes).
+- Cape: `pnpm cape:sync` (espeja el proyecto local de Cape en `docs/cape/` y regenera `tokens.json` y `README.md`), `pnpm cape:import` (importa `docs/cape/project/` al workspace local de Cape en otra Mac).
 
 ## Base de datos, RLS y dominio
 
@@ -45,6 +46,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 - **Tema oscuro único:** sin `.dark` ni `next-themes`. Por contraste, todo control con estado debe cambiar el color de la etiqueta (`Fog` → `Mist` → `Paper`) y no depender sólo del fondo.
 - **Componentes y CSS:** usar `@base-ui/react` (no Radix). `src/app/globals.css` usa `source(none)` + `@source "../"` (Tailwind sólo escanea `src/`).
+- **Diseño (Cape):** se usa el servidor MCP de Cape para diseñar y mantener páginas, componentes y tokens. Al seguir un diseño de Cape o pasarlo a código, leer sus valores exactos (`read_tokens`, `read_styles`, `read_frame`, `read_image`) y mantener coherencia con las reglas de este repo (tema oscuro único, `@base-ui/react`, Tailwind v4 y contraste `Fog` → `Mist` → `Paper`). Luego de editar componentes, páginas o tokens desde el MCP de Cape y posteriormente actualizar el código de la app, ejecutar siempre `pnpm cape:sync` para mantener `docs/cape/` sincronizado en el repositorio (en otra Mac tras hacer `git pull`, usar `pnpm cape:import` para actualizar el workspace local de Cape).
 - **Móvil y PWA:** riel lateral en desktop; barra inferior + hoja `Más` en móvil. `QuickAddSheet` carga catálogos bajo demanda (`loadQuickAddData`), no en el layout.
 - **Loading skeletons:** al agregar, quitar o reordenar bloques de layout en una página, actualizar su skeleton en `src/components/page-skeletons.tsx` (o `src/app/(app)/tarjetas/[cardId]/loading.tsx` / `src/app/(app)/ajustes/usuarios/loading.tsx`) para mantener desktop y móvil sincronizados. Toda página nueva con UI debe tener su `loading.tsx`.
 - **Suspense en navegador automatizado:** la pestaña debe estar visible/en foco (`requestAnimationFrame` se pausa en pestañas ocultas y congela el skeleton).

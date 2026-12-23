@@ -1,0 +1,461 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0}</style>
+<style data-cape-themes>/*cape-themes {"names":["Dark","Light"],"values":{"1":{"--acid-lime":"#677500","--ash":"#868e96","--background":"#f8f9fa","--bone":"#161b22","--border":"#e2e6ec","--carbon":"#ffffff","--card":"#ffffff","--coral-red":"#d93838","--destructive":"#d93838","--ember-orange":"#d97724","--fog":"#5c6470","--foreground":"#24292f","--graphite":"#e2e6ec","--iris-violet":"#4f46e5","--lavender":"#7c3aed","--mist":"#24292f","--muted":"#f1f3f5","--muted-foreground":"#5c6470","--obsidian":"#f1f3f5","--paper":"#08090a","--popover":"#ffffff","--primary":"#d8eb14","--primary-foreground":"#08090a","--pulse-green":"#168a34","--ring":"#24292f","--signal-teal":"#028fa0","--smoke":"#cbd2dc","--void":"#f8f9fa"}},"groups":{"--acid-lime":"Brand","--ash":"Neutral","--background":"Surface","--bone":"Neutral","--border":"Surface","--carbon":"Neutral","--card":"Surface","--coral-red":"Brand","--destructive":"Semantic","--ember-orange":"Brand","--fog":"Neutral","--font-mono":"Typography","--font-sans":"Typography","--foreground":"Surface","--graphite":"Neutral","--iris-violet":"Brand","--lavender":"Brand","--mist":"Neutral","--muted":"Surface","--muted-foreground":"Surface","--obsidian":"Neutral","--paper":"Neutral","--popover":"Surface","--primary":"Semantic","--primary-foreground":"Semantic","--pulse-green":"Brand","--radius-lg":"Radius","--radius-md":"Radius","--radius-pill":"Radius","--radius-sm":"Radius","--radius-xl":"Radius","--ring":"Semantic","--signal-teal":"Brand","--smoke":"Neutral","--void":"Neutral"}}*/</style></head>
+<body>
+<style data-cape-tokens>
+:root {
+  --acid-lime: #e4f222;
+  --ash: #62666d;
+  --background: var(--void);
+  --bone: #e5e5e6;
+  --border: var(--graphite);
+  --carbon: #0f1011;
+  --card: var(--carbon);
+  --coral-red: #eb5757;
+  --destructive: var(--coral-red);
+  --ember-orange: #f2994a;
+  --fog: #8a8f98;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --foreground: var(--mist);
+  --graphite: #23252a;
+  --iris-violet: #6366f1;
+  --lavender: #8b5cf6;
+  --mist: #d0d6e0;
+  --muted: var(--obsidian);
+  --muted-foreground: var(--fog);
+  --obsidian: #161718;
+  --paper: #ffffff;
+  --popover: var(--obsidian);
+  --primary: var(--acid-lime);
+  --primary-foreground: #08090a;
+  --pulse-green: #27a644;
+  --radius-lg: 6px;
+  --radius-md: 4px;
+  --radius-pill: 9999px;
+  --radius-sm: 2px;
+  --radius-xl: 12px;
+  --ring: var(--mist);
+  --signal-teal: #02b8cc;
+  --smoke: #383b3f;
+  --void: #08090a;
+}
+</style><style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans);
+    background: var(--void);
+    color: var(--mist);
+    font-feature-settings: "cv01" on, "ss03" on, "zero" on;
+    -webkit-font-smoothing: antialiased;
+  }
+  .canvas {
+    width: 100%;
+    padding: 48px 56px 56px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    background: var(--void);
+  }
+  .header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--graphite);
+    gap: 24px;
+  }
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 510;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--acid-lime);
+    margin-bottom: 8px;
+  }
+  .title { font-size: 32px; font-weight: 590; letter-spacing: -0.02em; color: var(--paper); }
+  .subtitle { margin-top: 8px; font-size: 14px; color: var(--fog); }
+  .mono { font-family: var(--font-mono); font-size: 11px; color: var(--fog); }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  .block-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 10px;
+  }
+  .block-title { font-size: 13px; font-weight: 510; color: var(--mist); }
+
+  /* ExchangeForm (exchange-form.tsx) */
+  .exchange-card {
+    background: var(--carbon);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .seg-track-lg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    height: 44px;
+    padding: 4px;
+    border-radius: 9999px;
+    border: 1px solid rgba(208, 214, 224, 0.06);
+    background: rgba(208, 214, 224, 0.04);
+  }
+  .seg-item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    border-radius: 9999px;
+    font-size: 14px;
+    color: var(--fog);
+  }
+  .seg-item.active {
+    background: rgba(208, 214, 224, 0.12);
+    color: var(--paper);
+    font-weight: 510;
+  }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .dialogs-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 24px; align-items: start; }
+
+  /* Dialog shell */
+  .dialog {
+    background: var(--carbon);
+    border: 1px solid var(--graphite);
+    border-radius: 16px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .dlg-title { font-size: 16px; font-weight: 590; color: var(--paper); }
+  .dlg-desc { font-size: 13px; color: var(--fog); line-height: 1.45; margin-top: 4px; }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .label { font-size: 12px; font-weight: 510; color: var(--mist); }
+  .helper { font-size: 12px; color: var(--fog); }
+  .input {
+    height: 40px;
+    border-radius: 6px;
+    background: rgba(208, 214, 224, 0.04);
+    border: 1px solid transparent;
+    padding: 0 12px;
+    font-size: 14px;
+    color: var(--mist);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .input.h9 { height: 36px; }
+  .input-addon { font-size: 13px; color: var(--fog); }
+  .input-between { justify-content: space-between; }
+
+  /* ColorSwatchField (color-swatch-field.tsx — 1 Auto + 8 CATEGORY_PALETTE oklch) */
+  .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+  .swatch-dot {
+    width: 36px;
+    height: 36px;
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 590;
+  }
+  .swatch-dot.auto-empty { background: var(--obsidian); border-color: var(--border); color: var(--mist); }
+  .swatch-dot.selected { border-color: var(--mist); }
+
+  /* Category preview */
+  .cat-preview {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(208, 214, 224, 0.03);
+  }
+  .cat-tile {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* IconField (category-dialog.tsx) */
+  .icon-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .icon-search {
+    width: 176px;
+    height: 32px;
+    border-radius: 6px;
+    background: rgba(208, 214, 224, 0.04);
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--fog);
+  }
+  .icon-box {
+    border-radius: 6px;
+    background: rgba(208, 214, 224, 0.02);
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .icon-group-lbl {
+    font-size: 11px;
+    font-weight: 510;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--fog);
+  }
+  .icon-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
+  .icon-opt {
+    height: 36px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: rgba(208, 214, 224, 0.04);
+    color: var(--fog);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+  .icon-opt.active {
+    border-color: rgba(255, 255, 255, 0.3);
+    background: rgba(208, 214, 224, 0.1);
+    color: var(--paper);
+  }
+
+  /* Footer buttons */
+  .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+  .btn-primary {
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 9999px;
+    background: var(--primary);
+    color: #08090a;
+    font-size: 14px;
+    font-weight: 510;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+  }
+  .btn-ghost {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 510;
+    color: var(--mist);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+</style>
+
+<div class="canvas" data-name="02 Cambios, Tarjetas &amp; Categorías">
+  <header class="header" data-name="Header">
+    <div>
+      <div class="eyebrow">Mis Pesitos · Forms</div>
+      <h1 class="title">Cambios, Tarjetas y Categorías</h1>
+      <p class="subtitle">Formularios reales de operación cambiaria (<span class="mono">ExchangeForm</span>) y gestión de catálogos (<span class="mono">CardDialog</span>, <span class="mono">CategoryDialog</span>).</p>
+    </div>
+    <span class="mono">exchange-form.tsx · card-dialog.tsx · category-dialog.tsx</span>
+  </header>
+
+  <section data-name="ExchangeForm">
+    <div class="block-head">
+      <span class="block-title">Inline Form · ExchangeForm</span>
+      <span class="mono">/cambios · rounded-lg border p-4</span>
+    </div>
+    <div class="exchange-card">
+      <div class="seg-track-lg">
+        <span class="seg-item active">Compra</span>
+        <span class="seg-item">Venta</span>
+      </div>
+      <div class="grid-3">
+        <div class="field">
+          <span class="label">Fecha</span>
+          <div class="input h9 tabular">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--fog)" stroke-width="1.8" stroke-linecap="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+            <span>23/12/2026</span>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label">Dólares</span>
+          <div class="input h9 tabular"><span class="input-addon">US$</span><span>250,00</span></div>
+        </div>
+        <div class="field">
+          <span class="label">Tipo de cambio</span>
+          <div class="input h9 tabular"><span class="input-addon">$</span><span>1.185,50</span></div>
+        </div>
+      </div>
+      <div>
+        <span class="btn-primary">Registrar operación</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="dialogs-grid">
+    <section data-name="CardDialog">
+      <div class="block-head">
+        <span class="block-title">Dialog · CardDialog</span>
+        <span class="mono">sm:max-w-md</span>
+      </div>
+      <div class="dialog">
+        <div>
+          <div class="dlg-title">Nueva tarjeta</div>
+          <p class="dlg-desc">El cierre y el vencimiento habituales. Cada resumen los propone, y los podés corregir cuando llega el resumen real.</p>
+        </div>
+
+        <div class="field">
+          <span class="label">Nombre</span>
+          <div class="input">Visa Galicia</div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <span class="label">Día de cierre</span>
+            <div class="input tabular">24</div>
+          </div>
+          <div class="field">
+            <span class="label">Día de vencimiento</span>
+            <div class="input tabular">5</div>
+          </div>
+        </div>
+        <p class="helper" style="margin-top: -10px;">Si el vencimiento es un día menor que el cierre, vence el mes siguiente.</p>
+
+        <div class="field">
+          <span class="label">Límite (opcional)</span>
+          <div class="input tabular"><span class="input-addon">$</span><span>3.500.000</span></div>
+          <span class="helper">Sólo para mostrarte cuánto te queda disponible.</span>
+        </div>
+
+        <div class="field">
+          <span class="label" style="color: var(--fog); font-weight: 400;">Color</span>
+          <div class="swatches">
+            <span class="swatch-dot auto-empty">A</span>
+            <span class="swatch-dot" style="background: oklch(0.78 0.13 90);"></span>
+            <span class="swatch-dot selected" style="background: oklch(0.78 0.13 190);"></span>
+            <span class="swatch-dot" style="background: oklch(0.78 0.13 220);"></span>
+            <span class="swatch-dot" style="background: oklch(0.78 0.13 250);"></span>
+            <span class="swatch-dot" style="background: oklch(0.78 0.13 272);"></span>
+            <span class="swatch-dot" style="background: oklch(0.78 0.13 295);"></span>
+            <span class="swatch-dot" style="background: oklch(0.78 0.13 320);"></span>
+            <span class="swatch-dot" style="background: oklch(0.78 0.13 348);"></span>
+          </div>
+        </div>
+
+        <div class="dlg-foot">
+          <span class="btn-ghost">Cancelar</span>
+          <span class="btn-primary">Crear tarjeta</span>
+        </div>
+      </div>
+    </section>
+
+    <section data-name="CategoryDialog">
+      <div class="block-head">
+        <span class="block-title">Dialog · CategoryDialog</span>
+        <span class="mono">sm:max-w-lg</span>
+      </div>
+      <div class="dialog">
+        <div>
+          <div class="dlg-title">Nueva subcategoría</div>
+          <p class="dlg-desc">Una categoría para tus egresos.</p>
+        </div>
+
+        <div class="cat-preview">
+          <span class="cat-tile" style="color: oklch(0.78 0.13 190); background: oklch(0.78 0.13 190 / 0.16);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>
+          </span>
+          <div>
+            <div style="font-size: 14px; font-weight: 510; color: var(--paper);">Nafta y peajes</div>
+            <div style="font-size: 12px; color: var(--fog); margin-top: 2px;">Dentro de Transporte</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label">Nombre</span>
+          <div class="input">Nafta y peajes</div>
+        </div>
+
+        <div class="field">
+          <span class="label">Ubicación</span>
+          <div class="input input-between">
+            <span>Subcategoría de Transporte</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--fog)" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" style="color: var(--fog); font-weight: 400;">Color</span>
+          <div class="swatches">
+            <span class="swatch-dot selected" style="background: oklch(0.78 0.13 190); color: var(--void);">A</span>
+            <span class="swatch-dot" style="background: oklch(0.78 0.13 90);"></span>
+            <span class="swatch-dot" style="background: oklch(0.78 0.13 190);"></span>
+            <span class="swatch-dot" style="background: oklch(0.78 0.13 220);"></span>
+            <span class="swatch-dot" style="background: oklch(0.78 0.13 250);"></span>
+            <span class="swatch-dot" style="background: oklch(0.78 0.13 272);"></span>
+            <span class="swatch-dot" style="background: oklch(0.78 0.13 295);"></span>
+            <span class="swatch-dot" style="background: oklch(0.78 0.13 320);"></span>
+            <span class="swatch-dot" style="background: oklch(0.78 0.13 348);"></span>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="icon-head">
+            <span class="label" style="color: var(--fog); font-weight: 400;">Icono</span>
+            <div class="icon-search">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <span>Buscar icono</span>
+            </div>
+          </div>
+          <div class="icon-box">
+            <div style="display: flex; gap: 6px;"><span class="icon-opt" style="width: 36px;">—</span></div>
+            <div class="icon-group-lbl">Transporte</div>
+            <div class="icon-grid">
+              <span class="icon-opt active"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg></span>
+              <span class="icon-opt"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg></span>
+              <span class="icon-opt"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg></span>
+              <span class="icon-opt"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect width="16" height="16" x="4" y="3" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/><path d="M8 15h.01"/><path d="M16 15h.01"/></svg></span>
+              <span class="icon-opt"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg></span>
+              <span class="icon-opt"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></span>
+              <span class="icon-opt"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg></span>
+              <span class="icon-opt"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 22s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 8.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg></span>
+              <span class="icon-opt"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="dlg-foot">
+          <span class="btn-ghost">Cancelar</span>
+          <span class="btn-primary">Crear</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+</body>
+</html>

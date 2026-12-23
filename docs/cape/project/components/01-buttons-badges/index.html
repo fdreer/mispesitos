@@ -1,0 +1,435 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0}</style>
+<style data-cape-themes>/*cape-themes {"names":["Dark","Light"],"values":{"1":{"--acid-lime":"#677500","--ash":"#868e96","--background":"#f8f9fa","--bone":"#161b22","--border":"#e2e6ec","--carbon":"#ffffff","--card":"#ffffff","--coral-red":"#d93838","--destructive":"#d93838","--ember-orange":"#d97724","--fog":"#5c6470","--foreground":"#24292f","--graphite":"#e2e6ec","--iris-violet":"#4f46e5","--lavender":"#7c3aed","--mist":"#24292f","--muted":"#f1f3f5","--muted-foreground":"#5c6470","--obsidian":"#f1f3f5","--paper":"#08090a","--popover":"#ffffff","--primary":"#d8eb14","--primary-foreground":"#08090a","--pulse-green":"#168a34","--ring":"#24292f","--signal-teal":"#028fa0","--smoke":"#cbd2dc","--void":"#f8f9fa"}},"groups":{"--acid-lime":"Brand","--ash":"Neutral","--background":"Surface","--bone":"Neutral","--border":"Surface","--carbon":"Neutral","--card":"Surface","--coral-red":"Brand","--destructive":"Semantic","--ember-orange":"Brand","--fog":"Neutral","--font-mono":"Typography","--font-sans":"Typography","--foreground":"Surface","--graphite":"Neutral","--iris-violet":"Brand","--lavender":"Brand","--mist":"Neutral","--muted":"Surface","--muted-foreground":"Surface","--obsidian":"Neutral","--paper":"Neutral","--popover":"Surface","--primary":"Semantic","--primary-foreground":"Semantic","--pulse-green":"Brand","--radius-lg":"Radius","--radius-md":"Radius","--radius-pill":"Radius","--radius-sm":"Radius","--radius-xl":"Radius","--ring":"Semantic","--signal-teal":"Brand","--smoke":"Neutral","--void":"Neutral"}}*/</style></head>
+<body>
+<style data-cape-tokens>
+:root {
+  --acid-lime: #e4f222;
+  --ash: #62666d;
+  --background: var(--void);
+  --bone: #e5e5e6;
+  --border: var(--graphite);
+  --carbon: #0f1011;
+  --card: var(--carbon);
+  --coral-red: #eb5757;
+  --destructive: var(--coral-red);
+  --ember-orange: #f2994a;
+  --fog: #8a8f98;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --foreground: var(--mist);
+  --graphite: #23252a;
+  --iris-violet: #6366f1;
+  --lavender: #8b5cf6;
+  --mist: #d0d6e0;
+  --muted: var(--obsidian);
+  --muted-foreground: var(--fog);
+  --obsidian: #161718;
+  --paper: #ffffff;
+  --popover: var(--obsidian);
+  --primary: var(--acid-lime);
+  --primary-foreground: #08090a;
+  --pulse-green: #27a644;
+  --radius-lg: 6px;
+  --radius-md: 4px;
+  --radius-pill: 9999px;
+  --radius-sm: 2px;
+  --radius-xl: 12px;
+  --ring: var(--mist);
+  --signal-teal: #02b8cc;
+  --smoke: #383b3f;
+  --void: #08090a;
+}
+</style><style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans);
+    background: var(--void);
+    color: var(--mist);
+    font-feature-settings: "cv01" on, "ss03" on, "zero" on;
+    -webkit-font-smoothing: antialiased;
+  }
+  .canvas {
+    width: 100%;
+    padding: 48px 56px 56px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    background: var(--void);
+  }
+  .header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--graphite);
+  }
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 510;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--acid-lime);
+    margin-bottom: 8px;
+  }
+  .title {
+    font-size: 32px;
+    font-weight: 590;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    color: var(--paper);
+  }
+  .subtitle {
+    margin-top: 8px;
+    font-size: 14px;
+    color: var(--fog);
+  }
+  .mono {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--fog);
+  }
+  .section {
+    background: var(--carbon);
+    box-shadow: inset 0 0 0 1px var(--border);
+    border-radius: var(--radius-xl);
+    padding: 24px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--graphite);
+  }
+  .section-title { font-size: 15px; font-weight: 590; color: var(--paper); }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .matrix {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .matrix-row {
+    display: grid;
+    grid-template-columns: 128px 1fr;
+    align-items: center;
+    gap: 16px;
+  }
+  .matrix-label {
+    font-size: 12px;
+    color: var(--fog);
+    font-family: var(--font-mono);
+  }
+
+  /* Buttons (src/components/ui/button.tsx) */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: var(--radius-lg);
+    font-size: 14px;
+    font-weight: 510;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .btn-default {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-radius: 9999px;
+    padding: 0 16px;
+  }
+  .btn-pill {
+    background: var(--paper);
+    color: var(--void);
+    border-radius: 9999px;
+    padding: 0 16px;
+  }
+  .btn-outline {
+    background: rgba(208, 214, 224, 0.04);
+    color: var(--mist);
+    border-color: transparent;
+  }
+  .btn-secondary {
+    background: rgba(208, 214, 224, 0.06);
+    color: var(--mist);
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--mist);
+  }
+  .btn-ghost-hover {
+    background: rgba(208, 214, 224, 0.06);
+    color: var(--mist);
+  }
+  .btn-destructive {
+    background: rgba(235, 87, 87, 0.2);
+    color: var(--coral-red);
+  }
+  .btn-link {
+    background: transparent;
+    color: var(--primary);
+    padding: 0 4px;
+  }
+  .btn-disabled { opacity: 0.5; }
+  .btn-xs { height: 24px; padding: 0 8px; font-size: 12px; border-radius: var(--radius-md); }
+  .btn-default.btn-xs { padding: 0 10px; border-radius: 9999px; }
+  .btn-sm { height: 28px; padding: 0 10px; font-size: 12.8px; border-radius: var(--radius-md); }
+  .btn-default.btn-sm { padding: 0 12px; border-radius: 9999px; }
+  .btn-lg { height: 40px; padding: 0 16px; font-size: 14px; }
+  .btn-default.btn-lg { padding: 0 20px; border-radius: 9999px; }
+  .btn-icon { width: 36px; height: 36px; padding: 0; }
+  .btn-icon-sm { width: 28px; height: 28px; padding: 0; border-radius: var(--radius-md); }
+
+  /* Badges (src/components/ui/badge.tsx — h-5, rounded-md 4px, px-2, text-xs font-medium) */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: var(--radius-md);
+    font-size: 12px;
+    font-weight: 510;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .badge-default { background: var(--primary); color: #08090a; }
+  .badge-secondary { background: rgba(255, 255, 255, 0.05); color: var(--fog); }
+  .badge-success { background: rgba(39, 166, 68, 0.15); color: var(--pulse-green); }
+  .badge-warning { background: rgba(242, 153, 74, 0.15); color: var(--ember-orange); }
+  .badge-destructive { background: rgba(235, 87, 87, 0.15); color: var(--coral-red); }
+  .badge-outline { background: transparent; border-color: var(--graphite); color: var(--mist); }
+
+  /* TagBadge (src/components/tag-badges.tsx — rounded-full) */
+  .tag-badge {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 10px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 510;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+
+  /* CategoryIconTile (src/components/category-icon-tile.tsx — size-10 rounded-xl) */
+  .cat-tile {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tile-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--fog);
+  }
+
+  /* Segmented / PillLinkTabs / MovementKindTabs (src/components/segmented-styles.ts) */
+  .seg-track {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px;
+    border-radius: 9999px;
+    border: 1px solid rgba(208, 214, 224, 0.06);
+    background: rgba(208, 214, 224, 0.04);
+  }
+  .seg-track-sm { height: 36px; }
+  .seg-track-default { height: 44px; }
+  .seg-item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    border-radius: 9999px;
+    color: var(--fog);
+    font-weight: 400;
+    white-space: nowrap;
+  }
+  .seg-track-sm .seg-item { padding: 0 12px; font-size: 12px; }
+  .seg-track-default .seg-item { padding: 0 16px; font-size: 14px; }
+  .seg-item.active {
+    background: rgba(208, 214, 224, 0.12);
+    color: var(--paper);
+    font-weight: 510;
+  }
+</style>
+
+<div class="canvas" data-name="01 Buttons &amp; Badges">
+  <header class="header" data-name="Header">
+    <div>
+      <div class="eyebrow">Mis Pesitos · Components</div>
+      <h1 class="title">Botones, Badges y Controles</h1>
+      <p class="subtitle">Basados en <span class="mono">@base-ui/react</span> (estilo <span class="mono">base-nova</span>, sin Radix UI).</p>
+    </div>
+    <span class="mono">src/components/ui/</span>
+  </header>
+
+  <section class="section" data-name="Buttons">
+    <div class="section-head">
+      <h2 class="section-title">Button · Variantes y Tamaños</h2>
+      <span class="mono">button.tsx · default/pill rounded-full · resto rounded-lg/md</span>
+    </div>
+    <div class="matrix">
+      <div class="matrix-row">
+        <span class="matrix-label">variantes</span>
+        <div class="row">
+          <span class="btn btn-default">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Nuevo movimiento
+          </span>
+          <span class="btn btn-pill">Confirmar</span>
+          <span class="btn btn-outline">Filtrar</span>
+          <span class="btn btn-secondary">Exportar CSV</span>
+          <span class="btn btn-ghost">Cancelar</span>
+          <span class="btn btn-ghost-hover">Hover ghost</span>
+          <span class="btn btn-destructive">Eliminar</span>
+          <span class="btn btn-link">Ver detalle</span>
+        </div>
+      </div>
+      <div class="matrix-row">
+        <span class="matrix-label">tamaños</span>
+        <div class="row">
+          <span class="btn btn-default btn-xs">Extra small</span>
+          <span class="btn btn-default btn-sm">Small</span>
+          <span class="btn btn-default">Default</span>
+          <span class="btn btn-default btn-lg">Large</span>
+          <span class="btn btn-outline btn-sm">Outline sm</span>
+          <span class="btn btn-outline btn-icon-sm" aria-label="Acción">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+          </span>
+          <span class="btn btn-outline btn-icon" aria-label="Ajustes">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </span>
+          <span class="btn btn-default btn-disabled">Deshabilitado</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" data-name="Badges &amp; Status">
+    <div class="section-head">
+      <h2 class="section-title">Badges, Estados, Categorías y Etiquetas</h2>
+      <span class="mono">badge.tsx (h-5 · rounded-md 4px) · status-badge.tsx · category-badge.tsx · tag-badges.tsx</span>
+    </div>
+    <div class="matrix">
+      <div class="matrix-row">
+        <span class="matrix-label">StatusBadge</span>
+        <div class="row">
+          <span class="badge badge-success">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+            Pagado
+          </span>
+          <span class="badge badge-warning">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Pendiente
+          </span>
+          <span class="badge badge-destructive">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+            Vencido
+          </span>
+          <span class="badge badge-default">Destacado</span>
+          <span class="badge badge-secondary">ARS</span>
+          <span class="badge badge-outline">Cuota 2/6</span>
+        </div>
+      </div>
+      <div class="matrix-row">
+        <span class="matrix-label">CategoryBadge</span>
+        <div class="row">
+          <span class="badge" style="color: oklch(0.78 0.13 272); background: oklch(0.78 0.13 272 / 0.16);"><span style="opacity: 0.7;">Hogar › </span>Supermercado</span>
+          <span class="badge" style="color: oklch(0.78 0.13 295); background: oklch(0.78 0.13 295 / 0.16);">Suscripciones</span>
+          <span class="badge" style="color: oklch(0.78 0.13 190); background: oklch(0.78 0.13 190 / 0.16);">Transporte</span>
+          <span class="badge" style="color: oklch(0.78 0.13 90); background: oklch(0.78 0.13 90 / 0.16);">Servicios</span>
+          <span class="badge" style="color: oklch(0.78 0.13 220); background: oklch(0.78 0.13 220 / 0.16);">Sueldo</span>
+          <span class="badge" style="color: oklch(0.78 0.13 348); background: oklch(0.78 0.13 348 / 0.16);">Salidas</span>
+        </div>
+      </div>
+      <div class="matrix-row">
+        <span class="matrix-label">TagBadge</span>
+        <div class="row">
+          <span class="tag-badge" style="color: oklch(0.78 0.13 190); background: oklch(0.78 0.13 190 / 0.16);">fijo</span>
+          <span class="tag-badge" style="color: oklch(0.78 0.13 320); background: oklch(0.78 0.13 320 / 0.16); border-color: oklch(0.78 0.13 320);">vacaciones · activo</span>
+          <span class="tag-badge" style="color: oklch(0.78 0.13 250); background: oklch(0.78 0.13 250 / 0.16);">reembolsable</span>
+          <span class="tag-badge" style="color: oklch(0.78 0.13 90); background: oklch(0.78 0.13 90 / 0.16);">auto</span>
+        </div>
+      </div>
+      <div class="matrix-row">
+        <span class="matrix-label">CategoryIconTile</span>
+        <div class="row" style="gap: 18px;">
+          <div class="tile-wrap">
+            <span class="cat-tile" style="color: oklch(0.78 0.13 272); background: oklch(0.78 0.13 272 / 0.16);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+            </span>
+            <span>Con icono</span>
+          </div>
+          <div class="tile-wrap">
+            <span class="cat-tile" style="color: oklch(0.78 0.13 190); background: oklch(0.78 0.13 190 / 0.16);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>
+            </span>
+            <span>Transporte</span>
+          </div>
+          <div class="tile-wrap">
+            <span class="cat-tile" style="background: rgba(39, 166, 68, 0.15); color: var(--pulse-green);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+            </span>
+            <span>Fallback ingreso</span>
+          </div>
+          <div class="tile-wrap">
+            <span class="cat-tile" style="background: rgba(208, 214, 224, 0.06); color: var(--fog);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg>
+            </span>
+            <span>Fallback gasto</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" data-name="Segmented Controls">
+    <div class="section-head">
+      <h2 class="section-title">Segmented, PillLinkTabs &amp; MovementKindTabs</h2>
+      <span class="mono">segmented-styles.ts · rounded-full · h-9 (sm) / h-11 (default)</span>
+    </div>
+    <div class="row" style="gap: 20px;">
+      <div class="seg-track seg-track-sm" data-name="MovementKindTabs">
+        <span class="seg-item active" style="min-width: 82px;">Todos</span>
+        <span class="seg-item" style="min-width: 82px;">Gastos</span>
+        <span class="seg-item" style="min-width: 82px;">Ingresos</span>
+      </div>
+      <div class="seg-track seg-track-default" data-name="Segmented Currency">
+        <span class="seg-item active" style="min-width: 72px;">ARS</span>
+        <span class="seg-item" style="min-width: 72px;">USD</span>
+      </div>
+      <div class="seg-track seg-track-sm" data-name="PillLinkTabs Informes">
+        <span class="seg-item active">Flujo de fondos</span>
+        <span class="seg-item">Mensual</span>
+        <span class="seg-item">Categorías</span>
+        <span class="seg-item">Patrimonio</span>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

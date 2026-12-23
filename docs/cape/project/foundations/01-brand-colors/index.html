@@ -1,0 +1,375 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0}</style>
+<style data-cape-themes>/*cape-themes {"names":["Dark","Light"],"values":{"1":{"--acid-lime":"#677500","--ash":"#868e96","--background":"#f8f9fa","--bone":"#161b22","--border":"#e2e6ec","--carbon":"#ffffff","--card":"#ffffff","--coral-red":"#d93838","--destructive":"#d93838","--ember-orange":"#d97724","--fog":"#5c6470","--foreground":"#24292f","--graphite":"#e2e6ec","--iris-violet":"#4f46e5","--lavender":"#7c3aed","--mist":"#24292f","--muted":"#f1f3f5","--muted-foreground":"#5c6470","--obsidian":"#f1f3f5","--paper":"#08090a","--popover":"#ffffff","--primary":"#d8eb14","--primary-foreground":"#08090a","--pulse-green":"#168a34","--ring":"#24292f","--signal-teal":"#028fa0","--smoke":"#cbd2dc","--void":"#f8f9fa"}},"groups":{"--acid-lime":"Brand","--ash":"Neutral","--background":"Surface","--bone":"Neutral","--border":"Surface","--carbon":"Neutral","--card":"Surface","--coral-red":"Brand","--destructive":"Semantic","--ember-orange":"Brand","--fog":"Neutral","--font-mono":"Typography","--font-sans":"Typography","--foreground":"Surface","--graphite":"Neutral","--iris-violet":"Brand","--lavender":"Brand","--mist":"Neutral","--muted":"Surface","--muted-foreground":"Surface","--obsidian":"Neutral","--paper":"Neutral","--popover":"Surface","--primary":"Semantic","--primary-foreground":"Semantic","--pulse-green":"Brand","--radius-lg":"Radius","--radius-md":"Radius","--radius-pill":"Radius","--radius-sm":"Radius","--radius-xl":"Radius","--ring":"Semantic","--signal-teal":"Brand","--smoke":"Neutral","--void":"Neutral"}}*/</style></head>
+<body>
+<style data-cape-tokens>
+:root {
+  --acid-lime: #e4f222;
+  --ash: #62666d;
+  --background: var(--void);
+  --bone: #e5e5e6;
+  --border: var(--graphite);
+  --carbon: #0f1011;
+  --card: var(--carbon);
+  --coral-red: #eb5757;
+  --destructive: var(--coral-red);
+  --ember-orange: #f2994a;
+  --fog: #8a8f98;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --foreground: var(--mist);
+  --graphite: #23252a;
+  --iris-violet: #6366f1;
+  --lavender: #8b5cf6;
+  --mist: #d0d6e0;
+  --muted: var(--obsidian);
+  --muted-foreground: var(--fog);
+  --obsidian: #161718;
+  --paper: #ffffff;
+  --popover: var(--obsidian);
+  --primary: var(--acid-lime);
+  --primary-foreground: #08090a;
+  --pulse-green: #27a644;
+  --radius-lg: 6px;
+  --radius-md: 4px;
+  --radius-pill: 9999px;
+  --radius-sm: 2px;
+  --radius-xl: 12px;
+  --ring: var(--mist);
+  --signal-teal: #02b8cc;
+  --smoke: #383b3f;
+  --void: #08090a;
+}
+</style><style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans);
+    background: var(--void);
+    color: var(--mist);
+    font-feature-settings: "cv01" on, "ss03" on, "zero" on;
+    -webkit-font-smoothing: antialiased;
+  }
+  .canvas {
+    width: 100%;
+    padding: 48px 56px 56px;
+    display: flex;
+    flex-direction: column;
+    gap: 36px;
+    background: var(--void);
+  }
+  .header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--graphite);
+    gap: 24px;
+  }
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 510;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--acid-lime);
+    margin-bottom: 8px;
+  }
+  .title {
+    font-size: 32px;
+    font-weight: 590;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    color: var(--paper);
+  }
+  .subtitle {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--fog);
+    max-width: 640px;
+  }
+  .meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--fog);
+    white-space: nowrap;
+  }
+  .meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: var(--obsidian);
+    border: 1px solid var(--graphite);
+    color: var(--mist);
+    font-size: 11px;
+    font-weight: 510;
+  }
+  .dot-live { width: 6px; height: 6px; border-radius: 9999px; background: var(--acid-lime); }
+  .section { display: flex; flex-direction: column; gap: 14px; }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  .section-title { font-size: 15px; font-weight: 590; letter-spacing: -0.01em; color: var(--paper); }
+  .section-desc { font-size: 12px; color: var(--fog); }
+
+  .brand-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .brand-card {
+    border-radius: var(--radius-xl);
+    padding: 26px 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 24px;
+    min-height: 156px;
+    border: 1px solid var(--graphite);
+  }
+  .brand-card.dark { background: #08090a; }
+  .brand-card.surface { background: #0f1011; }
+  .brand-card.light { background: #f8f9fa; border-color: #e2e6ec; }
+  .brand-lockup { display: flex; align-items: center; gap: 14px; }
+  .brand-name { font-size: 20px; font-weight: 590; letter-spacing: -0.012em; }
+  .brand-card.dark .brand-name, .brand-card.surface .brand-name { color: #ffffff; }
+  .brand-card.light .brand-name { color: #08090a; }
+  .brand-caption { font-size: 11px; display: flex; justify-content: space-between; align-items: center; }
+  .brand-card.dark .brand-caption, .brand-card.surface .brand-caption { color: #8a8f98; }
+  .brand-card.light .brand-caption { color: #5c6470; }
+  .mono { font-family: var(--font-mono); font-size: 11px; }
+
+  .swatch-grid-neutral { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .swatch-grid-accent { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+  .swatch-grid-semantic { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+
+  .swatch {
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    border: 1px solid var(--graphite);
+    background: var(--carbon);
+    display: flex;
+    flex-direction: column;
+  }
+  .swatch-color { height: 58px; width: 100%; border-bottom: 1px solid var(--graphite); position: relative; }
+  .swatch-light-chip {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    border: 1px solid rgba(128,128,128,0.35);
+  }
+  .sw-void { background: #08090a; }
+  .sw-carbon { background: #0f1011; }
+  .sw-obsidian { background: #161718; }
+  .sw-graphite { background: #23252a; }
+  .sw-smoke { background: #383b3f; }
+  .sw-ash { background: #62666d; }
+  .sw-fog { background: #8a8f98; }
+  .sw-mist { background: #d0d6e0; }
+  .sw-bone { background: #e5e5e6; }
+  .sw-paper { background: #ffffff; }
+  .sw-acid-lime { background: #e4f222; }
+  .sw-pulse-green { background: #27a644; }
+  .sw-coral-red { background: #eb5757; }
+  .sw-ember-orange { background: #f2994a; }
+  .sw-signal-teal { background: #02b8cc; }
+  .sw-iris-violet { background: #6366f1; }
+  .sw-lavender { background: #8b5cf6; }
+
+  .swatch-info { padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+  .swatch-name { font-size: 12px; font-weight: 590; color: var(--paper); }
+  .swatch-token { font-family: var(--font-mono); font-size: 10px; color: var(--fog); }
+  .swatch-hex-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 3px; }
+  .swatch-hex { font-family: var(--font-mono); font-size: 10.5px; color: var(--mist); }
+  .swatch-hex-light { font-family: var(--font-mono); font-size: 9.5px; color: var(--ash); }
+  .swatch-role { font-size: 10px; color: var(--fog); line-height: 1.3; margin-top: 3px; }
+
+  .sem-card {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--graphite);
+    background: var(--carbon);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sem-head { display: flex; align-items: center; gap: 8px; }
+  .sem-dot { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--smoke); shrink: 0; }
+  .sem-token { font-family: var(--font-mono); font-size: 11px; font-weight: 510; color: var(--paper); }
+  .sem-vals { font-family: var(--font-mono); font-size: 10px; color: var(--fog); line-height: 1.45; }
+  .sem-role { font-size: 10px; color: var(--ash); }
+
+  .callout {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 16px;
+    padding: 20px 24px;
+    border-radius: var(--radius-xl);
+    background: var(--carbon);
+    border: 1px solid var(--graphite);
+    align-items: center;
+  }
+  .callout-title { font-size: 13px; font-weight: 590; color: var(--paper); margin-bottom: 6px; }
+  .callout-text { font-size: 12px; line-height: 1.55; color: var(--fog); }
+  .contrast-steps { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+  .step-pill { padding: 6px 12px; border-radius: var(--radius-lg); font-size: 12px; font-weight: 510; border: 1px solid var(--graphite); }
+  .step-fog { background: var(--obsidian); color: var(--fog); }
+  .step-mist { background: var(--graphite); color: var(--mist); }
+  .step-paper { background: var(--smoke); color: var(--paper); }
+</style>
+
+<div class="canvas" data-name="01 Brand &amp; Colors">
+  <header class="header" data-name="Header">
+    <div>
+      <div class="eyebrow">Mis Pesitos · Design System</div>
+      <h1 class="title">Marca y Paleta de Colores</h1>
+      <p class="subtitle">Base visual de precisión y calma: fondo Void oscuro por defecto, bordes capilares (<span class="mono">--shadow-hairline</span>) en vez de sombras pesadas, lima ácido como única acción cromática y soporte completo para tema Claro.</p>
+    </div>
+    <div class="meta">
+      <span class="meta-pill"><span class="dot-live"></span>Tokens activos · Dark / Light</span>
+      <span class="mono">src/app/globals.css</span>
+    </div>
+  </header>
+
+  <section class="section" data-name="Brand Mark">
+    <div class="section-head">
+      <h2 class="section-title">Identidad y Marca</h2>
+      <span class="section-desc">Variantes reales de BrandMark: public/brand/mark.svg (Dark) y public/brand/mark-light.svg (Light)</span>
+    </div>
+    <div class="brand-grid">
+      <div class="brand-card dark" data-name="Brand Dark Void">
+        <div class="brand-lockup">
+          <svg width="34" height="42" viewBox="360 260 600 750" aria-label="Mis Pesitos">
+            <g fill-rule="evenodd">
+              <path fill="#E4F222" d="M 817 312 L 791 298 L 789 298 L 784 295 L 782 295 L 774 291 L 768 290 L 761 287 L 750 285 L 749 284 L 745 284 L 744 283 L 740 283 L 739 282 L 734 282 L 733 281 L 727 281 L 726 280 L 716 280 L 715 279 L 498 279 L 497 280 L 484 281 L 483 282 L 480 282 L 479 283 L 476 283 L 475 284 L 472 284 L 471 285 L 463 287 L 437 300 L 427 308 L 426 308 L 421 313 L 420 313 L 412 321 L 412 322 L 406 328 L 406 329 L 403 332 L 403 333 L 397 341 L 389 356 L 389 358 L 385 366 L 385 368 L 383 372 L 383 375 L 381 379 L 381 383 L 380 384 L 380 388 L 379 389 L 379 395 L 378 396 L 378 743 L 620 557 L 623 557 L 625 558 L 666 590 L 670 591 L 673 593 L 678 593 L 679 594 L 682 594 L 683 593 L 688 593 L 691 591 L 695 590 L 707 580 L 715 575 L 719 571 L 720 571 L 723 568 L 724 568 L 727 565 L 728 565 L 731 562 L 736 559 L 740 555 L 741 555 L 744 552 L 745 552 L 748 549 L 753 546 L 757 542 L 758 542 L 761 539 L 762 539 L 765 536 L 766 536 L 769 533 L 770 533 L 773 530 L 774 530 L 777 527 L 778 527 L 781 524 L 786 521 L 790 517 L 791 517 L 794 514 L 799 511 L 803 507 L 804 507 L 807 504 L 808 504 L 821 494 L 823 494 L 824 495 L 826 524 L 825 525 L 825 537 L 824 538 L 824 544 L 823 545 L 823 549 L 822 550 L 821 558 L 820 559 L 816 573 L 814 576 L 814 578 L 808 590 L 804 595 L 803 598 L 793 610 L 793 611 L 781 623 L 780 623 L 776 627 L 775 627 L 772 630 L 771 630 L 763 636 L 751 642 L 749 642 L 746 644 L 744 644 L 743 645 L 741 645 L 734 648 L 726 649 L 725 650 L 719 650 L 718 651 L 709 651 L 708 652 L 587 652 L 586 653 L 583 653 L 582 654 L 577 655 L 569 659 L 567 661 L 566 661 L 555 672 L 549 683 L 549 685 L 547 689 L 547 692 L 546 693 L 546 700 L 545 701 L 545 867 L 546 868 L 546 877 L 545 878 L 545 927 L 544 928 L 544 931 L 540 939 L 532 948 L 531 948 L 525 953 L 523 953 L 517 956 L 513 956 L 512 957 L 378 957 L 378 984 L 380 986 L 380 987 L 381 987 L 383 989 L 575 989 L 576 988 L 580 988 L 581 987 L 584 987 L 585 986 L 593 984 L 608 976 L 623 963 L 623 962 L 627 958 L 627 957 L 632 951 L 633 948 L 635 946 L 637 942 L 637 940 L 641 932 L 642 926 L 643 925 L 643 921 L 644 920 L 644 913 L 645 912 L 645 757 L 646 756 L 715 756 L 716 755 L 727 755 L 728 754 L 735 754 L 736 753 L 747 752 L 748 751 L 751 751 L 752 750 L 763 748 L 764 747 L 770 746 L 776 743 L 781 742 L 789 738 L 791 738 L 811 728 L 813 726 L 821 722 L 823 720 L 830 716 L 833 713 L 834 713 L 838 709 L 843 706 L 849 700 L 850 700 L 866 684 L 866 683 L 876 672 L 876 671 L 882 664 L 882 663 L 892 649 L 898 637 L 900 635 L 904 627 L 904 625 L 909 616 L 909 614 L 911 611 L 911 609 L 914 603 L 914 601 L 916 597 L 916 594 L 919 587 L 920 580 L 922 576 L 923 567 L 924 566 L 924 561 L 925 560 L 925 555 L 926 554 L 926 547 L 927 546 L 927 535 L 928 534 L 928 502 L 927 501 L 927 491 L 926 490 L 926 484 L 925 483 L 925 477 L 924 476 L 923 466 L 922 465 L 922 462 L 921 461 L 919 450 L 917 446 L 917 443 L 916 442 L 913 431 L 911 428 L 911 426 L 906 416 L 906 414 L 894 391 L 892 389 L 891 386 L 889 384 L 883 374 L 873 362 L 873 361 L 867 355 L 867 354 L 851 338 L 850 338 L 842 330 L 837 327 L 833 323 L 832 323 L 829 320 L 828 320 Z M 481 610 L 481 406 L 482 405 L 483 400 L 486 395 L 492 389 L 497 386 L 499 386 L 503 384 L 714 384 L 715 385 L 721 385 L 722 386 L 726 386 L 727 387 L 734 388 L 735 389 L 743 391 L 746 393 L 748 393 L 760 399 L 762 401 L 765 402 L 767 404 L 771 406 L 779 413 L 780 413 L 793 426 L 793 427 L 800 435 L 800 436 L 804 441 L 806 446 L 808 448 L 808 452 L 803 457 L 802 457 L 799 460 L 798 460 L 795 463 L 794 463 L 791 466 L 790 466 L 787 469 L 782 472 L 778 476 L 777 476 L 774 479 L 773 479 L 770 482 L 765 485 L 761 489 L 760 489 L 757 492 L 756 492 L 753 495 L 752 495 L 749 498 L 744 501 L 740 505 L 739 505 L 736 508 L 735 508 L 732 511 L 731 511 L 728 514 L 723 517 L 719 521 L 718 521 L 715 524 L 714 524 L 711 527 L 706 530 L 702 534 L 701 534 L 682 549 L 678 548 L 670 541 L 669 541 L 657 531 L 652 528 L 648 524 L 647 524 L 634 514 L 632 514 L 628 512 L 615 512 L 612 514 L 608 515 L 602 520 L 601 520 L 597 524 L 596 524 L 584 534 L 583 534 L 580 537 L 575 540 L 571 544 L 570 544 L 562 551 L 561 551 L 558 554 L 553 557 L 549 561 L 548 561 L 540 568 L 539 568 L 536 571 L 531 574 L 527 578 L 526 578 L 523 581 L 522 581 L 519 584 L 514 587 L 510 591 L 509 591 L 506 594 L 501 597 L 484 611 L 482 611 Z"/>
+              <path fill="#D0D6E0" d="M 390 904 L 390 914 L 395 921 L 402 924 L 499 924 L 500 923 L 504 922 L 509 917 L 510 913 L 511 912 L 511 906 L 510 905 L 509 901 L 506 897 L 501 894 L 483 894 L 482 893 L 468 893 L 467 894 L 446 894 L 445 893 L 441 893 L 440 894 L 405 894 L 404 893 L 403 894 L 400 894 L 396 896 L 392 900 Z M 390 845 L 390 854 L 392 858 L 397 863 L 403 864 L 404 865 L 426 865 L 427 864 L 432 864 L 433 865 L 442 865 L 443 864 L 501 864 L 505 862 L 509 858 L 510 854 L 511 853 L 511 847 L 508 840 L 505 837 L 501 835 L 498 835 L 497 834 L 403 834 L 396 837 L 392 841 Z M 390 785 L 390 795 L 392 799 L 396 803 L 400 805 L 500 805 L 501 804 L 503 804 L 507 801 L 511 793 L 511 787 L 510 786 L 509 782 L 504 777 L 500 776 L 499 775 L 401 775 L 395 778 L 392 781 Z"/>
+            </g>
+          </svg>
+          <span class="brand-name">Mis Pesitos</span>
+        </div>
+        <div class="brand-caption"><span>Dark · Void</span><span class="mono">mark.svg · #08090a</span></div>
+      </div>
+
+      <div class="brand-card surface" data-name="Brand Dark Carbon">
+        <div class="brand-lockup">
+          <svg width="34" height="42" viewBox="360 260 600 750" aria-label="Mis Pesitos">
+            <g fill-rule="evenodd">
+              <path fill="#E4F222" d="M 817 312 L 791 298 L 789 298 L 784 295 L 782 295 L 774 291 L 768 290 L 761 287 L 750 285 L 749 284 L 745 284 L 744 283 L 740 283 L 739 282 L 734 282 L 733 281 L 727 281 L 726 280 L 716 280 L 715 279 L 498 279 L 497 280 L 484 281 L 483 282 L 480 282 L 479 283 L 476 283 L 475 284 L 472 284 L 471 285 L 463 287 L 437 300 L 427 308 L 426 308 L 421 313 L 420 313 L 412 321 L 412 322 L 406 328 L 406 329 L 403 332 L 403 333 L 397 341 L 389 356 L 389 358 L 385 366 L 385 368 L 383 372 L 383 375 L 381 379 L 381 383 L 380 384 L 380 388 L 379 389 L 379 395 L 378 396 L 378 743 L 620 557 L 623 557 L 625 558 L 666 590 L 670 591 L 673 593 L 678 593 L 679 594 L 682 594 L 683 593 L 688 593 L 691 591 L 695 590 L 707 580 L 715 575 L 719 571 L 720 571 L 723 568 L 724 568 L 727 565 L 728 565 L 731 562 L 736 559 L 740 555 L 741 555 L 744 552 L 745 552 L 748 549 L 753 546 L 757 542 L 758 542 L 761 539 L 762 539 L 765 536 L 766 536 L 769 533 L 770 533 L 773 530 L 774 530 L 777 527 L 778 527 L 781 524 L 786 521 L 790 517 L 791 517 L 794 514 L 799 511 L 803 507 L 804 507 L 807 504 L 808 504 L 821 494 L 823 494 L 824 495 L 826 524 L 825 525 L 825 537 L 824 538 L 824 544 L 823 545 L 823 549 L 822 550 L 821 558 L 820 559 L 816 573 L 814 576 L 814 578 L 808 590 L 804 595 L 803 598 L 793 610 L 793 611 L 781 623 L 780 623 L 776 627 L 775 627 L 772 630 L 771 630 L 763 636 L 751 642 L 749 642 L 746 644 L 744 644 L 743 645 L 741 645 L 734 648 L 726 649 L 725 650 L 719 650 L 718 651 L 709 651 L 708 652 L 587 652 L 586 653 L 583 653 L 582 654 L 577 655 L 569 659 L 567 661 L 566 661 L 555 672 L 549 683 L 549 685 L 547 689 L 547 692 L 546 693 L 546 700 L 545 701 L 545 867 L 546 868 L 546 877 L 545 878 L 545 927 L 544 928 L 544 931 L 540 939 L 532 948 L 531 948 L 525 953 L 523 953 L 517 956 L 513 956 L 512 957 L 378 957 L 378 984 L 380 986 L 380 987 L 381 987 L 383 989 L 575 989 L 576 988 L 580 988 L 581 987 L 584 987 L 585 986 L 593 984 L 608 976 L 623 963 L 623 962 L 627 958 L 627 957 L 632 951 L 633 948 L 635 946 L 637 942 L 637 940 L 641 932 L 642 926 L 643 925 L 643 921 L 644 920 L 644 913 L 645 912 L 645 757 L 646 756 L 715 756 L 716 755 L 727 755 L 728 754 L 735 754 L 736 753 L 747 752 L 748 751 L 751 751 L 752 750 L 763 748 L 764 747 L 770 746 L 776 743 L 781 742 L 789 738 L 791 738 L 811 728 L 813 726 L 821 722 L 823 720 L 830 716 L 833 713 L 834 713 L 838 709 L 843 706 L 849 700 L 850 700 L 866 684 L 866 683 L 876 672 L 876 671 L 882 664 L 882 663 L 892 649 L 898 637 L 900 635 L 904 627 L 904 625 L 909 616 L 909 614 L 911 611 L 911 609 L 914 603 L 914 601 L 916 597 L 916 594 L 919 587 L 920 580 L 922 576 L 923 567 L 924 566 L 924 561 L 925 560 L 925 555 L 926 554 L 926 547 L 927 546 L 927 535 L 928 534 L 928 502 L 927 501 L 927 491 L 926 490 L 926 484 L 925 483 L 925 477 L 924 476 L 923 466 L 922 465 L 922 462 L 921 461 L 919 450 L 917 446 L 917 443 L 916 442 L 913 431 L 911 428 L 911 426 L 906 416 L 906 414 L 894 391 L 892 389 L 891 386 L 889 384 L 883 374 L 873 362 L 873 361 L 867 355 L 867 354 L 851 338 L 850 338 L 842 330 L 837 327 L 833 323 L 832 323 L 829 320 L 828 320 Z M 481 610 L 481 406 L 482 405 L 483 400 L 486 395 L 492 389 L 497 386 L 499 386 L 503 384 L 714 384 L 715 385 L 721 385 L 722 386 L 726 386 L 727 387 L 734 388 L 735 389 L 743 391 L 746 393 L 748 393 L 760 399 L 762 401 L 765 402 L 767 404 L 771 406 L 779 413 L 780 413 L 793 426 L 793 427 L 800 435 L 800 436 L 804 441 L 806 446 L 808 448 L 808 452 L 803 457 L 802 457 L 799 460 L 798 460 L 795 463 L 794 463 L 791 466 L 790 466 L 787 469 L 782 472 L 778 476 L 777 476 L 774 479 L 773 479 L 770 482 L 765 485 L 761 489 L 760 489 L 757 492 L 756 492 L 753 495 L 752 495 L 749 498 L 744 501 L 740 505 L 739 505 L 736 508 L 735 508 L 732 511 L 731 511 L 728 514 L 723 517 L 719 521 L 718 521 L 715 524 L 714 524 L 711 527 L 706 530 L 702 534 L 701 534 L 682 549 L 678 548 L 670 541 L 669 541 L 657 531 L 652 528 L 648 524 L 647 524 L 634 514 L 632 514 L 628 512 L 615 512 L 612 514 L 608 515 L 602 520 L 601 520 L 597 524 L 596 524 L 584 534 L 583 534 L 580 537 L 575 540 L 571 544 L 570 544 L 562 551 L 561 551 L 558 554 L 553 557 L 549 561 L 548 561 L 540 568 L 539 568 L 536 571 L 531 574 L 527 578 L 526 578 L 523 581 L 522 581 L 519 584 L 514 587 L 510 591 L 509 591 L 506 594 L 501 597 L 484 611 L 482 611 Z"/>
+              <path fill="#D0D6E0" d="M 390 904 L 390 914 L 395 921 L 402 924 L 499 924 L 500 923 L 504 922 L 509 917 L 510 913 L 511 912 L 511 906 L 510 905 L 509 901 L 506 897 L 501 894 L 483 894 L 482 893 L 468 893 L 467 894 L 446 894 L 445 893 L 441 893 L 440 894 L 405 894 L 404 893 L 403 894 L 400 894 L 396 896 L 392 900 Z M 390 845 L 390 854 L 392 858 L 397 863 L 403 864 L 404 865 L 426 865 L 427 864 L 432 864 L 433 865 L 442 865 L 443 864 L 501 864 L 505 862 L 509 858 L 510 854 L 511 853 L 511 847 L 508 840 L 505 837 L 501 835 L 498 835 L 497 834 L 403 834 L 396 837 L 392 841 Z M 390 785 L 390 795 L 392 799 L 396 803 L 400 805 L 500 805 L 501 804 L 503 804 L 507 801 L 511 793 L 511 787 L 510 786 L 509 782 L 504 777 L 500 776 L 499 775 L 401 775 L 395 778 L 392 781 Z"/>
+            </g>
+          </svg>
+          <span class="brand-name">Mis Pesitos</span>
+        </div>
+        <div class="brand-caption"><span>Dark · Sidebar / Card</span><span class="mono">mark.svg · #0f1011</span></div>
+      </div>
+
+      <div class="brand-card light" data-name="Brand Light">
+        <div class="brand-lockup">
+          <svg width="34" height="42" viewBox="360 260 600 750" aria-label="Mis Pesitos">
+            <g fill-rule="evenodd">
+              <path fill="#7c8f00" d="M 817 312 L 791 298 L 789 298 L 784 295 L 782 295 L 774 291 L 768 290 L 761 287 L 750 285 L 749 284 L 745 284 L 744 283 L 740 283 L 739 282 L 734 282 L 733 281 L 727 281 L 726 280 L 716 280 L 715 279 L 498 279 L 497 280 L 484 281 L 483 282 L 480 282 L 479 283 L 476 283 L 475 284 L 472 284 L 471 285 L 463 287 L 437 300 L 427 308 L 426 308 L 421 313 L 420 313 L 412 321 L 412 322 L 406 328 L 406 329 L 403 332 L 403 333 L 397 341 L 389 356 L 389 358 L 385 366 L 385 368 L 383 372 L 383 375 L 381 379 L 381 383 L 380 384 L 380 388 L 379 389 L 379 395 L 378 396 L 378 743 L 620 557 L 623 557 L 625 558 L 666 590 L 670 591 L 673 593 L 678 593 L 679 594 L 682 594 L 683 593 L 688 593 L 691 591 L 695 590 L 707 580 L 715 575 L 719 571 L 720 571 L 723 568 L 724 568 L 727 565 L 728 565 L 731 562 L 736 559 L 740 555 L 741 555 L 744 552 L 745 552 L 748 549 L 753 546 L 757 542 L 758 542 L 761 539 L 762 539 L 765 536 L 766 536 L 769 533 L 770 533 L 773 530 L 774 530 L 777 527 L 778 527 L 781 524 L 786 521 L 790 517 L 791 517 L 794 514 L 799 511 L 803 507 L 804 507 L 807 504 L 808 504 L 821 494 L 823 494 L 824 495 L 826 524 L 825 525 L 825 537 L 824 538 L 824 544 L 823 545 L 823 549 L 822 550 L 821 558 L 820 559 L 816 573 L 814 576 L 814 578 L 808 590 L 804 595 L 803 598 L 793 610 L 793 611 L 781 623 L 780 623 L 776 627 L 775 627 L 772 630 L 771 630 L 763 636 L 751 642 L 749 642 L 746 644 L 744 644 L 743 645 L 741 645 L 734 648 L 726 649 L 725 650 L 719 650 L 718 651 L 709 651 L 708 652 L 587 652 L 586 653 L 583 653 L 582 654 L 577 655 L 569 659 L 567 661 L 566 661 L 555 672 L 549 683 L 549 685 L 547 689 L 547 692 L 546 693 L 546 700 L 545 701 L 545 867 L 546 868 L 546 877 L 545 878 L 545 927 L 544 928 L 544 931 L 540 939 L 532 948 L 531 948 L 525 953 L 523 953 L 517 956 L 513 956 L 512 957 L 378 957 L 378 984 L 380 986 L 380 987 L 381 987 L 383 989 L 575 989 L 576 988 L 580 988 L 581 987 L 584 987 L 585 986 L 593 984 L 608 976 L 623 963 L 623 962 L 627 958 L 627 957 L 632 951 L 633 948 L 635 946 L 637 942 L 637 940 L 641 932 L 642 926 L 643 925 L 643 921 L 644 920 L 644 913 L 645 912 L 645 757 L 646 756 L 715 756 L 716 755 L 727 755 L 728 754 L 735 754 L 736 753 L 747 752 L 748 751 L 751 751 L 752 750 L 763 748 L 764 747 L 770 746 L 776 743 L 781 742 L 789 738 L 791 738 L 811 728 L 813 726 L 821 722 L 823 720 L 830 716 L 833 713 L 834 713 L 838 709 L 843 706 L 849 700 L 850 700 L 866 684 L 866 683 L 876 672 L 876 671 L 882 664 L 882 663 L 892 649 L 898 637 L 900 635 L 904 627 L 904 625 L 909 616 L 909 614 L 911 611 L 911 609 L 914 603 L 914 601 L 916 597 L 916 594 L 919 587 L 920 580 L 922 576 L 923 567 L 924 566 L 924 561 L 925 560 L 925 555 L 926 554 L 926 547 L 927 546 L 927 535 L 928 534 L 928 502 L 927 501 L 927 491 L 926 490 L 926 484 L 925 483 L 925 477 L 924 476 L 923 466 L 922 465 L 922 462 L 921 461 L 919 450 L 917 446 L 917 443 L 916 442 L 913 431 L 911 428 L 911 426 L 906 416 L 906 414 L 894 391 L 892 389 L 891 386 L 889 384 L 883 374 L 873 362 L 873 361 L 867 355 L 867 354 L 851 338 L 850 338 L 842 330 L 837 327 L 833 323 L 832 323 L 829 320 L 828 320 Z M 481 610 L 481 406 L 482 405 L 483 400 L 486 395 L 492 389 L 497 386 L 499 386 L 503 384 L 714 384 L 715 385 L 721 385 L 722 386 L 726 386 L 727 387 L 734 388 L 735 389 L 743 391 L 746 393 L 748 393 L 760 399 L 762 401 L 765 402 L 767 404 L 771 406 L 779 413 L 780 413 L 793 426 L 793 427 L 800 435 L 800 436 L 804 441 L 806 446 L 808 448 L 808 452 L 803 457 L 802 457 L 799 460 L 798 460 L 795 463 L 794 463 L 791 466 L 790 466 L 787 469 L 782 472 L 778 476 L 777 476 L 774 479 L 773 479 L 770 482 L 765 485 L 761 489 L 760 489 L 757 492 L 756 492 L 753 495 L 752 495 L 749 498 L 744 501 L 740 505 L 739 505 L 736 508 L 735 508 L 732 511 L 731 511 L 728 514 L 723 517 L 719 521 L 718 521 L 715 524 L 714 524 L 711 527 L 706 530 L 702 534 L 701 534 L 682 549 L 678 548 L 670 541 L 669 541 L 657 531 L 652 528 L 648 524 L 647 524 L 634 514 L 632 514 L 628 512 L 615 512 L 612 514 L 608 515 L 602 520 L 601 520 L 597 524 L 596 524 L 584 534 L 583 534 L 580 537 L 575 540 L 571 544 L 570 544 L 562 551 L 561 551 L 558 554 L 553 557 L 549 561 L 548 561 L 540 568 L 539 568 L 536 571 L 531 574 L 527 578 L 526 578 L 523 581 L 522 581 L 519 584 L 514 587 L 510 591 L 509 591 L 506 594 L 501 597 L 484 611 L 482 611 Z"/>
+              <path fill="#1f2429" d="M 390 904 L 390 914 L 395 921 L 402 924 L 499 924 L 500 923 L 504 922 L 509 917 L 510 913 L 511 912 L 511 906 L 510 905 L 509 901 L 506 897 L 501 894 L 483 894 L 482 893 L 468 893 L 467 894 L 446 894 L 445 893 L 441 893 L 440 894 L 405 894 L 404 893 L 403 894 L 400 894 L 396 896 L 392 900 Z M 390 845 L 390 854 L 392 858 L 397 863 L 403 864 L 404 865 L 426 865 L 427 864 L 432 864 L 433 865 L 442 865 L 443 864 L 501 864 L 505 862 L 509 858 L 510 854 L 511 853 L 511 847 L 508 840 L 505 837 L 501 835 L 498 835 L 497 834 L 403 834 L 396 837 L 392 841 Z M 390 785 L 390 795 L 392 799 L 396 803 L 400 805 L 500 805 L 501 804 L 503 804 L 507 801 L 511 793 L 511 787 L 510 786 L 509 782 L 504 777 L 500 776 L 499 775 L 401 775 L 395 778 L 392 781 Z"/>
+            </g>
+          </svg>
+          <span class="brand-name">Mis Pesitos</span>
+        </div>
+        <div class="brand-caption"><span>Light · Alternativo</span><span class="mono">mark-light.svg · #f8f9fa</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" data-name="Neutral Scale">
+    <div class="section-head">
+      <h2 class="section-title">Escala Neutra · Superficies, Bordes y Texto</h2>
+      <span class="section-desc">10 pasos calibrados en Dark y Light (chip inferior derecho = valor en tema Claro)</span>
+    </div>
+    <div class="swatch-grid-neutral">
+      <div class="swatch"><div class="swatch-color sw-void"><span class="swatch-light-chip" style="background:#f8f9fa"></span></div><div class="swatch-info"><span class="swatch-name">Void</span><span class="swatch-token">--void</span><div class="swatch-hex-row"><span class="swatch-hex">#08090a</span><span class="swatch-hex-light">L #f8f9fa</span></div><span class="swatch-role">Fondo global</span></div></div>
+      <div class="swatch"><div class="swatch-color sw-carbon"><span class="swatch-light-chip" style="background:#ffffff"></span></div><div class="swatch-info"><span class="swatch-name">Carbon</span><span class="swatch-token">--carbon</span><div class="swatch-hex-row"><span class="swatch-hex">#0f1011</span><span class="swatch-hex-light">L #ffffff</span></div><span class="swatch-role">Cards, sidebar</span></div></div>
+      <div class="swatch"><div class="swatch-color sw-obsidian"><span class="swatch-light-chip" style="background:#f1f3f5"></span></div><div class="swatch-info"><span class="swatch-name">Obsidian</span><span class="swatch-token">--obsidian</span><div class="swatch-hex-row"><span class="swatch-hex">#161718</span><span class="swatch-hex-light">L #f1f3f5</span></div><span class="swatch-role">Popovers, muted</span></div></div>
+      <div class="swatch"><div class="swatch-color sw-graphite"><span class="swatch-light-chip" style="background:#e2e6ec"></span></div><div class="swatch-info"><span class="swatch-name">Graphite</span><span class="swatch-token">--graphite</span><div class="swatch-hex-row"><span class="swatch-hex">#23252a</span><span class="swatch-hex-light">L #e2e6ec</span></div><span class="swatch-role">Bordes capilares</span></div></div>
+      <div class="swatch"><div class="swatch-color sw-smoke"><span class="swatch-light-chip" style="background:#cbd2dc"></span></div><div class="swatch-info"><span class="swatch-name">Smoke</span><span class="swatch-token">--smoke</span><div class="swatch-hex-row"><span class="swatch-hex">#383b3f</span><span class="swatch-hex-light">L #cbd2dc</span></div><span class="swatch-role">Borde hover, scroll</span></div></div>
+      <div class="swatch"><div class="swatch-color sw-ash"><span class="swatch-light-chip" style="background:#868e96"></span></div><div class="swatch-info"><span class="swatch-name">Ash</span><span class="swatch-token">--ash</span><div class="swatch-hex-row"><span class="swatch-hex">#62666d</span><span class="swatch-hex-light">L #868e96</span></div><span class="swatch-role">Notas sutiles</span></div></div>
+      <div class="swatch"><div class="swatch-color sw-fog"><span class="swatch-light-chip" style="background:#5c6470"></span></div><div class="swatch-info"><span class="swatch-name">Fog</span><span class="swatch-token">--fog</span><div class="swatch-hex-row"><span class="swatch-hex">#8a8f98</span><span class="swatch-hex-light">L #5c6470</span></div><span class="swatch-role">Texto secundario</span></div></div>
+      <div class="swatch"><div class="swatch-color sw-mist"><span class="swatch-light-chip" style="background:#24292f"></span></div><div class="swatch-info"><span class="swatch-name">Mist</span><span class="swatch-token">--mist</span><div class="swatch-hex-row"><span class="swatch-hex">#d0d6e0</span><span class="swatch-hex-light">L #24292f</span></div><span class="swatch-role">Texto principal</span></div></div>
+      <div class="swatch"><div class="swatch-color sw-bone"><span class="swatch-light-chip" style="background:#161b22"></span></div><div class="swatch-info"><span class="swatch-name">Bone</span><span class="swatch-token">--bone</span><div class="swatch-hex-row"><span class="swatch-hex">#e5e5e6</span><span class="swatch-hex-light">L #161b22</span></div><span class="swatch-role">Hover sobre Paper</span></div></div>
+      <div class="swatch"><div class="swatch-color sw-paper"><span class="swatch-light-chip" style="background:#08090a"></span></div><div class="swatch-info"><span class="swatch-name">Paper</span><span class="swatch-token">--paper</span><div class="swatch-hex-row"><span class="swatch-hex">#ffffff</span><span class="swatch-hex-light">L #08090a</span></div><span class="swatch-role">Énfasis y KPIs</span></div></div>
+    </div>
+  </section>
+
+  <section class="section" data-name="Brand &amp; Semantic Colors">
+    <div class="section-head">
+      <h2 class="section-title">Acento y Colores Semánticos</h2>
+      <span class="section-desc">Acid Lime guía las acciones; los semánticos comunican estado financiero y categorías</span>
+    </div>
+    <div class="swatch-grid-accent">
+      <div class="swatch"><div class="swatch-color sw-acid-lime"><span class="swatch-light-chip" style="background:#677500"></span></div><div class="swatch-info"><span class="swatch-name">Acid Lime</span><span class="swatch-token">--acid-lime</span><div class="swatch-hex-row"><span class="swatch-hex">#e4f222</span><span class="swatch-hex-light">#677500</span></div><span class="swatch-role">Acento / Links</span></div></div>
+      <div class="swatch"><div class="swatch-color sw-pulse-green"><span class="swatch-light-chip" style="background:#168a34"></span></div><div class="swatch-info"><span class="swatch-name">Pulse Green</span><span class="swatch-token">--pulse-green</span><div class="swatch-hex-row"><span class="swatch-hex">#27a644</span><span class="swatch-hex-light">#168a34</span></div><span class="swatch-role">Ingreso / Pagado</span></div></div>
+      <div class="swatch"><div class="swatch-color sw-coral-red"><span class="swatch-light-chip" style="background:#d93838"></span></div><div class="swatch-info"><span class="swatch-name">Coral Red</span><span class="swatch-token">--coral-red</span><div class="swatch-hex-row"><span class="swatch-hex">#eb5757</span><span class="swatch-hex-light">#d93838</span></div><span class="swatch-role">Egreso / Error</span></div></div>
+      <div class="swatch"><div class="swatch-color sw-ember-orange"><span class="swatch-light-chip" style="background:#d97724"></span></div><div class="swatch-info"><span class="swatch-name">Ember Orange</span><span class="swatch-token">--ember-orange</span><div class="swatch-hex-row"><span class="swatch-hex">#f2994a</span><span class="swatch-hex-light">#d97724</span></div><span class="swatch-role">Pendiente / Alerta</span></div></div>
+      <div class="swatch"><div class="swatch-color sw-signal-teal"><span class="swatch-light-chip" style="background:#028fa0"></span></div><div class="swatch-info"><span class="swatch-name">Signal Teal</span><span class="swatch-token">--signal-teal</span><div class="swatch-hex-row"><span class="swatch-hex">#02b8cc</span><span class="swatch-hex-light">#028fa0</span></div><span class="swatch-role">Cambios / USD</span></div></div>
+      <div class="swatch"><div class="swatch-color sw-iris-violet"><span class="swatch-light-chip" style="background:#4f46e5"></span></div><div class="swatch-info"><span class="swatch-name">Iris Violet</span><span class="swatch-token">--iris-violet</span><div class="swatch-hex-row"><span class="swatch-hex">#6366f1</span><span class="swatch-hex-light">#4f46e5</span></div><span class="swatch-role">Categorías</span></div></div>
+      <div class="swatch"><div class="swatch-color sw-lavender"><span class="swatch-light-chip" style="background:#7c3aed"></span></div><div class="swatch-info"><span class="swatch-name">Lavender</span><span class="swatch-token">--lavender</span><div class="swatch-hex-row"><span class="swatch-hex">#8b5cf6</span><span class="swatch-hex-light">#7c3aed</span></div><span class="swatch-role">Categorías alt.</span></div></div>
+    </div>
+  </section>
+
+  <section class="section" data-name="Semantic UI Tokens">
+    <div class="section-head">
+      <h2 class="section-title">Tokens Semánticos de UI</h2>
+      <span class="section-desc">Variables shadcn/Tailwind en src/app/globals.css — notá la diferencia entre --primary y --acid-lime en Light</span>
+    </div>
+    <div class="swatch-grid-semantic">
+      <div class="sem-card">
+        <div class="sem-head"><span class="sem-dot" style="background:#e4f222"></span><span class="sem-token">--primary</span></div>
+        <div class="sem-vals">Dark #e4f222<br>Light #d8eb14</div>
+        <span class="sem-role">CTA primario · fg #08090a</span>
+      </div>
+      <div class="sem-card">
+        <div class="sem-head"><span class="sem-dot" style="background:rgba(255,255,255,0.05)"></span><span class="sem-token">--secondary</span></div>
+        <div class="sem-vals">Dark white/5%<br>Light slate/5%</div>
+        <span class="sem-role">Badges y fondos suaves</span>
+      </div>
+      <div class="sem-card">
+        <div class="sem-head"><span class="sem-dot" style="background:#23252a"></span><span class="sem-token">--accent</span></div>
+        <div class="sem-vals">Dark #23252a<br>Light #e9edf2</div>
+        <span class="sem-role">Hover / ítem activo</span>
+      </div>
+      <div class="sem-card">
+        <div class="sem-head"><span class="sem-dot" style="background:rgba(255,255,255,0.08)"></span><span class="sem-token">--input</span></div>
+        <div class="sem-vals">Dark white/8%<br>Light slate/6%</div>
+        <span class="sem-role">Campos de formulario</span>
+      </div>
+      <div class="sem-card">
+        <div class="sem-head"><span class="sem-dot" style="background:#23252a"></span><span class="sem-token">--border</span></div>
+        <div class="sem-vals">Dark #23252a<br>Light #e2e6ec</div>
+        <span class="sem-role">shadow-hairline 1px</span>
+      </div>
+      <div class="sem-card">
+        <div class="sem-head"><span class="sem-dot" style="background:#d0d6e0"></span><span class="sem-token">--ring</span></div>
+        <div class="sem-vals">Dark #d0d6e0<br>Light #24292f</div>
+        <span class="sem-role">Focus ring accesible</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="callout" data-name="Contrast Rule">
+    <div>
+      <div class="callout-title">Regla de contraste en estados interactivos</div>
+      <p class="callout-text">Sobre la paleta oscura, los rellenos neutros (<span class="mono">--graphite</span>, <span class="mono">--secondary</span>) quedan por debajo de 3:1 contra <span class="mono">Void</span>. Por eso todo control con estado debe escalar el color de su etiqueta (<span class="mono">Fog</span> → <span class="mono">Mist</span> → <span class="mono">Paper</span>) y usar el relleno sólo como acompañamiento.</p>
+    </div>
+    <div class="contrast-steps">
+      <span class="step-pill step-fog">Inactivo · Fog</span>
+      <span style="color: var(--ash); font-size: 12px;">→</span>
+      <span class="step-pill step-mist">Hover · Mist</span>
+      <span style="color: var(--ash); font-size: 12px;">→</span>
+      <span class="step-pill step-paper">Activo · Paper</span>
+    </div>
+  </section>
+</div>
+</body>
+</html>

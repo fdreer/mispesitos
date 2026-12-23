@@ -1,0 +1,324 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0}</style>
+<style data-cape-themes>/*cape-themes {"names":["Dark","Light"],"values":{"1":{"--acid-lime":"#677500","--ash":"#868e96","--background":"#f8f9fa","--bone":"#161b22","--border":"#e2e6ec","--carbon":"#ffffff","--card":"#ffffff","--coral-red":"#d93838","--destructive":"#d93838","--ember-orange":"#d97724","--fog":"#5c6470","--foreground":"#24292f","--graphite":"#e2e6ec","--iris-violet":"#4f46e5","--lavender":"#7c3aed","--mist":"#24292f","--muted":"#f1f3f5","--muted-foreground":"#5c6470","--obsidian":"#f1f3f5","--paper":"#08090a","--popover":"#ffffff","--primary":"#d8eb14","--primary-foreground":"#08090a","--pulse-green":"#168a34","--ring":"#24292f","--signal-teal":"#028fa0","--smoke":"#cbd2dc","--void":"#f8f9fa"}},"groups":{"--acid-lime":"Brand","--ash":"Neutral","--background":"Surface","--bone":"Neutral","--border":"Surface","--carbon":"Neutral","--card":"Surface","--coral-red":"Brand","--destructive":"Semantic","--ember-orange":"Brand","--fog":"Neutral","--font-mono":"Typography","--font-sans":"Typography","--foreground":"Surface","--graphite":"Neutral","--iris-violet":"Brand","--lavender":"Brand","--mist":"Neutral","--muted":"Surface","--muted-foreground":"Surface","--obsidian":"Neutral","--paper":"Neutral","--popover":"Surface","--primary":"Semantic","--primary-foreground":"Semantic","--pulse-green":"Brand","--radius-lg":"Radius","--radius-md":"Radius","--radius-pill":"Radius","--radius-sm":"Radius","--radius-xl":"Radius","--ring":"Semantic","--signal-teal":"Brand","--smoke":"Neutral","--void":"Neutral"}}*/</style></head>
+<body>
+<style data-cape-tokens>
+:root {
+  --acid-lime: #e4f222;
+  --ash: #62666d;
+  --background: var(--void);
+  --bone: #e5e5e6;
+  --border: var(--graphite);
+  --carbon: #0f1011;
+  --card: var(--carbon);
+  --coral-red: #eb5757;
+  --destructive: var(--coral-red);
+  --ember-orange: #f2994a;
+  --fog: #8a8f98;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --foreground: var(--mist);
+  --graphite: #23252a;
+  --iris-violet: #6366f1;
+  --lavender: #8b5cf6;
+  --mist: #d0d6e0;
+  --muted: var(--obsidian);
+  --muted-foreground: var(--fog);
+  --obsidian: #161718;
+  --paper: #ffffff;
+  --popover: var(--obsidian);
+  --primary: var(--acid-lime);
+  --primary-foreground: #08090a;
+  --pulse-green: #27a644;
+  --radius-lg: 6px;
+  --radius-md: 4px;
+  --radius-pill: 9999px;
+  --radius-sm: 2px;
+  --radius-xl: 12px;
+  --ring: var(--mist);
+  --signal-teal: #02b8cc;
+  --smoke: #383b3f;
+  --void: #08090a;
+}
+</style><style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans);
+    background: var(--void);
+    color: var(--mist);
+    font-feature-settings: "cv01" on, "ss03" on, "zero" on;
+    -webkit-font-smoothing: antialiased;
+  }
+  .canvas {
+    width: 100%;
+    padding: 48px 56px 56px;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    background: var(--void);
+  }
+  .header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--graphite);
+    gap: 24px;
+  }
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 510;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--acid-lime);
+    margin-bottom: 8px;
+  }
+  .title {
+    font-size: 32px;
+    font-weight: 590;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    color: var(--paper);
+  }
+  .subtitle {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--fog);
+    max-width: 660px;
+  }
+  .mono {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--fog);
+  }
+  .section {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  .section-title {
+    font-size: 15px;
+    font-weight: 590;
+    color: var(--paper);
+    letter-spacing: -0.01em;
+  }
+  .section-desc { font-size: 12px; color: var(--fog); }
+
+  .type-table {
+    border: 1px solid var(--graphite);
+    border-radius: var(--radius-xl);
+    overflow: hidden;
+    background: var(--carbon);
+  }
+  .type-row {
+    display: grid;
+    grid-template-columns: 200px 1fr 220px;
+    align-items: center;
+    gap: 20px;
+    padding: 15px 24px;
+    border-bottom: 1px solid var(--graphite);
+  }
+  .type-row:last-child { border-bottom: none; }
+  .type-label {
+    font-size: 12px;
+    font-weight: 510;
+    color: var(--paper);
+  }
+  .type-sub {
+    font-size: 11px;
+    color: var(--fog);
+    margin-top: 2px;
+  }
+  .type-meta {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--fog);
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 20px;
+  }
+  .panel {
+    background: var(--carbon);
+    border: 1px solid var(--graphite);
+    border-radius: var(--radius-xl);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .radii-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+  }
+  .radius-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+  }
+  .radius-box {
+    width: 100%;
+    height: 56px;
+    background: var(--obsidian);
+    border: 1px solid var(--smoke);
+  }
+  .radius-name { font-size: 12px; font-weight: 510; color: var(--paper); }
+  .radius-val { font-size: 10px; color: var(--fog); font-family: var(--font-mono); }
+
+  .radii-rules {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--graphite);
+    font-size: 11.5px;
+    color: var(--fog);
+    line-height: 1.45;
+  }
+  .radii-rules strong { color: var(--mist); font-weight: 510; }
+
+  .space-list { display: flex; flex-direction: column; gap: 10px; }
+  .space-row {
+    display: grid;
+    grid-template-columns: 44px 1fr 56px;
+    align-items: center;
+    gap: 12px;
+  }
+  .space-bar-wrap { display: flex; align-items: center; }
+  .space-bar {
+    height: 10px;
+    border-radius: 3px;
+    background: var(--acid-lime);
+    opacity: 0.85;
+  }
+  .layout-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--graphite);
+  }
+  .metric-box {
+    background: var(--obsidian);
+    border: 1px solid var(--graphite);
+    border-radius: var(--radius-lg);
+    padding: 8px 10px;
+  }
+  .metric-val { font-family: var(--font-mono); font-size: 11px; color: var(--paper); font-weight: 510; }
+  .metric-lbl { font-size: 10px; color: var(--fog); margin-top: 2px; }
+</style>
+
+<div class="canvas" data-name="02 Typography &amp; Radii">
+  <header class="header" data-name="Header">
+    <div>
+      <div class="eyebrow">Mis Pesitos · Design System</div>
+      <h1 class="title">Tipografía, Radios y Espaciado</h1>
+      <p class="subtitle">Inter con pesos custom (<span class="mono">510</span> medium, <span class="mono">590</span> semibold), tracking cerrado por escala, <span class="mono">tabular-nums</span> obligatorio en montos ARS/USD y bordes capilares (<span class="mono">shadow-hairline</span>).</p>
+    </div>
+    <span class="mono">cv01 · ss03 · zero · tabular-nums</span>
+  </header>
+
+  <section class="section" data-name="Type Scale">
+    <div class="section-head">
+      <h2 class="section-title">Escala Tipográfica · Inter / System UI</h2>
+      <span class="section-desc">Tokens exactos de @theme en src/app/globals.css</span>
+    </div>
+    <div class="type-table">
+      <div class="type-row">
+        <div><div class="type-label">Hero (--text-hero)</div><div class="type-sub">Display / cifra destacada</div></div>
+        <div class="tabular" style="font-size: 48px; font-weight: 590; line-height: 1; letter-spacing: -0.02em; color: var(--paper);">$ 2.450.800</div>
+        <div class="type-meta">64px · 590 · -0.022em</div>
+      </div>
+      <div class="type-row">
+        <div><div class="type-label">Heading (text-2xl)</div><div class="type-sub">Auth / Onboarding</div></div>
+        <div style="font-size: 24px; font-weight: 590; line-height: 1.2; letter-spacing: -0.012em; color: var(--paper);">Empezá a ordenar tus pesos</div>
+        <div class="type-meta">24px · 590 · -0.012em</div>
+      </div>
+      <div class="type-row">
+        <div><div class="type-label">KPI Value (text-xl)</div><div class="type-sub">KpiCard · tabular-nums</div></div>
+        <div class="tabular" style="font-size: 20px; font-weight: 590; line-height: 1.25; letter-spacing: -0.012em; color: var(--paper);">US$ 1.240,50</div>
+        <div class="type-meta">20px · 590 · -0.012em</div>
+      </div>
+      <div class="type-row">
+        <div><div class="type-label">Card Title (text-base)</div><div class="type-sub">Card / Modal (sm: 14px)</div></div>
+        <div style="font-size: 16px; font-weight: 510; line-height: 1.35; letter-spacing: -0.011em; color: var(--paper);">Flujo de fondos</div>
+        <div class="type-meta">16px · 510 · -0.011em</div>
+      </div>
+      <div class="type-row">
+        <div><div class="type-label">Body / Default (text-sm)</div><div class="type-sub">Botones, tablas, forms</div></div>
+        <div style="font-size: 14px; font-weight: 400; line-height: 1.5; letter-spacing: -0.01em; color: var(--mist);">Supermercado Día · Visa Galicia · Cuota 2/3</div>
+        <div class="type-meta">14px · 400 · -0.01em</div>
+      </div>
+      <div class="type-row">
+        <div><div class="type-label">Header / Nav (13px)</div><div class="type-sub">AppHeader breadcrumb, sidebar</div></div>
+        <div style="font-size: 13px; font-weight: 510; line-height: 1.4; letter-spacing: -0.01em; color: var(--paper);">Dashboard <span style="color: var(--smoke); margin: 0 4px;">/</span> <span style="color: var(--fog);">Tarjetas</span></div>
+        <div class="type-meta">13px · 510 · -0.01em</div>
+      </div>
+      <div class="type-row">
+        <div><div class="type-label">XS / Badge (text-xs)</div><div class="type-sub">Badges, títulos KPI, tabla</div></div>
+        <div style="font-size: 12px; font-weight: 510; line-height: 1.35; letter-spacing: -0.005em; color: var(--fog);">Pagado · Vence el 10 de mayo</div>
+        <div class="type-meta">12px · 510 · -0.005em</div>
+      </div>
+      <div class="type-row">
+        <div><div class="type-label">Micro (11px)</div><div class="type-sub">Subtítulo KPI, grupos nav</div></div>
+        <div class="tabular" style="font-size: 11px; font-weight: 400; line-height: 1.35; color: var(--fog);">$ 1.850.000 · US$ 480</div>
+        <div class="type-meta">11px · 400 · tabular</div>
+      </div>
+      <div class="type-row">
+        <div><div class="type-label">Monospace</div><div class="type-sub">Tokens API, IDs, tasas</div></div>
+        <div class="tabular" style="font-family: var(--font-mono); font-size: 12px; color: var(--signal-teal);">TC 1 USD = $ 1.185,50 ARS</div>
+        <div class="type-meta">12px · Mono · tabular</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="two-col">
+    <section class="panel" data-name="Border Radii">
+      <h2 class="section-title">Radios</h2>
+      <div class="radii-grid">
+        <div class="radius-item"><div class="radius-box" style="border-radius: 2px;"></div><span class="radius-name">sm</span><span class="radius-val">2px</span></div>
+        <div class="radius-item"><div class="radius-box" style="border-radius: 4px;"></div><span class="radius-name">md</span><span class="radius-val">4px</span></div>
+        <div class="radius-item"><div class="radius-box" style="border-radius: 6px;"></div><span class="radius-name">lg</span><span class="radius-val">6px</span></div>
+        <div class="radius-item"><div class="radius-box" style="border-radius: 12px;"></div><span class="radius-name">xl / 2xl</span><span class="radius-val">12px</span></div>
+        <div class="radius-item"><div class="radius-box" style="border-radius: 9999px;"></div><span class="radius-name">3xl / pill</span><span class="radius-val">9999px</span></div>
+      </div>
+      <div class="radii-rules">
+        <div><strong>9999px (full / 4xl):</strong> Botón primario (<span class="mono">default</span>), botón <span class="mono">pill</span>, filtros y tabs pill.</div>
+        <div><strong>12px (xl):</strong> <span class="mono">Card</span> (con <span class="mono">shadow-hairline</span>), diálogos y sheets.</div>
+        <div><strong>6px (lg):</strong> <span class="mono">Input</span>, <span class="mono">KpiCard</span>, botones secundarios y nav items.</div>
+        <div><strong>4px (md):</strong> <span class="mono">Badge</span>, botones <span class="mono">sm/xs</span> e íconos del header.</div>
+      </div>
+    </section>
+
+    <section class="panel" data-name="Spacing Scale">
+      <h2 class="section-title">Espaciado (base 4px) y Layout</h2>
+      <div class="space-list">
+        <div class="space-row"><span class="mono">4px</span><div class="space-bar-wrap"><div class="space-bar" style="width: 16px;"></div></div><span class="mono">gap-1</span></div>
+        <div class="space-row"><span class="mono">8px</span><div class="space-bar-wrap"><div class="space-bar" style="width: 32px;"></div></div><span class="mono">gap-2</span></div>
+        <div class="space-row"><span class="mono">12px</span><div class="space-bar-wrap"><div class="space-bar" style="width: 48px;"></div></div><span class="mono">gap-3</span></div>
+        <div class="space-row"><span class="mono">16px</span><div class="space-bar-wrap"><div class="space-bar" style="width: 64px;"></div></div><span class="mono">gap-4</span></div>
+        <div class="space-row"><span class="mono">24px</span><div class="space-bar-wrap"><div class="space-bar" style="width: 96px;"></div></div><span class="mono">p-6</span></div>
+        <div class="space-row"><span class="mono">32px</span><div class="space-bar-wrap"><div class="space-bar" style="width: 128px;"></div></div><span class="mono">gap-8</span></div>
+      </div>
+      <div class="layout-metrics">
+        <div class="metric-box"><div class="metric-val">1200px</div><div class="metric-lbl">max-w main</div></div>
+        <div class="metric-box"><div class="metric-val">24px / 16px</div><div class="metric-lbl">Card / Card sm</div></div>
+        <div class="metric-box"><div class="metric-val">min 84px</div><div class="metric-lbl">KpiCard height</div></div>
+      </div>
+    </section>
+  </div>
+</div>
+</body>
+</html>

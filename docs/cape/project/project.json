@@ -1,0 +1,138 @@
+{
+  "id": "01MAHTTQW1R4D64AAG9BKDENFE",
+  "name": "Mis Pesitos",
+  "pages": [
+    {
+      "id": "GGrZ",
+      "name": "Foundations",
+      "frames": [
+        {
+          "id": "NFZZ",
+          "name": "01 · Brand & Colors",
+          "file": "foundations/01-brand-colors/index.html",
+          "width": 1200
+        },
+        {
+          "id": "6y8n",
+          "name": "02 · Typography & Radii",
+          "file": "foundations/02-typography-radii/index.html",
+          "width": 1200
+        }
+      ],
+      "icon": "palette"
+    },
+    {
+      "id": "rmcy",
+      "name": "Pages · Desktop",
+      "frames": [
+        {
+          "id": "k5bq",
+          "name": "01 · Dashboard",
+          "file": "pages-desktop/01-dashboard/index.html",
+          "width": 1440
+        },
+        {
+          "id": "QjvC",
+          "name": "02 · Movimientos",
+          "file": "pages-desktop/02-movimientos/index.html",
+          "width": 1440
+        },
+        {
+          "id": "yKhU",
+          "name": "03 · Tarjetas",
+          "file": "pages-desktop/03-tarjetas/index.html",
+          "width": 1440
+        },
+        {
+          "id": "5cy0",
+          "name": "04 · Informes",
+          "file": "pages-desktop/04-informes/index.html",
+          "width": 1440
+        },
+        {
+          "id": "24JZ",
+          "name": "05 · Cambios",
+          "file": "pages-desktop/05-cambios/index.html",
+          "width": 1440
+        },
+        {
+          "id": "hLF5",
+          "name": "06 · Categorías",
+          "file": "pages-desktop/06-categorías/index.html",
+          "width": 1440
+        },
+        {
+          "id": "fgET",
+          "name": "07 · Ajustes",
+          "file": "pages-desktop/07-ajustes/index.html",
+          "width": 1440
+        },
+        {
+          "id": "niP2",
+          "name": "08 · Auth & Onboarding",
+          "file": "pages-desktop/08-auth-onboarding/index.html",
+          "width": 1200
+        }
+      ],
+      "icon": "desktop"
+    },
+    {
+      "id": "sPKO",
+      "name": "Pages · Mobile",
+      "frames": [
+        {
+          "id": "y68U",
+          "name": "01 · Dashboard",
+          "file": "pages-mobile/01-dashboard/index.html",
+          "width": 390
+        },
+        {
+          "id": "7c0O",
+          "name": "02 · Movimientos",
+          "file": "pages-mobile/02-movimientos/index.html",
+          "width": 390
+        }
+      ],
+      "icon": "phone"
+    },
+    {
+      "id": "aSJZ",
+      "name": "Components",
+      "frames": [
+        {
+          "id": "tY52",
+          "name": "01 · Buttons & Badges",
+          "file": "components/01-buttons-badges/index.html",
+          "width": 1200
+        },
+        {
+          "id": "iyFd",
+          "name": "02 · Inputs, Cards & Navigation",
+          "file": "components/02-inputs-cards-navigation/index.html",
+          "width": 1200
+        }
+      ],
+      "icon": "grid"
+    },
+    {
+      "id": "SIbO",
+      "name": "Forms",
+      "frames": [
+        {
+          "id": "zt3p",
+          "name": "01 · Movimiento & Quick Add",
+          "file": "forms/01-movimiento-quick-add/index.html",
+          "width": 1200
+        },
+        {
+          "id": "QAEy",
+          "name": "02 · Cambios, Tarjetas & Categorías",
+          "file": "forms/02-cambios-tarjetas-categorías/index.html",
+          "width": 1200
+        }
+      ],
+      "icon": "pencil"
+    }
+  ],
+  "edited": "2026-12-23T19:33:16.006705Z"
+}
