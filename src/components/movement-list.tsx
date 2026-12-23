@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useOptimistic, useState, useTransition } from "react"
 import Link from "next/link"
-import { CreditCard, Plus } from "lucide-react"
+import { Plus } from "lucide-react"
 import { toast } from "sonner"
 
 import { CategoryIconTile } from "@/components/category-icon-tile"
@@ -11,6 +11,7 @@ import { MovementDetailSheet } from "@/components/movement-detail-sheet"
 import { MovementFormDialog } from "@/components/movement-form-dialog"
 import { MovementTable } from "@/components/movement-table"
 import { useNewMovementCardOptions } from "@/components/new-movement-button"
+import { STATUS_ICONS } from "@/components/status-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -150,7 +151,6 @@ function SkeletonTableHeader() {
 
 function MovementCards({
   dayGroups,
-  cardNameById,
   categoryLabel,
   categoryById,
   today,
@@ -159,7 +159,6 @@ function MovementCards({
   showTotalsFooter,
 }: {
   dayGroups: DayMovementGroup<MovementInstallmentItem>[]
-  cardNameById: Map<string, string>
   categoryLabel: Map<string, CategoryLabel>
   categoryById: Map<string, Category>
   today: IsoDate
@@ -195,18 +194,21 @@ function MovementCards({
               const categoria = item.categoryId ? categoryLabel.get(item.categoryId) : undefined
               const cat = item.categoryId ? categoryById.get(item.categoryId) : undefined
               const parentCat = cat?.parentId ? categoryById.get(cat.parentId) : undefined
-              const cardName = item.creditCardId ? cardNameById.get(item.creditCardId) : undefined
               const categoryText = categoria
                 ? categoria.parentName
                   ? `${categoria.parentName} › ${categoria.name}`
                   : categoria.name
                 : "Sin categoría"
               const showOpDate = item.date !== group.key
-              const hasMetaRow =
-                item.totalInstallments > 1 ||
-                status === "overdue" ||
-                Boolean(cardName) ||
-                showOpDate
+              const StatusIcon = STATUS_ICONS[status]
+              const statusLabel =
+                status === "overdue"
+                  ? "Vencida"
+                  : status === "pending"
+                    ? "Pendiente"
+                    : kind === "income"
+                      ? "Cobrada"
+                      : "Pagada"
 
               return (
                 <article
@@ -248,37 +250,34 @@ function MovementCards({
 
                       <p className="truncate text-xs text-muted-foreground">{categoryText}</p>
 
-                      {hasMetaRow && (
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-[11px] text-muted-foreground">
-                          {item.totalInstallments > 1 && (
-                            <Badge
-                              variant="secondary"
-                              className="h-5 shrink-0 rounded-full px-2 text-[11px] tabular-nums"
-                            >
-                              {item.number}/{item.totalInstallments}
-                            </Badge>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-[11px] text-muted-foreground">
+                        <span
+                          role="img"
+                          aria-label={statusLabel}
+                          title={statusLabel}
+                          className={cn(
+                            "inline-flex shrink-0 items-center",
+                            status === "overdue" && "text-coral-red",
+                            status === "pending" && "text-ember-orange",
+                            status === "paid" && "text-pulse-green",
                           )}
-                          {status === "overdue" && (
-                            <Badge
-                              variant="destructive"
-                              className="h-5 shrink-0 rounded-full px-2 text-[11px]"
-                            >
-                              Vencida
-                            </Badge>
-                          )}
-                          {cardName && (
-                            <span className="inline-flex min-w-0 items-center gap-1">
-                              <CreditCard className="size-3 shrink-0" aria-hidden />
-                              <span>{cardName}</span>
-                            </span>
-                          )}
-                          {showOpDate && (
-                            <span className="shrink-0 tabular-nums">
-                              Op. {formatShortDate(item.date, today)}
-                            </span>
-                          )}
-                        </div>
-                      )}
+                        >
+                          <StatusIcon className="size-3.5" aria-hidden />
+                        </span>
+                        {item.totalInstallments > 1 && (
+                          <Badge
+                            variant="secondary"
+                            className="h-5 shrink-0 rounded-full px-2 text-[11px] tabular-nums"
+                          >
+                            {item.number}/{item.totalInstallments}
+                          </Badge>
+                        )}
+                        {showOpDate && (
+                          <span className="shrink-0 tabular-nums">
+                            Op. {formatShortDate(item.date, today)}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </button>
                 </article>
@@ -607,7 +606,6 @@ export function MovementList({
       {showMobile && (
         <MovementCards
           dayGroups={mobileDayGroups}
-          cardNameById={cardNameById}
           categoryLabel={categoryLabel}
           categoryById={categoryById}
           today={today}
