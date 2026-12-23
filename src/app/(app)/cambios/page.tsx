@@ -13,7 +13,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { Skeleton } from "@/components/ui/skeleton"
+import { CambiosSkeleton } from "@/components/page-skeletons"
 import { formatIsoForDisplay, todayInAr } from "@/lib/dates"
 import { formatMoney } from "@/lib/money"
 import { fetchSuggestedRate, type RatePreference } from "@/lib/rate"
@@ -108,15 +108,6 @@ async function CambiosBody() {
         </CardContent>
       </Card>
     </>
-  )
-}
-
-function CambiosSkeleton() {
-  return (
-    <div className="space-y-6" aria-hidden>
-      <Skeleton className="h-[180px] rounded-lg" />
-      <Skeleton className="h-[140px] rounded-lg" />
-    </div>
   )
 }
 

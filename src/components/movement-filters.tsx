@@ -700,7 +700,10 @@ export function MovementFiltersSkeleton({
   if (layout === "toolbar") {
     return (
       <div className="flex flex-wrap items-center gap-2" aria-hidden>
-        <Skeleton className="h-11 w-full rounded-full lg:h-9 lg:w-72" />
+        <div className="flex w-full items-center gap-2 lg:w-auto">
+          <Skeleton className="h-11 min-w-0 flex-1 rounded-full lg:h-9 lg:w-72 lg:flex-none" />
+          <Skeleton className="size-11 shrink-0 rounded-full lg:hidden" />
+        </div>
         <Skeleton className="hidden h-9 w-[248px] rounded-lg lg:block" />
         <Skeleton className="hidden h-9 w-20 rounded-lg lg:block" />
         <Skeleton className="hidden h-9 w-48 rounded-lg lg:ml-auto lg:block" />

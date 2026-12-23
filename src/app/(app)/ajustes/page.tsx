@@ -5,6 +5,7 @@ import { ChevronRight, Users } from "lucide-react"
 import { ApiTokenForm, RevokeApiTokenButton } from "@/components/api-token-manager"
 import { SettingsForm } from "@/components/settings-form"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { AjustesFormSkeleton } from "@/components/page-skeletons"
 import { Skeleton } from "@/components/ui/skeleton"
 import { listApiTokens } from "@/server/api-tokens"
 import { requireSettings, requireUser } from "@/server/session"
@@ -96,26 +97,12 @@ async function AjustesBody() {
   )
 }
 
-function AjustesSkeleton() {
-  return (
-    <div className="space-y-4" aria-hidden>
-      {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} className="space-y-1.5">
-          <Skeleton className="h-4 w-2/3 rounded" />
-          <Skeleton className="h-8 w-full rounded-lg" />
-        </div>
-      ))}
-      <Skeleton className="h-8 w-full rounded-lg" />
-    </div>
-  )
-}
-
 export default function AjustesPage() {
   return (
     <div className="mx-auto max-w-lg space-y-6">
       <Card size="sm">
         <CardContent>
-          <Suspense fallback={<AjustesSkeleton />}>
+          <Suspense fallback={<AjustesFormSkeleton />}>
             <AjustesBody />
           </Suspense>
         </CardContent>

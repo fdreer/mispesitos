@@ -6,7 +6,7 @@ import { KeyFigures } from "@/components/dashboard/balance-cards"
 import { FundsFlow } from "@/components/dashboard/funds-flow"
 import { QuickPay } from "@/components/dashboard/quick-pay"
 import { InfoHint } from "@/components/info-hint"
-import { Skeleton } from "@/components/ui/skeleton"
+import { DashboardSkeleton } from "@/components/page-skeletons"
 import {
   Card,
   CardAction,
@@ -156,28 +156,6 @@ async function DashboardContent({ today, historyFrom }: { today: string; history
         </div>
       </div>
     </>
-  )
-}
-
-function DashboardSkeleton() {
-  return (
-    <div className="space-y-6" aria-hidden>
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-[84px] w-full min-w-0 rounded-lg" />
-        ))}
-      </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start xl:grid-cols-[minmax(0,1fr)_400px]">
-        <div className="flex flex-col gap-4">
-          <Skeleton className="h-[460px] rounded-xl" />
-          <Skeleton className="h-[320px] rounded-xl" />
-        </div>
-        <div className="flex flex-col gap-4">
-          <Skeleton className="h-[300px] rounded-xl" />
-          <Skeleton className="h-[360px] rounded-xl" />
-        </div>
-      </div>
-    </div>
   )
 }
 

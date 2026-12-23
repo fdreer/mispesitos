@@ -1,9 +1,9 @@
 import { Suspense } from "react"
 
 import { MovementColumnsMenu } from "@/components/movement-columns-menu"
-import { MovementFilters, MovementFiltersSkeleton } from "@/components/movement-filters"
+import { MovementFilters } from "@/components/movement-filters"
 import { MovementKindTabs } from "@/components/movement-kind-tabs"
-import { MovementList, MovementListSkeleton } from "@/components/movement-list"
+import { MovementList } from "@/components/movement-list"
 import { MovementPagination } from "@/components/movement-pagination"
 import {
   MovementStatusPills,
@@ -14,7 +14,7 @@ import {
   NewMovementProvider,
   QuickAddButton,
 } from "@/components/new-movement-button"
-import { Skeleton } from "@/components/ui/skeleton"
+import { MovimientosSkeleton } from "@/components/page-skeletons"
 import { todayInAr, type IsoDate } from "@/lib/dates"
 import {
   defaultSortForKind,
@@ -154,19 +154,6 @@ async function MovementScreenBody({
   )
 }
 
-function MovementScreenSkeleton() {
-  return (
-    <div className="space-y-4" aria-hidden>
-      <MovementFiltersSkeleton layout="toolbar" />
-
-      <Skeleton className="h-9 w-full rounded-full md:max-w-sm" />
-      <Skeleton className="h-[74px] w-full rounded-2xl" />
-
-      <MovementListSkeleton />
-    </div>
-  )
-}
-
 export function MovementScreen({ kind, searchParams }: Props) {
   const activeKind = kind ?? parseMovementKind(searchParams)
   const defaultSort = defaultSortForKind(activeKind)
@@ -174,7 +161,7 @@ export function MovementScreen({ kind, searchParams }: Props) {
   const today = todayInAr()
 
   return (
-    <Suspense fallback={<MovementScreenSkeleton />}>
+    <Suspense fallback={<MovimientosSkeleton />}>
       <MovementScreenBody kind={activeKind} query={query} today={today} />
     </Suspense>
   )

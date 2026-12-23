@@ -4,7 +4,7 @@ import { MovementFilters, MovementFiltersSkeleton } from "@/components/movement-
 import { CashflowReport } from "@/components/reports/cashflow-report"
 import { PnlReport } from "@/components/reports/pnl-report"
 import { ReportControls } from "@/components/reports/report-controls"
-import { Skeleton } from "@/components/ui/skeleton"
+import { InformeBodySkeleton } from "@/components/page-skeletons"
 import { addMonthsClamped, formatIsoForDisplay, monthKey, todayInAr, type IsoDate } from "@/lib/dates"
 import { hayFiltrosActivos } from "@/lib/movement-query"
 import {
@@ -132,20 +132,6 @@ async function InformeBody({
   )
 }
 
-function InformeSkeleton({ isFlow }: { isFlow: boolean }) {
-  return (
-    <div className="space-y-6" aria-hidden>
-      <div className={isFlow ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-4"}>
-        {(isFlow ? [0, 1, 2] : [0, 1, 2, 3]).map((i) => (
-          <Skeleton key={i} className="h-[92px] rounded-xl" />
-        ))}
-      </div>
-      <Skeleton className="h-[310px] rounded-xl" />
-      <Skeleton className="h-[280px] rounded-xl" />
-    </div>
-  )
-}
-
 export default async function InformesPage({ searchParams }: Props) {
   const raw = await searchParams
   const reportQuery = parseReportQuery(raw)
@@ -189,7 +175,7 @@ export default async function InformesPage({ searchParams }: Props) {
         })()
       )}
 
-      <Suspense fallback={<InformeSkeleton isFlow={isFlow} />}>
+      <Suspense fallback={<InformeBodySkeleton isFlow={isFlow} />}>
         <InformeBody reportQuery={reportQuery} today={today} />
       </Suspense>
     </div>

@@ -21,7 +21,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { Skeleton } from "@/components/ui/skeleton"
+import { TarjetasSkeleton } from "@/components/page-skeletons"
 import {
   availableCredit,
   cardColor,
@@ -385,28 +385,6 @@ async function TarjetasBody() {
         </section>
       )}
     </>
-  )
-}
-
-function TarjetasSkeleton() {
-  return (
-    <div className="space-y-6" aria-hidden>
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="order-first flex justify-end lg:order-last lg:shrink-0">
-          <Skeleton className="h-9 w-36 rounded-lg" />
-        </div>
-        <div className="grid min-w-0 flex-1 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:max-w-4xl">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-[84px] rounded-md" />
-          ))}
-        </div>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {[0, 1].map((i) => (
-          <Skeleton key={i} className="h-[260px] rounded-xl" />
-        ))}
-      </div>
-    </div>
   )
 }
 
