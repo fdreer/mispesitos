@@ -41,8 +41,7 @@ Build de Next.js, contenedores, manejo automático de secretos, checklist de pro
 
 ---
 
-## CI y deploy (`.github/workflows/ci.yml`, `deploy-homeserver.yml`)
+## CI (`.github/workflows/ci.yml`)
 
 - **`ci.yml` (`verify`):** corre `pnpm lint`, `pnpm typecheck` y `pnpm test` en `ubuntu-latest` en pushes a `main` y PRs. Cambios exclusivos en `**.md`, `docs/**`, `.env.example` o `LICENSE` no disparan el workflow.
-- **`deploy-homeserver.yml`:** corre sólo en `push` a `main` (nunca en PRs) sobre el self-hosted runner `homeserver`. Compila la imagen localmente con BuildKit (`SKIP_TYPECHECK=1`, caché persistente de `pnpm` y `.next/cache`) y actualiza el servicio mediante `/usr/local/sbin/mispesitos-update --from-dir`.
 - No corre `pnpm test:db` (requeriría levantar un servicio `postgres` con los roles).
