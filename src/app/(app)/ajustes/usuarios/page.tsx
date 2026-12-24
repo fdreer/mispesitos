@@ -1,6 +1,7 @@
 import { Suspense } from "react"
 import { Lock, Mail } from "lucide-react"
 
+import { isGoogleOAuthEnabled } from "@/auth"
 import { InviteForm, RevokeInvitationButton, UserAccessButton } from "@/components/access-manager"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -150,7 +151,7 @@ export default async function UsuariosPage() {
           <CardTitle className="text-base">Invitar a alguien</CardTitle>
         </CardHeader>
         <CardContent>
-          <InviteForm />
+          <InviteForm googleEnabled={isGoogleOAuthEnabled()} />
         </CardContent>
       </Card>
 

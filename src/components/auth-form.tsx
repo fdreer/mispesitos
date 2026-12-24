@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { signIn, signUp } from "@/auth-client"
+import { GoogleAuthButton } from "@/components/google-auth-button"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -12,10 +13,12 @@ export function AuthForm({
   mode,
   fixedEmail,
   submitLabel,
+  googleEnabled = false,
 }: {
   mode: "login" | "registro"
   fixedEmail?: string
   submitLabel?: string
+  googleEnabled?: boolean
 }) {
   const router = useRouter()
   const [name, setName] = useState("")
@@ -23,6 +26,9 @@ export function AuthForm({
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [googlePending, setGooglePending] = useState(false)
+
+  const busy = pending || googlePending
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -46,11 +52,36 @@ export function AuthForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <div className="space-y-4">
+      {googleEnabled && (
+        <>
+          <GoogleAuthButton
+            errorCallbackURL={mode === "registro" ? "/registro" : "/login"}
+            loginHint={fixedEmail}
+            disabled={pending}
+            onPendingChange={setGooglePending}
+          />
+          <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden>
+            <span className="h-px flex-1 bg-border" />
+            <span>o con tu correo</span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
+        </>
+      )}
+
+      <form onSubmit={onSubmit} className="space-y-4">
         {mode === "registro" && (
           <div className="space-y-2">
             <Label htmlFor="name">Nombre</Label>
-            <Input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required className="h-10" />
+            <Input
+              id="name"
+              autoComplete="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              disabled={googlePending}
+              required
+              className="h-10"
+            />
           </div>
         )}
 
@@ -64,6 +95,7 @@ export function AuthForm({
             onChange={(e) => setEmail(e.target.value)}
             readOnly={Boolean(fixedEmail)}
             aria-readonly={fixedEmail ? true : undefined}
+            disabled={googlePending}
             required
             className="h-10 read-only:opacity-70"
           />
@@ -78,6 +110,7 @@ export function AuthForm({
             minLength={8}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            disabled={googlePending}
             required
             className="h-10"
           />
@@ -89,9 +122,10 @@ export function AuthForm({
           </p>
         )}
 
-        <Button type="submit" className="mt-2 h-10 w-full" disabled={pending}>
+        <Button type="submit" className="mt-2 h-10 w-full" disabled={busy}>
           {pending ? "Un segundo…" : (submitLabel ?? (mode === "registro" ? "Crear cuenta" : "Entrar"))}
         </Button>
       </form>
+    </div>
   )
 }

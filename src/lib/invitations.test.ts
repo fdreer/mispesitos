@@ -77,10 +77,20 @@ describe("authErrorMessage", () => {
     expect(authErrorMessage(undefined)).toBeNull()
   })
 
-  it("traduce los códigos propios", () => {
+  it("traduce los códigos propios y los de OAuth", () => {
     expect(authErrorMessage("SIGNUP_CLOSED")).toBe(SIGNUP_CLOSED_MESSAGE)
+    expect(authErrorMessage("signup_closed")).toBe(SIGNUP_CLOSED_MESSAGE)
     expect(authErrorMessage("INVITE_INVALID")).toBe(INVITE_INVALID_MESSAGE)
     expect(authErrorMessage("ACCESS_DISABLED")).toBe(ACCESS_DISABLED_MESSAGE)
+    expect(authErrorMessage("access_denied")).toBe("Cancelaste el ingreso con Google.")
+    expect(authErrorMessage("account_not_linked")).toBe(
+      "Ya existe una cuenta con ese correo que no pudimos vincular.",
+    )
+    expect(authErrorMessage("unable_to_link_account")).toBe(
+      "Ya existe una cuenta con ese correo que no pudimos vincular.",
+    )
+    expect(authErrorMessage("state_mismatch")).toBe("La sesión de ingreso venció. Probá de nuevo.")
+    expect(authErrorMessage("state_not_found")).toBe("La sesión de ingreso venció. Probá de nuevo.")
   })
 
   it("reconoce el mensaje con los espacios cambiados por guiones bajos", () => {

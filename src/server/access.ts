@@ -2,7 +2,7 @@ import "server-only"
 
 import { cache } from "react"
 
-import { and, asc, desc, eq, gt, isNull, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
 
 import { db } from "@/db/client"
 import { invitation, session, user } from "@/db/schema"
@@ -32,7 +32,10 @@ export async function findUsableInvitation(token: string) {
   return row ?? null
 }
 
-export async function claimInvitation(token: string, email: string): Promise<Date | null> {
+export async function claimInvitation(
+  token: string,
+  email: string,
+): Promise<{ id: string; claimedAt: Date } | null> {
   const claimedAt = new Date()
   const rows = await db
     .update(invitation)
@@ -44,7 +47,48 @@ export async function claimInvitation(token: string, email: string): Promise<Dat
       ),
     )
     .returning({ id: invitation.id })
-  return rows.length === 1 ? claimedAt : null
+  return rows.length === 1 ? { id: rows[0].id, claimedAt } : null
+}
+
+/**
+ * Reclama atómicamente la invitación vigente más reciente asignada a un correo
+ * específico (`email IS NOT NULL`). Pensado sólo para callbacks OAuth con
+ * correo verificado (p. ej. Google); nunca debe usarse en altas con contraseña.
+ */
+export async function claimInvitationByEmail(
+  email: string,
+): Promise<{ id: string; claimedAt: Date } | null> {
+  const claimedAt = new Date()
+  const candidate = db
+    .select({ id: invitation.id })
+    .from(invitation)
+    .where(
+      and(
+        isNotNull(invitation.email),
+        sql`lower(${invitation.email}) = lower(${email})`,
+        isNull(invitation.usedAt),
+        isNull(invitation.revokedAt),
+        gt(invitation.expiresAt, claimedAt),
+      ),
+    )
+    .orderBy(desc(invitation.createdAt))
+    .limit(1)
+
+  const rows = await db
+    .update(invitation)
+    .set({ usedAt: claimedAt })
+    .where(
+      and(
+        inArray(invitation.id, candidate),
+        isNotNull(invitation.email),
+        sql`lower(${invitation.email}) = lower(${email})`,
+        isNull(invitation.usedAt),
+        isNull(invitation.revokedAt),
+        gt(invitation.expiresAt, claimedAt),
+      ),
+    )
+    .returning({ id: invitation.id })
+  return rows.length === 1 ? { id: rows[0].id, claimedAt } : null
 }
 
 /**
@@ -52,13 +96,13 @@ export async function claimInvitation(token: string, email: string): Promise<Dat
  * Condiciona por `usedAt = claimedAt` y `usedBy IS NULL` para no interferir
  * con otros requests ni revertir un alta completada.
  */
-export async function releaseInvitationClaim(token: string, claimedAt: Date): Promise<void> {
+export async function releaseInvitationClaim(invitationId: string, claimedAt: Date): Promise<void> {
   await db
     .update(invitation)
     .set({ usedAt: null })
     .where(
       and(
-        eq(invitation.tokenHash, hashInviteToken(token)),
+        eq(invitation.id, invitationId),
         eq(invitation.usedAt, claimedAt),
         isNull(invitation.usedBy),
       ),
@@ -66,11 +110,11 @@ export async function releaseInvitationClaim(token: string, claimedAt: Date): Pr
 }
 
 /** Después del alta: deja registrado quién usó la invitación. */
-export async function recordInvitationUser(token: string, userId: string): Promise<void> {
+export async function recordInvitationUser(invitationId: string, userId: string): Promise<void> {
   await db
     .update(invitation)
     .set({ usedBy: userId })
-    .where(and(eq(invitation.tokenHash, hashInviteToken(token)), isNull(invitation.usedBy)))
+    .where(and(eq(invitation.id, invitationId), isNull(invitation.usedBy)))
 }
 
 export async function isUserDisabled(userId: string): Promise<boolean> {

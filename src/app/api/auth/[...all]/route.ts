@@ -6,13 +6,20 @@ import { runWithInviteClaimContext } from "@/server/invite-claim-context"
 
 const handlers = toNextJsHandler(auth)
 
-export const GET = handlers.GET
+export async function GET(request: Request): Promise<Response> {
+  return runWithInviteClaimContext(
+    () => handlers.GET(request),
+    async ({ invitationId, claimedAt }) => {
+      await releaseInvitationClaim(invitationId, claimedAt)
+    },
+  )
+}
 
 export async function POST(request: Request): Promise<Response> {
   return runWithInviteClaimContext(
     () => handlers.POST(request),
-    async ({ token, claimedAt }) => {
-      await releaseInvitationClaim(token, claimedAt)
+    async ({ invitationId, claimedAt }) => {
+      await releaseInvitationClaim(invitationId, claimedAt)
     },
   )
 }

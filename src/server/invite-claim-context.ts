@@ -3,7 +3,7 @@ import "server-only"
 import { AsyncLocalStorage } from "node:async_hooks"
 
 export type PendingInviteClaim = {
-  token: string
+  invitationId: string
   claimedAt: Date
 }
 
@@ -43,9 +43,17 @@ export async function runWithInviteClaimContext<T>(
   })
 }
 
-export function trackPendingInviteClaim(token: string, claimedAt: Date): void {
+export function trackPendingInviteClaim(invitationId: string, claimedAt: Date): void {
   const store = storage.getStore()
-  if (store) store.claim = { token, claimedAt }
+  if (store) store.claim = { invitationId, claimedAt }
+}
+
+export function consumePendingInviteClaim(): PendingInviteClaim | undefined {
+  const store = storage.getStore()
+  if (!store?.claim) return undefined
+  const pending = store.claim
+  store.claim = undefined
+  return pending
 }
 
 export function clearPendingInviteClaim(): void {

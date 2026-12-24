@@ -26,7 +26,7 @@ import {
   setUserAccess,
 } from "@/server/actions/access"
 
-export function InviteForm() {
+export function InviteForm({ googleEnabled = false }: { googleEnabled?: boolean }) {
   const [state, action, pending] = useActionState(createInvitation, null)
   const [copied, setCopied] = useState(false)
 
@@ -66,7 +66,9 @@ export function InviteForm() {
           </Button>
         </div>
         <p id="invite-email-hint" className="text-muted-foreground text-xs">
-          Si ponés un correo, solo esa persona puede usarla. Vence en 7 días y sirve para una sola cuenta.
+          {googleEnabled
+            ? "Si ponés un correo, solo esa persona puede usarla: con el link o entrando directo con Google usando ese correo. Vence en 7 días y sirve para una sola cuenta."
+            : "Si ponés un correo, solo esa persona puede usarla. Vence en 7 días y sirve para una sola cuenta."}
         </p>
         {emailError && <p className="text-destructive text-xs">{emailError}</p>}
         {state && !state.ok && !emailError && (

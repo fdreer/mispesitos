@@ -10,6 +10,7 @@ import { API_TOKENS_PER_USER_MAX } from "@/lib/api-tokens"
 import { hashInviteToken } from "@/lib/invitations"
 import {
   claimInvitation,
+  claimInvitationByEmail,
   findUsableInvitation,
   isUserDisabled,
   recordInvitationUser,
@@ -153,33 +154,107 @@ describe("invitaciones (access actions + claim/release)", () => {
     expect(await claimInvitation(token, "otro@example.com")).toBeNull()
 
     // El correo esperado sí (case-insensitive). Un segundo reclamo simultáneo falla.
-    const claimedAt = await claimInvitation(token, "NUEVO@example.com")
-    expect(claimedAt).toBeInstanceOf(Date)
+    const claim1 = await claimInvitation(token, "NUEVO@example.com")
+    expect(claim1).not.toBeNull()
+    expect(claim1?.claimedAt).toBeInstanceOf(Date)
     expect(await claimInvitation(token, "nuevo@example.com")).toBeNull()
 
     // Un `claimedAt` incorrecto NO revierte el reclamo.
-    await releaseInvitationClaim(token, new Date(claimedAt!.getTime() - 1000))
+    await releaseInvitationClaim(claim1!.id, new Date(claim1!.claimedAt.getTime() - 1000))
     expect(await findUsableInvitation(token)).toBeNull()
 
     // El `claimedAt` exacto con `usedBy IS NULL` SÍ revierte y vuelve a dejarla usable.
-    await releaseInvitationClaim(token, claimedAt!)
+    await releaseInvitationClaim(claim1!.id, claim1!.claimedAt)
     expect(await findUsableInvitation(token)).not.toBeNull()
 
     // Reclamamos de nuevo y completamos el alta (`usedBy` seteado).
-    const claimedAt2 = await claimInvitation(token, "nuevo@example.com")
-    expect(claimedAt2).toBeInstanceOf(Date)
-    await recordInvitationUser(token, MEMBER_1)
+    const claim2 = await claimInvitation(token, "nuevo@example.com")
+    expect(claim2).not.toBeNull()
+    await recordInvitationUser(claim2!.id, MEMBER_1)
 
     // Una vez registrada `usedBy`, `releaseInvitationClaim` NO puede revertirla ni se puede revocar.
-    await releaseInvitationClaim(token, claimedAt2!)
+    await releaseInvitationClaim(claim2!.id, claim2!.claimedAt)
     expect(await findUsableInvitation(token)).toBeNull()
 
     const [fila] = await db
       .select()
       .from(invitation)
       .where(eq(invitation.tokenHash, hashInviteToken(token)))
+    expect(fila.id).toBe(claim2!.id)
     expect(fila.usedBy).toBe(MEMBER_1)
     expect(await revokeInvitation(fila.id)).toMatchObject({ ok: false })
+  })
+
+  it("claimInvitationByEmail reclama la invitación vigente más reciente con correo fijo e ignora abiertas, vencidas, revocadas o usadas", async () => {
+    comoUsuario(ADMIN_1)
+    const email = "oauth-invitado@example.com"
+
+    // Una invitación abierta (email NULL) nunca se reclama por correo.
+    const abiertaRes = await createInvitation(null, formulario({ email: "" }))
+    expect(abiertaRes.ok).toBe(true)
+    expect(await claimInvitationByEmail(email)).toBeNull()
+
+    // Dos invitaciones para el mismo correo: debe reclamar la más reciente.
+    const viejaId = randomUUID()
+    const nuevaId = randomUUID()
+    const vencidaId = randomUUID()
+    const revocadaId = randomUUID()
+    const ahora = Date.now()
+    await db.insert(invitation).values([
+      {
+        id: vencidaId,
+        tokenHash: hashInviteToken(`vencida-${vencidaId}`),
+        email,
+        createdBy: ADMIN_1,
+        createdAt: new Date(ahora - 5000),
+        expiresAt: new Date(ahora - 1000),
+      },
+      {
+        id: viejaId,
+        tokenHash: hashInviteToken(`vieja-${viejaId}`),
+        email,
+        createdBy: ADMIN_1,
+        createdAt: new Date(ahora - 3000),
+        expiresAt: new Date(ahora + 60_000),
+      },
+      {
+        id: nuevaId,
+        tokenHash: hashInviteToken(`nueva-${nuevaId}`),
+        email,
+        createdBy: ADMIN_1,
+        createdAt: new Date(ahora - 1000),
+        expiresAt: new Date(ahora + 60_000),
+      },
+      {
+        id: revocadaId,
+        tokenHash: hashInviteToken(`revocada-${revocadaId}`),
+        email,
+        createdBy: ADMIN_1,
+        createdAt: new Date(ahora),
+        expiresAt: new Date(ahora + 60_000),
+        revokedAt: new Date(ahora),
+      },
+    ])
+
+    const claim = await claimInvitationByEmail("OAUTH-INVITADO@example.com")
+    expect(claim?.id).toBe(nuevaId)
+    expect(claim?.claimedAt).toBeInstanceOf(Date)
+
+    // Rollback por invitationId funciona también para reclamos por correo.
+    await releaseInvitationClaim(claim!.id, claim!.claimedAt)
+    const claim2 = await claimInvitationByEmail(email)
+    expect(claim2?.id).toBe(nuevaId)
+
+    // Al registrar al usuario queda marcada como usada y no se puede revertir.
+    await recordInvitationUser(claim2!.id, MEMBER_2)
+    await releaseInvitationClaim(claim2!.id, claim2!.claimedAt)
+    const [filaNueva] = await db.select().from(invitation).where(eq(invitation.id, nuevaId))
+    expect(filaNueva.usedBy).toBe(MEMBER_2)
+    expect(filaNueva.usedAt).not.toBeNull()
+
+    // La invitación vieja sigue pendiente y ahora se reclama en un segundo llamado.
+    const claimVieja = await claimInvitationByEmail(email)
+    expect(claimVieja?.id).toBe(viejaId)
   })
 })
 

@@ -2,6 +2,7 @@ import Link from "next/link"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 
+import { isGoogleOAuthEnabled } from "@/auth"
 import { AuthCard, AuthNotice } from "@/components/auth-card"
 import { AuthForm } from "@/components/auth-form"
 import { INVITE_COOKIE, INVITE_INVALID_MESSAGE, authErrorMessage } from "@/lib/invitations"
@@ -28,6 +29,8 @@ export default async function RegistroPage({ searchParams }: Props) {
   const errorParam = typeof params.error === "string" ? params.error : undefined
   const error = authErrorMessage(errorParam)
 
+  const googleEnabled = isGoogleOAuthEnabled()
+
   if (!(await hasAnyUser())) {
     return (
       <AuthCard
@@ -35,7 +38,11 @@ export default async function RegistroPage({ searchParams }: Props) {
         description="Sos la primera persona en esta instalación. Después vas a poder invitar a quien quieras."
       >
         {error && <AuthNotice>{error}</AuthNotice>}
-        <AuthForm mode="registro" submitLabel="Crear cuenta de administrador" />
+        <AuthForm
+          mode="registro"
+          submitLabel="Crear cuenta de administrador"
+          googleEnabled={googleEnabled}
+        />
       </AuthCard>
     )
   }
@@ -47,7 +54,11 @@ export default async function RegistroPage({ searchParams }: Props) {
     return (
       <AuthCard title="Crear cuenta" description="Te invitaron a Mis Pesitos. Tus finanzas son solo tuyas.">
         {error && <AuthNotice>{error}</AuthNotice>}
-        <AuthForm mode="registro" fixedEmail={inv.email ?? undefined} />
+        <AuthForm
+          mode="registro"
+          fixedEmail={inv.email ?? undefined}
+          googleEnabled={googleEnabled}
+        />
         {loginLink}
       </AuthCard>
     )

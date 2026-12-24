@@ -52,6 +52,11 @@ export const AUTH_ERROR_CODES = {
   SIGNUP_CLOSED: SIGNUP_CLOSED_MESSAGE,
   INVITE_INVALID: INVITE_INVALID_MESSAGE,
   ACCESS_DISABLED: ACCESS_DISABLED_MESSAGE,
+  access_denied: "Cancelaste el ingreso con Google.",
+  account_not_linked: "Ya existe una cuenta con ese correo que no pudimos vincular.",
+  unable_to_link_account: "Ya existe una cuenta con ese correo que no pudimos vincular.",
+  state_mismatch: "La sesión de ingreso venció. Probá de nuevo.",
+  state_not_found: "La sesión de ingreso venció. Probá de nuevo.",
 } as const
 
 export type AuthErrorCode = keyof typeof AUTH_ERROR_CODES
@@ -61,6 +66,10 @@ const GENERIC_AUTH_ERROR = "No pudimos completar el ingreso. Probá de nuevo."
 export function authErrorMessage(param: string | undefined): string | null {
   if (!param) return null
   if (param in AUTH_ERROR_CODES) return AUTH_ERROR_CODES[param as AuthErrorCode]
+  const lower = param.toLowerCase()
+  if (lower in AUTH_ERROR_CODES) return AUTH_ERROR_CODES[lower as AuthErrorCode]
+  const upper = param.toUpperCase()
+  if (upper in AUTH_ERROR_CODES) return AUTH_ERROR_CODES[upper as AuthErrorCode]
   const asText = param.replaceAll("_", " ")
   const known = Object.values(AUTH_ERROR_CODES).find((m) => m === asText)
   return known ?? GENERIC_AUTH_ERROR

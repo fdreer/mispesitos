@@ -109,6 +109,8 @@ services:
       # Si BETTER_AUTH_SECRET queda vacía, se genera en /app/data/auth-secret.
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     volumes:
       - appdata:/app/data
       - secrets:/secrets:ro

@@ -15,13 +15,14 @@ import {
 } from "@/lib/invitations"
 import {
   claimInvitation,
+  claimInvitationByEmail,
   hasAnyUser,
   isUserDisabled,
   recordInvitationUser,
 } from "@/server/access"
 import { SESSION_COOKIE_CACHE_MAX_AGE_SEC } from "@/server/disabled-users"
 import {
-  clearPendingInviteClaim,
+  consumePendingInviteClaim,
   trackPendingInviteClaim,
 } from "@/server/invite-claim-context"
 
@@ -30,11 +31,47 @@ const trustedOrigins = (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? "")
   .map((s) => s.trim())
   .filter(Boolean)
 
+function getGoogleOAuthConfig(): { clientId: string; clientSecret: string } | null {
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim()
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim()
+  if (!clientId || !clientSecret) return null
+  return { clientId, clientSecret }
+}
+
+export function isGoogleOAuthEnabled(): boolean {
+  return getGoogleOAuthConfig() !== null
+}
+
+const googleOAuth = getGoogleOAuthConfig()
+
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema }),
   ...(trustedOrigins.length > 0 ? { trustedOrigins } : {}),
   emailAndPassword: {
     enabled: true,
+  },
+  ...(googleOAuth
+    ? {
+        socialProviders: {
+          google: {
+            clientId: googleOAuth.clientId,
+            clientSecret: googleOAuth.clientSecret,
+            prompt: "select_account",
+          },
+        },
+      }
+    : {}),
+  account: {
+    accountLinking: {
+      enabled: true,
+      trustedProviders: ["google"],
+      // Instalación privada con registro cerrado por invitación; los usuarios
+      // creados con email/contraseña tienen emailVerified = false.
+      requireLocalEmailVerified: false,
+      // Al vincular Google a una cuenta existente, copia nombre y foto de
+      // perfil sin pisar el correo ni sobrescribir cambios en logins futuros.
+      updateUserInfoOnLink: true,
+    },
   },
   rateLimit: {
     enabled: process.env.NODE_ENV === "production",
@@ -43,6 +80,7 @@ export const auth = betterAuth({
     customRules: {
       "/sign-in/email": { window: 60, max: 10 },
       "/sign-up/email": { window: 60, max: 10 },
+      "/sign-in/social": { window: 60, max: 20 },
     },
   },
   advanced: {
@@ -79,28 +117,41 @@ export const auth = betterAuth({
           }
 
           const token = ctx?.getCookie(INVITE_COOKIE)
-          if (!token) {
-            throw new APIError("FORBIDDEN", { code: "SIGNUP_CLOSED", message: SIGNUP_CLOSED_MESSAGE })
+          if (token) {
+            const claim = await claimInvitation(token, newUser.email)
+            if (!claim) {
+              throw new APIError("FORBIDDEN", { code: "INVITE_INVALID", message: INVITE_INVALID_MESSAGE })
+            }
+            trackPendingInviteClaim(claim.id, claim.claimedAt)
+            return { data: { ...newUser, role: "member" } }
           }
-          const claimedAt = await claimInvitation(token, newUser.email)
-          if (!claimedAt) {
-            throw new APIError("FORBIDDEN", { code: "INVITE_INVALID", message: INVITE_INVALID_MESSAGE })
+
+          const isVerifiedOAuthCallback =
+            Boolean(newUser.emailVerified) && ctx?.path === "/callback/:id"
+          if (isVerifiedOAuthCallback) {
+            const claim = await claimInvitationByEmail(newUser.email)
+            if (claim) {
+              trackPendingInviteClaim(claim.id, claim.claimedAt)
+              return { data: { ...newUser, role: "member" } }
+            }
           }
-          trackPendingInviteClaim(token, claimedAt)
-          return { data: { ...newUser, role: "member" } }
+
+          throw new APIError("FORBIDDEN", { code: "SIGNUP_CLOSED", message: SIGNUP_CLOSED_MESSAGE })
         },
         after: async (createdUser, ctx) => {
-          const token = ctx?.getCookie(INVITE_COOKIE)
-          if (!token) return
-          await recordInvitationUser(token, createdUser.id)
-          clearPendingInviteClaim()
-          ctx?.setCookie(INVITE_COOKIE, "", {
-            httpOnly: true,
-            sameSite: "lax",
-            secure: (process.env.BETTER_AUTH_URL ?? "").startsWith("https://"),
-            path: "/",
-            maxAge: 0,
-          })
+          const pending = consumePendingInviteClaim()
+          if (pending) {
+            await recordInvitationUser(pending.invitationId, createdUser.id)
+          }
+          if (ctx?.getCookie(INVITE_COOKIE)) {
+            ctx.setCookie(INVITE_COOKIE, "", {
+              httpOnly: true,
+              sameSite: "lax",
+              secure: (process.env.BETTER_AUTH_URL ?? "").startsWith("https://"),
+              path: "/",
+              maxAge: 0,
+            })
+          }
         },
       },
     },

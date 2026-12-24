@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
 
+import { isGoogleOAuthEnabled } from "@/auth"
 import { AuthCard, AuthNotice } from "@/components/auth-card"
 import { AuthForm } from "@/components/auth-form"
 import { authErrorMessage } from "@/lib/invitations"
@@ -16,11 +17,12 @@ export default async function LoginPage({ searchParams }: Props) {
 
   const params = await searchParams
   const error = authErrorMessage(typeof params.error === "string" ? params.error : undefined)
+  const googleEnabled = isGoogleOAuthEnabled()
 
   return (
     <AuthCard title="Entrar a Mis Pesitos" description="Tus finanzas, ordenadas.">
       {error && <AuthNotice>{error}</AuthNotice>}
-      <AuthForm mode="login" />
+      <AuthForm mode="login" googleEnabled={googleEnabled} />
     </AuthCard>
   )
 }
