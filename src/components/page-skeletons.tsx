@@ -374,3 +374,35 @@ export function OnboardingSkeleton() {
     </main>
   )
 }
+
+export function PrivacidadSkeleton() {
+  return (
+    <main
+      className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center px-4 py-8 sm:py-12"
+      aria-busy="true"
+      aria-live="polite"
+    >
+      <div className="mb-4">
+        <Skeleton className="h-5 w-44 rounded" />
+      </div>
+      <div className="w-full rounded-xl border border-border/80 bg-card shadow-hairline">
+        <div className="flex items-center gap-3 px-6 pt-8 pb-2 sm:px-8">
+          <Skeleton className="size-9 shrink-0 rounded-lg" />
+          <div className="space-y-1.5">
+            <Skeleton className="h-7 w-52 rounded" />
+            <Skeleton className="h-4 w-72 max-w-full rounded" />
+          </div>
+        </div>
+        <div className="space-y-6 px-6 pt-4 pb-8 sm:px-8">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="space-y-2">
+              <Skeleton className="h-5 w-48 rounded" />
+              <Skeleton className="h-4 w-full rounded" />
+              <Skeleton className="h-4 w-5/6 rounded" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </main>
+  )
+}
