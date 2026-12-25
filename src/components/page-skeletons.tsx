@@ -299,26 +299,26 @@ export function AjustesSkeleton() {
 export function LoginSkeleton() {
   return (
     <main
-      className="mx-auto flex min-h-dvh max-w-md items-center justify-center px-4 py-8"
+      className="mx-auto flex min-h-dvh w-full max-w-[420px] items-center justify-center px-4 py-8"
       aria-busy="true"
       aria-live="polite"
     >
       <div className="w-full rounded-xl border border-border/80 bg-card shadow-hairline">
-        <div className="flex flex-col items-center gap-3 px-6 pt-8 pb-5 text-center sm:px-8">
-          <Skeleton className="size-12 rounded-xl" />
+        <div className="flex flex-col items-center gap-3.5 px-6 pt-7 pb-5 text-center sm:px-8">
+          <Skeleton className="size-10 rounded-xl" />
           <div className="flex w-full flex-col items-center gap-1.5">
-            <Skeleton className="h-7 w-48 rounded" />
+            <Skeleton className="h-6 w-48 rounded" />
             <Skeleton className="h-4 w-36 rounded" />
           </div>
         </div>
-        <div className="space-y-4 px-6 pb-8 sm:px-8">
+        <div className="space-y-4 px-6 pb-7 sm:px-8">
           {[0, 1].map((i) => (
-            <div key={i} className="space-y-2">
-              <Skeleton className="h-4 w-20 rounded" />
+            <div key={i} className="space-y-1.5">
+              <Skeleton className="h-3.5 w-20 rounded" />
               <Skeleton className="h-10 w-full rounded-lg" />
             </div>
           ))}
-          <Skeleton className="h-10 w-full rounded-lg" />
+          <Skeleton className="mt-1 h-10 w-full rounded-full" />
         </div>
       </div>
     </main>
@@ -328,26 +328,26 @@ export function LoginSkeleton() {
 export function RegistroSkeleton() {
   return (
     <main
-      className="mx-auto flex min-h-dvh max-w-md items-center justify-center px-4 py-8"
+      className="mx-auto flex min-h-dvh w-full max-w-[420px] items-center justify-center px-4 py-8"
       aria-busy="true"
       aria-live="polite"
     >
       <div className="w-full rounded-xl border border-border/80 bg-card shadow-hairline">
-        <div className="flex flex-col items-center gap-3 px-6 pt-8 pb-5 text-center sm:px-8">
-          <Skeleton className="size-12 rounded-xl" />
+        <div className="flex flex-col items-center gap-3.5 px-6 pt-7 pb-5 text-center sm:px-8">
+          <Skeleton className="size-10 rounded-xl" />
           <div className="flex w-full flex-col items-center gap-1.5">
-            <Skeleton className="h-7 w-44 rounded" />
+            <Skeleton className="h-6 w-44 rounded" />
             <Skeleton className="h-4 w-60 max-w-full rounded" />
           </div>
         </div>
-        <div className="space-y-4 px-6 pb-8 sm:px-8">
+        <div className="space-y-4 px-6 pb-7 sm:px-8">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="space-y-2">
-              <Skeleton className="h-4 w-24 rounded" />
+            <div key={i} className="space-y-1.5">
+              <Skeleton className="h-3.5 w-24 rounded" />
               <Skeleton className="h-10 w-full rounded-lg" />
             </div>
           ))}
-          <Skeleton className="h-10 w-full rounded-lg" />
+          <Skeleton className="mt-1 h-10 w-full rounded-full" />
           <div className="flex justify-center pt-1">
             <Skeleton className="h-4 w-40 rounded" />
           </div>

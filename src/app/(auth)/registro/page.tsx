@@ -5,7 +5,9 @@ import { redirect } from "next/navigation"
 import { isGoogleOAuthEnabled } from "@/auth"
 import { AuthCard, AuthNotice } from "@/components/auth-card"
 import { AuthForm } from "@/components/auth-form"
+import { buttonVariants } from "@/components/ui/button"
 import { INVITE_COOKIE, INVITE_INVALID_MESSAGE, authErrorMessage } from "@/lib/invitations"
+import { cn } from "@/lib/utils"
 import { findUsableInvitation, hasAnyUser } from "@/server/access"
 import { getOptionalUser } from "@/server/session"
 
@@ -14,9 +16,12 @@ type Props = {
 }
 
 const loginLink = (
-  <p className="text-muted-foreground text-center text-sm">
+  <p className="pt-1 text-center text-sm text-fog">
     ¿Ya tenés cuenta?{" "}
-    <Link href="/login" className="cursor-pointer font-medium text-primary underline underline-offset-4 transition-colors hover:text-primary/80">
+    <Link
+      href="/login"
+      className="cursor-pointer font-medium text-acid-lime underline underline-offset-4 transition-colors hover:opacity-80 dark:text-primary"
+    >
       Entrá
     </Link>
   </p>
@@ -69,7 +74,9 @@ export default async function RegistroPage({ searchParams }: Props) {
   return (
     <AuthCard title="Instalación privada" description="Para crear una cuenta necesitás una invitación de quien administra esta instalación.">
       {(error || invalid) && <AuthNotice>{error ?? INVITE_INVALID_MESSAGE}</AuthNotice>}
-      {loginLink}
+      <Link href="/login" className={cn(buttonVariants({ variant: "default" }), "h-10 w-full")}>
+        Ir a iniciar sesión
+      </Link>
     </AuthCard>
   )
 }

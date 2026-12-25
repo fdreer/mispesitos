@@ -1,9 +1,11 @@
 "use client"
 
 import { useState } from "react"
+import { AlertCircle } from "lucide-react"
 
 import { signIn } from "@/auth-client"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 
 function GoogleIcon({ className }: { className?: string }) {
   return (
@@ -77,17 +79,30 @@ export function GoogleAuthButton({
       <Button
         type="button"
         variant="outline"
-        className="h-10 w-full gap-2.5 text-paper"
+        className="h-10 w-full gap-2.5 rounded-lg border border-border bg-foreground/[0.03] text-sm font-medium text-paper transition-colors hover:border-smoke hover:bg-foreground/[0.06]"
         onClick={onClick}
         disabled={pending || disabled}
       >
-        <GoogleIcon className="size-4 shrink-0" />
-        {pending ? "Redirigiendo a Google…" : "Continuar con Google"}
+        {pending ? (
+          <>
+            <Spinner className="size-4 text-mist" aria-hidden="true" />
+            Redirigiendo a Google…
+          </>
+        ) : (
+          <>
+            <GoogleIcon className="size-4 shrink-0" />
+            Continuar con Google
+          </>
+        )}
       </Button>
       {error && (
-        <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
-        </p>
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>{error}</p>
+        </div>
       )}
     </div>
   )
