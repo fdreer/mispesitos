@@ -9,9 +9,18 @@ import { invitation, session, user } from "@/db/schema"
 import { generateInviteToken, hashInviteToken, inviteExpiry } from "@/lib/invitations"
 import { clearUserDisabled, markUserDisabled } from "@/server/disabled-users"
 
+let hasAnyUserCached = false
+
+export function resetHasAnyUserCache(): void {
+  hasAnyUserCached = false
+}
+
 export async function hasAnyUser(): Promise<boolean> {
+  if (hasAnyUserCached) return true
   const rows = await db.execute(sql`SELECT EXISTS (SELECT 1 FROM "user") AS "exists"`)
-  return Boolean((rows[0] as { exists: boolean } | undefined)?.exists)
+  const exists = Boolean((rows[0] as { exists: boolean } | undefined)?.exists)
+  if (exists) hasAnyUserCached = true
+  return exists
 }
 
 function validInvitationWhere(tokenHash: string, now: Date) {

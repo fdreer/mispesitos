@@ -9,8 +9,8 @@ import {
 import { logDbError } from "@/lib/log-db-error"
 import { resolveApiToken, type ApiTokenOwner } from "@/server/api-tokens"
 import { getClientIp } from "@/server/client-ip"
+import { consumeDbRateLimit } from "@/server/db-rate-limit"
 import {
-  createRateLimiter,
   MCP_PREAUTH_IP_RATE_LIMIT,
   MCP_RATE_LIMIT,
 } from "@/server/mcp/rate-limit"
@@ -20,18 +20,16 @@ import { buildMcpServer } from "@/server/mcp/server"
  * Servidor MCP (Streamable HTTP, sin estado) para que un agente de IA cargue
  * ingresos y egresos. Se autentica con un token personal creado en Ajustes:
  * `Authorization: Bearer mp_...`. Cada request valida Host/Origin, aplica un
- * límite pre-autenticación por IP, resuelve el token, aplica el límite por
- * token, arma un servidor para ese usuario y lo descarta; las consultas corren
- * en `withUser(userId)`, así que la RLS aísla los datos igual que en la app.
+ * límite pre-autenticación por IP en Postgres, resuelve el token, aplica el
+ * límite por token en Postgres, arma un servidor para ese usuario y lo
+ * descarta; las consultas corren en `withUser(userId)`, así que la RLS aísla
+ * los datos igual que en la app.
  */
 
 export const dynamic = "force-dynamic"
 
 const MAX_REQUEST_BODY_BYTES = 256 * 1024
 const NO_STORE = { "Cache-Control": "no-store" } as const
-
-const preAuthIpLimit = createRateLimiter(MCP_PREAUTH_IP_RATE_LIMIT)
-const rateLimit = createRateLimiter(MCP_RATE_LIMIT)
 
 function parseHostname(raw: string): string | null {
   try {
@@ -95,12 +93,20 @@ async function handle(request: Request): Promise<Response> {
     return rejected
   }
 
-  const ipLimit = preAuthIpLimit(getClientIp(request))
-  if (!ipLimit.ok) {
-    return rateLimited(
-      `Demasiados pedidos desde esta IP: esperá ${ipLimit.retryAfterSec} s.`,
-      ipLimit.retryAfterSec,
-    )
+  try {
+    const ipLimit = await consumeDbRateLimit({
+      key: `mcp:ip:${getClientIp(request)}`,
+      ...MCP_PREAUTH_IP_RATE_LIMIT,
+    })
+    if (!ipLimit.ok) {
+      return rateLimited(
+        `Demasiados pedidos desde esta IP: esperá ${ipLimit.retryAfterSec} s.`,
+        ipLimit.retryAfterSec,
+      )
+    }
+  } catch (error) {
+    logDbError("mcp.rate-limit.ip", error)
+    return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE })
   }
 
   const header = request.headers.get("authorization") ?? ""
@@ -120,12 +126,20 @@ async function handle(request: Request): Promise<Response> {
   }
   if (!owner) return unauthorized("Token inválido, vencido o revocado.")
 
-  const limit = rateLimit(owner.tokenId)
-  if (!limit.ok) {
-    return rateLimited(
-      `Demasiados pedidos con este token: esperá ${limit.retryAfterSec} s.`,
-      limit.retryAfterSec,
-    )
+  try {
+    const limit = await consumeDbRateLimit({
+      key: `mcp:token:${owner.tokenId}`,
+      ...MCP_RATE_LIMIT,
+    })
+    if (!limit.ok) {
+      return rateLimited(
+        `Demasiados pedidos con este token: esperá ${limit.retryAfterSec} s.`,
+        limit.retryAfterSec,
+      )
+    }
+  } catch (error) {
+    logDbError("mcp.rate-limit.token", error)
+    return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE })
   }
 
   const caller = owner

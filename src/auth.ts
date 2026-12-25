@@ -20,6 +20,7 @@ import {
   isUserDisabled,
   recordInvitationUser,
 } from "@/server/access"
+import { CLIENT_IP_HEADERS } from "@/server/client-ip"
 import { SESSION_COOKIE_CACHE_MAX_AGE_SEC } from "@/server/disabled-users"
 import {
   consumePendingInviteClaim,
@@ -75,6 +76,7 @@ export const auth = betterAuth({
   },
   rateLimit: {
     enabled: process.env.NODE_ENV === "production",
+    storage: "database",
     window: 60,
     max: 100,
     customRules: {
@@ -85,7 +87,7 @@ export const auth = betterAuth({
   },
   advanced: {
     ipAddress: {
-      ipAddressHeaders: ["x-forwarded-for", "x-real-ip"],
+      ipAddressHeaders: [...CLIENT_IP_HEADERS],
     },
   },
   session: {

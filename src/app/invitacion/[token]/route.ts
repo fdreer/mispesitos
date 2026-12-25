@@ -1,27 +1,38 @@
 import { NextResponse, type NextRequest } from "next/server"
 
 import { INVITE_COOKIE, looksLikeInviteToken } from "@/lib/invitations"
+import { logDbError } from "@/lib/log-db-error"
 import { findUsableInvitation } from "@/server/access"
 import { getClientIp } from "@/server/client-ip"
-import { createRateLimiter, INVITE_IP_RATE_LIMIT } from "@/server/mcp/rate-limit"
-
-const inviteIpLimit = createRateLimiter(INVITE_IP_RATE_LIMIT)
+import { consumeDbRateLimit } from "@/server/db-rate-limit"
+import { INVITE_IP_RATE_LIMIT } from "@/server/mcp/rate-limit"
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ token: string }> },
 ) {
-  const limit = inviteIpLimit(getClientIp(request))
-  if (!limit.ok) {
-    return NextResponse.json(
-      { error: "Demasiados intentos. Probá de nuevo en unos segundos." },
-      {
-        status: 429,
-        headers: {
-          "Cache-Control": "no-store",
-          "Retry-After": String(limit.retryAfterSec),
+  try {
+    const limit = await consumeDbRateLimit({
+      key: `invite:ip:${getClientIp(request)}`,
+      ...INVITE_IP_RATE_LIMIT,
+    })
+    if (!limit.ok) {
+      return NextResponse.json(
+        { error: "Demasiados intentos. Probá de nuevo en unos segundos." },
+        {
+          status: 429,
+          headers: {
+            "Cache-Control": "no-store",
+            "Retry-After": String(limit.retryAfterSec),
+          },
         },
-      },
+      )
+    }
+  } catch (error) {
+    logDbError("invite.rate-limit", error)
+    return NextResponse.json(
+      { error: "No pudimos validar la invitación en este momento." },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
     )
   }
 

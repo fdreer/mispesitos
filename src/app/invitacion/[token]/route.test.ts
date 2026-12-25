@@ -4,18 +4,28 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("server-only", () => ({}))
 
 const findUsableInvitationMock = vi.fn()
+const consumeDbRateLimitMock = vi.fn()
 
 vi.mock("@/server/access", () => ({
   findUsableInvitation: (...args: unknown[]) => findUsableInvitationMock(...args),
 }))
 
+vi.mock("@/server/db-rate-limit", () => ({
+  consumeDbRateLimit: (...args: unknown[]) => consumeDbRateLimitMock(...args),
+}))
+
+vi.mock("@/lib/log-db-error", () => ({
+  logDbError: vi.fn(),
+}))
+
 import { GET } from "@/app/invitacion/[token]/route"
 import { generateInviteToken } from "@/lib/invitations"
-import { INVITE_IP_RATE_LIMIT } from "@/server/mcp/rate-limit"
 
 describe("GET /invitacion/[token] (SEC-09)", () => {
   beforeEach(() => {
     findUsableInvitationMock.mockReset()
+    consumeDbRateLimitMock.mockReset()
+    consumeDbRateLimitMock.mockResolvedValue({ ok: true })
   })
 
   it("rechaza tokens malformados sin consultar la base de datos", async () => {
@@ -46,24 +56,18 @@ describe("GET /invitacion/[token] (SEC-09)", () => {
     expect(findUsableInvitationMock).toHaveBeenCalledWith(token)
   })
 
-  it("devuelve 429 ante ráfagas desde la misma IP sin consultar DB", async () => {
-    const ip = "198.51.100.99"
-    for (let i = 0; i < INVITE_IP_RATE_LIMIT.max; i++) {
-      const req = new NextRequest("http://localhost:3000/invitacion/invalido", {
-        headers: { "x-forwarded-for": ip },
-      })
-      const res = await GET(req, { params: Promise.resolve({ token: "invalido" }) })
-      expect(res.status).toBe(307)
-    }
+  it("devuelve 429 cuando el rate limiter de DB bloquea la IP", async () => {
+    consumeDbRateLimitMock.mockResolvedValueOnce({ ok: false, retryAfterSec: 42 })
 
     const blocked = await GET(
       new NextRequest("http://localhost:3000/invitacion/invalido", {
-        headers: { "x-forwarded-for": ip },
+        headers: { "x-forwarded-for": "198.51.100.99" },
       }),
       { params: Promise.resolve({ token: "invalido" }) },
     )
     expect(blocked.status).toBe(429)
     expect(blocked.headers.get("cache-control")).toBe("no-store")
+    expect(blocked.headers.get("retry-after")).toBe("42")
     expect(findUsableInvitationMock).not.toHaveBeenCalled()
   })
 })

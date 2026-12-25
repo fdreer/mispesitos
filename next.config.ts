@@ -5,11 +5,11 @@ const devOrigins = (process.env.ALLOWED_DEV_ORIGINS ?? "")
   .map((s) => s.trim())
   .filter(Boolean);
 
-const cspReportOnly = [
+const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  "img-src 'self' data: blob: https://lh3.googleusercontent.com",
   "font-src 'self' data:",
   "connect-src 'self'",
   "media-src 'self'",
@@ -74,7 +74,8 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
           { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
-          { key: "Content-Security-Policy-Report-Only", value: cspReportOnly },
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, noai, noimageai" },
+          { key: "Content-Security-Policy", value: csp },
         ],
       },
     ];

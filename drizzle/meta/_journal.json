@@ -148,6 +148,13 @@
       "when": 1796949127003,
       "tag": "0020_color_de_etiquetas",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798222881520,
+      "tag": "0021_rate_limit",
+      "breakpoints": true
     }
   ]
 }
