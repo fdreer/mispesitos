@@ -313,7 +313,7 @@ describe("buildDashboardView", () => {
     })
   })
 
-  it("el próximo vencimiento de tarjeta es el resumen impago más cercano, aunque caiga lejos", () => {
+  it("el próximo vencimiento de tarjeta suma el próximo resumen impago de cada tarjeta y prioriza el más cercano", () => {
     const cuota = (id: string, statementId: string, dueDate: string, cardName: string, currency = "ARS") => ({
       id,
       number: 1,
@@ -332,8 +332,10 @@ describe("buildDashboardView", () => {
       ...BASE,
       pending: [
         cuota("a", "res-master", "2026-11-05", "Master"),
+        cuota("a2", "res-master-2", "2026-12-05", "Master"),
         cuota("b", "res-visa", "2026-10-17", "Visa", "USD"),
         cuota("c", "res-visa", "2026-10-17", "Visa"),
+        cuota("d", "res-amex", "2026-11-12", "Amex"),
       ],
       statements: [{ id: "res-visa", closingDate: "2026-10-05" }],
     })
@@ -345,8 +347,16 @@ describe("buildDashboardView", () => {
       arsCents: 10_000,
       usdCents: 10_000,
       usdInArsCents: 10_000 * 1_550,
+      totalArsCents: 30_000,
+      totalUsdCents: 10_000,
+      totalUsdInArsCents: 10_000 * 1_550,
       count: 2,
-      laterCount: 1,
+      laterCount: 3,
     })
+    expect(view.nextCardDue?.upcomingByCard.map((s) => s.id)).toEqual([
+      "res-visa",
+      "res-master",
+      "res-amex",
+    ])
   })
 })

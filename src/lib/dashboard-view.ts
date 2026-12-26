@@ -122,6 +122,14 @@ export type CommittedFunds = {
 
 export type NextCardDue = UpcomingStatement & {
   usdInArsCents: number | null
+  /** Próximo resumen impago de cada tarjeta distinta, ordenado por vencimiento. */
+  upcomingByCard: UpcomingStatement[]
+  /** Suma en ARS del próximo resumen impago de cada tarjeta. */
+  totalArsCents: number
+  /** Suma en USD del próximo resumen impago de cada tarjeta. */
+  totalUsdCents: number
+  /** Equivalente en ARS de `totalUsdCents` al oficial vendedor. */
+  totalUsdInArsCents: number | null
   /** Otros resúmenes impagos que vencen después. */
   laterCount: number
 }
@@ -308,13 +316,29 @@ export function buildDashboardView(input: DashboardInput): DashboardView {
 
   const allStatements = [...statementsMap.values()].sort(byDueDate)
   const statements = allStatements.filter((s) => s.dueDate < firstDayAfterNextMonth)
-  const nextStatement = allStatements[0]
+  const seenCardIds = new Set<string>()
+  const upcomingByCard: UpcomingStatement[] = []
+  for (const st of allStatements) {
+    if (seenCardIds.has(st.cardId)) continue
+    seenCardIds.add(st.cardId)
+    upcomingByCard.push(st)
+  }
+  const totalArsCents = upcomingByCard.reduce((acc, st) => acc + st.arsCents, 0)
+  const totalUsdCents = upcomingByCard.reduce((acc, st) => acc + st.usdCents, 0)
+  const nextStatement = upcomingByCard[0]
   const nextCardDue: NextCardDue | null = nextStatement
     ? {
         ...nextStatement,
         usdInArsCents:
           nextStatement.usdCents > 0 && officialRate !== null
             ? convertToArs(nextStatement.usdCents, officialRate.venta)
+            : null,
+        upcomingByCard,
+        totalArsCents,
+        totalUsdCents,
+        totalUsdInArsCents:
+          totalUsdCents > 0 && officialRate !== null
+            ? convertToArs(totalUsdCents, officialRate.venta)
             : null,
         laterCount: allStatements.length - 1,
       }

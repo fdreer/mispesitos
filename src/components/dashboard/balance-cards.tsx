@@ -157,12 +157,17 @@ function NextCardDueCard({ item, today }: { item: NextCardDue | null; today: Iso
 
   const days = diffDaysIso(item.dueDate, today)
   const urgent = days <= 3
-  const onlyUsd = item.arsCents === 0 && item.usdCents > 0
+  const onlyUsd = item.totalArsCents === 0 && item.totalUsdCents > 0
+  const hasMultipleCards = item.upcomingByCard.length > 1
 
   return (
     <KpiCard
       title="Próxima tarjeta"
-      value={onlyUsd ? formatMoney(item.usdCents, "USD") : formatMoney(item.arsCents, "ARS", 0)}
+      value={
+        onlyUsd
+          ? formatMoney(item.totalUsdCents, "USD")
+          : formatMoney(item.totalArsCents, "ARS", 0)
+      }
       subtitle={
         <>
           <span className={cn(urgent && "font-medium text-coral-red")}>
@@ -172,21 +177,54 @@ function NextCardDueCard({ item, today }: { item: NextCardDue | null; today: Iso
           <span className="text-foreground">{item.cardName}</span>
         </>
       }
-      href={`/tarjetas/${item.cardId}?periodo=${item.period}`}
-      linkLabel={`${item.cardName} · ${formatPeriod(item.period)}`}
+      href={hasMultipleCards ? "/tarjetas" : `/tarjetas/${item.cardId}?periodo=${item.period}`}
+      linkLabel={
+        hasMultipleCards
+          ? "Ver próximos vencimientos de tarjetas"
+          : `${item.cardName} · ${formatPeriod(item.period)}`
+      }
       tooltip={
-        <div className="space-y-1">
-          <p>
-            Próximo resumen a vencer: {item.cardName} ({formatPeriod(item.period)}), vence el{" "}
-            {shortDate(item.dueDate)}.
-          </p>
-          {!onlyUsd && item.usdCents > 0 && (
-            <p className="text-muted-foreground tabular-nums">
-              Incluye + {formatMoney(item.usdCents, "USD")}
-              {item.usdInArsCents !== null && ` ≈ ${formatMoney(item.usdInArsCents, "ARS", 0)}`}.
+        <div className="space-y-1.5">
+          {hasMultipleCards ? (
+            <>
+              <p>
+                Suma del próximo resumen impago de cada tarjeta ({item.upcomingByCard.length}{" "}
+                tarjetas):
+              </p>
+              <ul className="space-y-1 text-muted-foreground tabular-nums">
+                {item.upcomingByCard.map((st) => {
+                  const stOnlyUsd = st.arsCents === 0 && st.usdCents > 0
+                  return (
+                    <li key={st.id} className="flex items-baseline justify-between gap-3">
+                      <span className="truncate text-foreground">
+                        {st.cardName} ({shortDate(st.dueDate)})
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap">
+                        {stOnlyUsd
+                          ? formatMoney(st.usdCents, "USD")
+                          : formatMoney(st.arsCents, "ARS", 0)}
+                        {!stOnlyUsd && st.usdCents > 0 && ` + ${formatMoney(st.usdCents, "USD")}`}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          ) : (
+            <p>
+              Próximo resumen a vencer: {item.cardName} ({formatPeriod(item.period)}), vence el{" "}
+              {shortDate(item.dueDate)}.
             </p>
           )}
-          {item.laterCount > 0 && (
+          {!onlyUsd && item.totalUsdCents > 0 && (
+            <p className="text-muted-foreground tabular-nums">
+              Incluye + {formatMoney(item.totalUsdCents, "USD")}
+              {item.totalUsdInArsCents !== null &&
+                ` ≈ ${formatMoney(item.totalUsdInArsCents, "ARS", 0)}`}
+              .
+            </p>
+          )}
+          {!hasMultipleCards && item.laterCount > 0 && (
             <p className="text-muted-foreground">
               {pluralize(item.laterCount, "resumen más", "resúmenes más")} después.
             </p>
