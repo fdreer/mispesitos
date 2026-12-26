@@ -116,7 +116,7 @@ const rutasRevalidadas = () => vi.mocked(revalidatePath).mock.calls
 const RUTAS_MOVIMIENTOS = [["/dashboard"], ["/movimientos"], ["/informes"], ["/tarjetas", "layout"]]
 const RUTAS_CAMBIOS = [["/dashboard"], ["/cambios"], ["/informes"]]
 const RUTAS_CATEGORIAS = [["/categorias"], ["/movimientos"], ["/dashboard"], ["/informes"]]
-const RUTAS_AJUSTES = [["/ajustes"], ["/dashboard"], ["/informes"], ["/tarjetas", "layout"]]
+const RUTAS_AJUSTES = [["/ajustes/saldo"], ["/dashboard"], ["/informes"], ["/tarjetas", "layout"]]
 
 const movimientosPorDescripcion = (userId: string, descripcion: string) =>
   withUser(userId, (tx) =>

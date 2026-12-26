@@ -330,7 +330,7 @@ describe("createApiToken y revokeApiToken", () => {
     )
     expect(creado.ok).toBe(true)
     if (!creado.ok || !("token" in creado)) throw new Error("se esperaba token de API")
-    expect(vi.mocked(revalidatePath)).toHaveBeenCalledWith("/ajustes")
+    expect(vi.mocked(revalidatePath)).toHaveBeenCalledWith("/ajustes/ia")
 
     const resuelto = await resolveApiToken(creado.token)
     expect(resuelto).toMatchObject({ userId: MEMBER_1, scope: "read" })

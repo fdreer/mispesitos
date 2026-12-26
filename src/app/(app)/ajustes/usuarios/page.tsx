@@ -138,7 +138,14 @@ export default async function UsuariosPage() {
   const admin = await requireAdmin()
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="max-w-xl space-y-5">
+      <header className="space-y-1">
+        <h1 className="font-heading text-xl font-semibold tracking-tight text-paper">Usuarios</h1>
+        <p className="text-sm text-fog">
+          Invitá gente y administrá quién tiene acceso a la instalación.
+        </p>
+      </header>
+
       <Alert>
         <Lock aria-hidden />
         <AlertDescription>

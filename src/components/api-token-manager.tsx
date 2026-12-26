@@ -76,10 +76,10 @@ export function ApiTokenForm({ endpoint }: { endpoint: string }) {
     : ""
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <form action={action} className="space-y-3" onSubmit={reset}>
         <FieldGroup className="gap-3">
-          <Field data-invalid={nameError ? true : undefined}>
+          <Field className="gap-1.5" data-invalid={nameError ? true : undefined}>
             <FieldLabel htmlFor="api-token-name">Nombre</FieldLabel>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Input
@@ -88,9 +88,9 @@ export function ApiTokenForm({ endpoint }: { endpoint: string }) {
                 placeholder="Claude Desktop, notebook…"
                 maxLength={API_TOKEN_NAME_MAX}
                 aria-invalid={nameError ? true : undefined}
-                className="h-10"
+                className="h-9"
               />
-              <Button type="submit" className="h-10 shrink-0" disabled={pending}>
+              <Button type="submit" size="sm" className="h-9 shrink-0 px-4" disabled={pending}>
                 {pending && <Spinner />}
                 {pending ? "Creando…" : "Crear token"}
               </Button>
@@ -98,12 +98,12 @@ export function ApiTokenForm({ endpoint }: { endpoint: string }) {
             {nameError && <FieldError>{nameError}</FieldError>}
           </Field>
 
-          <div className="grid grid-cols-2 gap-2">
-            <Field>
+          <div className="grid grid-cols-2 gap-2.5">
+            <Field className="gap-1.5">
               <FieldLabel htmlFor="api-token-scope">Puede</FieldLabel>
               <div>
                 <Select name="scope" defaultValue="write" items={SCOPE_ITEMS}>
-                  <SelectTrigger id="api-token-scope" className="h-10 w-full">
+                  <SelectTrigger id="api-token-scope" className="h-9 w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -115,11 +115,11 @@ export function ApiTokenForm({ endpoint }: { endpoint: string }) {
                 </Select>
               </div>
             </Field>
-            <Field>
+            <Field className="gap-1.5">
               <FieldLabel htmlFor="api-token-expiry">Vence</FieldLabel>
               <div>
                 <Select name="expiry" defaultValue={API_TOKEN_EXPIRY_DEFAULT} items={EXPIRY_ITEMS}>
-                  <SelectTrigger id="api-token-expiry" className="h-10 w-full">
+                  <SelectTrigger id="api-token-expiry" className="h-9 w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -153,11 +153,11 @@ export function ApiTokenForm({ endpoint }: { endpoint: string }) {
             <Input
               value={token}
               readOnly
-              className="h-10 font-mono text-xs"
+              className="h-9 font-mono text-xs"
               onFocus={(e) => e.currentTarget.select()}
               aria-label="Token"
             />
-            <Button type="button" variant="outline" className="h-10 shrink-0 gap-2" onClick={() => copy("token", token)}>
+            <Button type="button" variant="outline" size="sm" className="h-9 shrink-0 gap-2" onClick={() => copy("token", token)}>
               {copied === "token" ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
               {copied === "token" ? "Copiado" : "Copiar"}
             </Button>

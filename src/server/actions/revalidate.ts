@@ -35,7 +35,7 @@ export function revalidateCategoryRoutes() {
 
 /** Rutas afectadas por cambios en ajustes iniciales / cotización preferida. */
 export function revalidateSettingsRoutes() {
-  revalidatePath("/ajustes")
+  revalidatePath("/ajustes/saldo")
   revalidatePath("/dashboard")
   revalidatePath("/informes")
   revalidatePath("/tarjetas", "layout")

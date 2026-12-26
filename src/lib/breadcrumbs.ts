@@ -10,6 +10,8 @@ const SEGMENT_LABELS: Record<string, string> = {
   informes: "Informes",
   categorias: "Categorías",
   ajustes: "Ajustes",
+  saldo: "Saldo",
+  ia: "IA",
   usuarios: "Usuarios",
 }
 

@@ -16,7 +16,7 @@ import { failure, success, type ActionResult } from "@/server/actions/result"
 import { createApiTokenAtomic, revokeApiTokenById } from "@/server/api-tokens"
 import { requireUser } from "@/server/session"
 
-const PATH = "/ajustes"
+const PATH = "/ajustes/ia"
 
 export type CreateApiTokenResult = ActionResult | { ok: true; token: string }
 

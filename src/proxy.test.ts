@@ -92,6 +92,8 @@ describe("proxy", () => {
       "/cambios",
       "/informes",
       "/ajustes",
+      "/ajustes/saldo",
+      "/ajustes/ia",
       "/ajustes/usuarios",
       "/onboarding",
       "/ingresos",

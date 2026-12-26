@@ -48,8 +48,8 @@ export function InviteForm({ googleEnabled = false }: { googleEnabled?: boolean 
   }
 
   return (
-    <div className="space-y-4">
-      <form action={action} className="space-y-2" onSubmit={() => setCopied(false)}>
+    <div className="space-y-3">
+      <form action={action} className="space-y-1.5" onSubmit={() => setCopied(false)}>
         <Label htmlFor="invite-email">Correo (opcional)</Label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input
@@ -59,9 +59,9 @@ export function InviteForm({ googleEnabled = false }: { googleEnabled?: boolean 
             placeholder="Cualquiera con el link"
             aria-invalid={emailError ? true : undefined}
             aria-describedby="invite-email-hint"
-            className="h-10"
+            className="h-9"
           />
-          <Button type="submit" className="h-10 shrink-0" disabled={pending}>
+          <Button type="submit" size="sm" className="h-9 shrink-0 px-4" disabled={pending}>
             {pending ? "Generando…" : "Generar invitación"}
           </Button>
         </div>
@@ -80,8 +80,8 @@ export function InviteForm({ googleEnabled = false }: { googleEnabled?: boolean 
         <div className="space-y-2 rounded-lg bg-foreground/[0.03] px-3.5 py-3" aria-live="polite">
           <p className="text-sm text-paper">Copiá el link y mandáselo. No se vuelve a mostrar.</p>
           <div className="flex gap-2">
-            <Input value={link} readOnly className="h-10 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} aria-label="Link de invitación" />
-            <Button type="button" variant="outline" className="h-10 shrink-0 gap-2" onClick={copy}>
+            <Input value={link} readOnly className="h-9 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} aria-label="Link de invitación" />
+            <Button type="button" variant="outline" size="sm" className="h-9 shrink-0 gap-2" onClick={copy}>
               {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
               {copied ? "Copiado" : "Copiar"}
             </Button>

@@ -31,9 +31,11 @@ type Props = {
   }
   redirectTo?: string
   submitLabel: string
+  layout?: "stack" | "grid"
 }
 
-export function SettingsForm({ defaults, redirectTo, submitLabel }: Props) {
+export function SettingsForm({ defaults, redirectTo, submitLabel, layout = "stack" }: Props) {
+  const isGrid = layout === "grid"
   const router = useRouter()
   const [state, action, pending] = useActionState(saveSettings, null)
   const [initialBalanceDate, setInitialBalanceDate] = useState<IsoDate>(
@@ -62,83 +64,87 @@ export function SettingsForm({ defaults, redirectTo, submitLabel }: Props) {
   }, [state, redirectTo, router])
 
   return (
-    <form action={action} className="space-y-4" onChange={markDirty}>
-      <FieldGroup className="gap-4">
-        <Field>
-          <FieldLabel htmlFor="initialBalanceArs">¿Cuántos pesos tenés hoy?</FieldLabel>
-          <InputGroup>
-            <InputGroupAddon align="inline-start">$</InputGroupAddon>
-            <InputGroupInput
-              id="initialBalanceArs"
-              name="initialBalanceArs"
-              inputMode="decimal"
-              defaultValue={defaults.initialBalanceArs}
-              required
+    <form action={action} className="space-y-3.5" onChange={markDirty}>
+      <FieldGroup className={isGrid ? "gap-3.5" : "gap-4"}>
+        <div className={isGrid ? "grid gap-3.5 sm:grid-cols-2" : "contents"}>
+          <Field className="gap-1.5">
+            <FieldLabel htmlFor="initialBalanceArs">¿Cuántos pesos tenés hoy?</FieldLabel>
+            <InputGroup className={isGrid ? "h-9" : undefined}>
+              <InputGroupAddon align="inline-start">$</InputGroupAddon>
+              <InputGroupInput
+                id="initialBalanceArs"
+                name="initialBalanceArs"
+                inputMode="decimal"
+                defaultValue={defaults.initialBalanceArs}
+                required
+              />
+            </InputGroup>
+          </Field>
+
+          <Field className="gap-1.5">
+            <FieldLabel htmlFor="initialBalanceUsd">¿Y cuántos dólares?</FieldLabel>
+            <InputGroup className={isGrid ? "h-9" : undefined}>
+              <InputGroupAddon align="inline-start">US$</InputGroupAddon>
+              <InputGroupInput
+                id="initialBalanceUsd"
+                name="initialBalanceUsd"
+                inputMode="decimal"
+                defaultValue={defaults.initialBalanceUsd}
+                required
+              />
+            </InputGroup>
+          </Field>
+        </div>
+
+        <div className={isGrid ? "grid gap-3.5 sm:grid-cols-2 sm:items-start" : "contents"}>
+          <Field className="gap-1.5">
+            <FieldLabel htmlFor="initialBalanceDate">¿Desde qué fecha?</FieldLabel>
+            <DateField
+              id="initialBalanceDate"
+              hiddenName="initialBalanceDate"
+              value={initialBalanceDate}
+              onChange={(next) => {
+                setInitialBalanceDate(next)
+                markDirty()
+              }}
+              ariaLabel={`Desde qué fecha: ${formatIsoForDisplay(initialBalanceDate)}`}
+              className={isGrid ? "h-9 w-full justify-start font-normal" : "w-full justify-start font-normal"}
             />
-          </InputGroup>
-        </Field>
+            <FieldDescription className="text-xs">
+              Los movimientos anteriores a esta fecha no afectan tu saldo.
+            </FieldDescription>
+          </Field>
 
-        <Field>
-          <FieldLabel htmlFor="initialBalanceUsd">¿Y cuántos dólares?</FieldLabel>
-          <InputGroup>
-            <InputGroupAddon align="inline-start">US$</InputGroupAddon>
-            <InputGroupInput
-              id="initialBalanceUsd"
-              name="initialBalanceUsd"
-              inputMode="decimal"
-              defaultValue={defaults.initialBalanceUsd}
-              required
-            />
-          </InputGroup>
-        </Field>
-
-        <Field>
-          <FieldLabel htmlFor="initialBalanceDate">¿Desde qué fecha?</FieldLabel>
-          <DateField
-            id="initialBalanceDate"
-            hiddenName="initialBalanceDate"
-            value={initialBalanceDate}
-            onChange={(next) => {
-              setInitialBalanceDate(next)
-              markDirty()
-            }}
-            ariaLabel={`Desde qué fecha: ${formatIsoForDisplay(initialBalanceDate)}`}
-            className="w-full justify-start font-normal"
-          />
-          <FieldDescription className="text-xs">
-            Los movimientos anteriores a esta fecha no afectan tu saldo.
-          </FieldDescription>
-        </Field>
-
-        <Field>
-          <FieldLabel htmlFor="preferredRate">¿Qué dólar usás de referencia?</FieldLabel>
-          {/* El div de más es el mismo truco que en la barra de filtros: en el
-              HTML del servidor el Select deja un tercer hijo acá, y
-              `space-y-1.5` se lo cobraba como aire de más hasta que
-              hidrataba. Ver el comentario largo en `movement-filters.tsx`. */}
-          <div>
-            <Select
-              name="preferredRate"
-              defaultValue={defaults.preferredRate}
-              items={{ blue: "Blue", oficial: "Oficial", mep: "MEP" }}
-              onValueChange={markDirty}
-            >
-              <SelectTrigger id="preferredRate" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="blue">Blue</SelectItem>
-                  <SelectItem value="oficial">Oficial</SelectItem>
-                  <SelectItem value="mep">MEP</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-          <FieldDescription className="text-xs">
-            Sólo se usa para precargar el tipo de cambio cuando registrás una compra o venta de dólares.
-          </FieldDescription>
-        </Field>
+          <Field className="gap-1.5">
+            <FieldLabel htmlFor="preferredRate">¿Qué dólar usás de referencia?</FieldLabel>
+            {/* El div de más es el mismo truco que en la barra de filtros: en el
+                HTML del servidor el Select deja un tercer hijo acá, y
+                `space-y-1.5` se lo cobraba como aire de más hasta que
+                hidrataba. Ver el comentario largo en `movement-filters.tsx`. */}
+            <div>
+              <Select
+                name="preferredRate"
+                defaultValue={defaults.preferredRate}
+                items={{ blue: "Blue", oficial: "Oficial", mep: "MEP" }}
+                onValueChange={markDirty}
+              >
+                <SelectTrigger id="preferredRate" className={isGrid ? "h-9 w-full" : "w-full"}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="blue">Blue</SelectItem>
+                    <SelectItem value="oficial">Oficial</SelectItem>
+                    <SelectItem value="mep">MEP</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+            <FieldDescription className="text-xs">
+              Sólo se usa para precargar el tipo de cambio cuando registrás una compra o venta de dólares.
+            </FieldDescription>
+          </Field>
+        </div>
       </FieldGroup>
 
       {state && !state.ok && <p className="text-destructive text-sm">{state.message}</p>}
@@ -156,7 +162,12 @@ export function SettingsForm({ defaults, redirectTo, submitLabel }: Props) {
         </p>
       )}
 
-      <Button type="submit" className="w-full" disabled={pending}>
+      <Button
+        type="submit"
+        size={isGrid ? "sm" : "default"}
+        className={isGrid ? "h-9 w-full px-5 sm:w-auto" : "w-full"}
+        disabled={pending}
+      >
         {pending && <Spinner />}
         {pending ? "Guardando…" : submitLabel}
       </Button>
