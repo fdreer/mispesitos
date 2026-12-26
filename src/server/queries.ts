@@ -434,6 +434,7 @@ function installmentStatusCondition(
   today: IsoDate,
 ): SQL | undefined {
   if (status === "paid") return eq(installment.paid, true)
+  if (status === "unpaid") return eq(installment.paid, false)
   if (status === "overdue") {
     return and(eq(installment.paid, false), sql`${installment.dueDate} < ${today}`)
   }
@@ -756,7 +757,10 @@ export async function selectMovementsView(
     paid: countsRow?.paid ?? 0,
   }
 
-  const totalCount = statusCounts[query.status]
+  const totalCount =
+    query.status === "unpaid"
+      ? statusCounts.pending + statusCounts.overdue
+      : statusCounts[query.status]
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
   const current = Math.min(Math.max(1, query.page), totalPages)
 

@@ -65,6 +65,21 @@ const BAR_RADIUS: [number, number, number, number] = [4, 4, 0, 0]
 const X_AXIS_PADDING = { left: 10, right: 10 }
 const AREA_ACTIVE_DOT = { r: 5, strokeWidth: 2, stroke: "var(--card)" }
 const COMPACT_QUERY = "(max-width: 639px)"
+const COMPACT_SHORT_MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"] as const
+
+function formatCompactMonthTick(label: string): string {
+  // Convierte "Ene '27" -> "Ene" en pantallas angostas para evitar colisiones
+  return label.replace(/\s+'\d{2}$/, "")
+}
+
+function getRailShortLabel(key: string, fallback: string): string {
+  const monthMatch = /^(\d{4})-(\d{2})$/.exec(key)
+  if (monthMatch) {
+    const idx = Number(monthMatch[2]) - 1
+    if (COMPACT_SHORT_MONTHS[idx]) return COMPACT_SHORT_MONTHS[idx]
+  }
+  return formatCompactMonthTick(fallback)
+}
 
 const formatArsTooltip = (cents: number) =>
   formatMoney(cents, "ARS", cents % 100 === 0 ? 0 : 2)
@@ -275,8 +290,17 @@ export const CashflowChart = memo(function CashflowChart({
   const hideSvgXAxis = shouldShowRail && isCompact
   const showDirectLabels = !isCompact && series.points.length > 0 && series.points.length <= 6
 
-  const yAxisWidth = isCompact ? 44 : 56
-  const tickFontSize = isCompact ? 10 : 11
+  const sameAxisScale =
+    series.flowDomain[0] === series.balanceDomain[0] &&
+    series.flowDomain[1] === series.balanceDomain[1] &&
+    series.flowTicks.length === series.balanceTicks.length &&
+    series.flowTicks.every((t, i) => t === series.balanceTicks[i])
+  const hideRightAxis = isCompact && sameAxisScale
+
+  const leftYAxisWidth = isCompact ? 38 : 56
+  const rightYAxisWidth = hideRightAxis ? 0 : isCompact ? 38 : 56
+  const tickFontSize = 11
+  const highlightActivePoint = interactiveMode === "inspector" || isCompact
 
   const flowTick = useMemo(
     () => ({ fill: FOG, fontSize: tickFontSize }),
@@ -289,6 +313,10 @@ export const CashflowChart = memo(function CashflowChart({
   const xAxisTick = useMemo(
     () => ({ fill: FOG, fontSize: tickFontSize }),
     [tickFontSize],
+  )
+  const xAxisTickFormatter = useCallback(
+    (value: string) => (isCompact ? formatCompactMonthTick(value) : value),
+    [isCompact],
   )
   const todayLabel = useMemo(
     () => ({
@@ -377,7 +405,7 @@ export const CashflowChart = memo(function CashflowChart({
       if (typeof cx !== "number" || typeof cy !== "number" || !payload) {
         return <g key={`dot-empty-${index ?? 0}`} />
       }
-      const isSelected = payload.key === activeKey
+      const isSelected = highlightActivePoint && payload.key === activeKey
       const color = payload.closingCents < 0 ? CORAL_RED : PAPER
       const labelFill =
         payload.closingCents < 0 ? CORAL_RED : isSelected ? "var(--paper)" : "var(--foreground)"
@@ -411,7 +439,7 @@ export const CashflowChart = memo(function CashflowChart({
         </g>
       )
     },
-    [activeKey, showDirectLabels],
+    [activeKey, highlightActivePoint, showDirectLabels],
   )
 
   const offsetPct = `${Math.round(series.balanceGradientOffset * 1000) / 10}%`
@@ -419,7 +447,7 @@ export const CashflowChart = memo(function CashflowChart({
   return (
     <div className="space-y-1.5">
       <div>
-        <div className="mb-1.5 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+        <div className="mb-1.5 flex flex-wrap items-center justify-start gap-x-3 gap-y-1 text-[11px] text-muted-foreground sm:justify-end sm:gap-x-4">
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2.5 rounded-[2px] bg-pulse-green" aria-hidden />
             Ingresos
@@ -436,7 +464,7 @@ export const CashflowChart = memo(function CashflowChart({
             Saldo acumulado
           </span>
           {currentBalanceCents !== undefined && (
-            <span className="inline-flex items-center gap-1.5">
+            <span className="hidden items-center gap-1.5 sm:inline-flex">
               <span
                 className="inline-block w-3 border-t border-dashed border-muted-foreground/70"
                 aria-hidden
@@ -448,13 +476,13 @@ export const CashflowChart = memo(function CashflowChart({
         <ChartContainer
           config={CASHFLOW_CONFIG}
           className="aspect-auto w-full"
-          style={{ height: hideSvgXAxis ? Math.max(160, height - 20) : height }}
+          style={{ height: hideSvgXAxis ? Math.max(180, height - 20) : height }}
         >
           <ComposedChart
             data={series.points}
-            margin={BALANCE_MARGIN}
-            barGap={3}
-            barCategoryGap="22%"
+            margin={isCompact ? { left: 0, right: hideRightAxis ? 8 : 0, top: 18, bottom: 4 } : BALANCE_MARGIN}
+            barGap={isCompact ? 2 : 3}
+            barCategoryGap={isCompact ? "18%" : "22%"}
             onMouseMove={handleMouseMove}
             onMouseLeave={handleMouseLeave}
             onClick={handleClick}
@@ -493,12 +521,14 @@ export const CashflowChart = memo(function CashflowChart({
               axisLine={false}
               tickMargin={8}
               tick={xAxisTick}
-              padding={X_AXIS_PADDING}
-              interval={series.points.length <= 6 ? 0 : "preserveStartEnd"}
+              tickFormatter={xAxisTickFormatter}
+              padding={isCompact ? { left: 6, right: 6 } : X_AXIS_PADDING}
+              minTickGap={isCompact ? 20 : 8}
+              interval={isCompact ? "preserveStartEnd" : series.points.length <= 6 ? 0 : "preserveStartEnd"}
             />
             <YAxis
               yAxisId="flow"
-              width={yAxisWidth}
+              width={leftYAxisWidth}
               tickLine={false}
               axisLine={false}
               tick={flowTick}
@@ -509,7 +539,8 @@ export const CashflowChart = memo(function CashflowChart({
             <YAxis
               yAxisId="balance"
               orientation="right"
-              width={yAxisWidth}
+              hide={hideRightAxis}
+              width={rightYAxisWidth}
               tickLine={false}
               axisLine={false}
               tick={saldoTick}
@@ -536,7 +567,7 @@ export const CashflowChart = memo(function CashflowChart({
                 strokeOpacity={0.85}
               />
             )}
-            {activePoint && (
+            {highlightActivePoint && activePoint && (
               <ReferenceLine
                 yAxisId="balance"
                 x={activePoint.shortLabel}
@@ -604,8 +635,8 @@ export const CashflowChart = memo(function CashflowChart({
           aria-label="Seleccionar mes"
           className="grid gap-1 pt-0.5 sm:hidden"
           style={{
-            paddingLeft: yAxisWidth,
-            paddingRight: yAxisWidth,
+            paddingLeft: leftYAxisWidth,
+            paddingRight: hideRightAxis ? 8 : rightYAxisWidth,
             gridTemplateColumns: `repeat(${series.points.length}, minmax(0, 1fr))`,
           }}
         >
@@ -618,13 +649,13 @@ export const CashflowChart = memo(function CashflowChart({
                 aria-pressed={isSelected}
                 onClick={() => onSelectKey?.(point.key)}
                 className={cn(
-                  "flex min-h-9 items-center justify-center rounded-md px-1 text-[11px] leading-none transition-colors",
+                  "flex min-h-9 items-center justify-center rounded-md px-0.5 text-[11px] leading-none whitespace-nowrap transition-colors",
                   isSelected
                     ? "bg-foreground/10 font-medium text-paper ring-1 ring-foreground/15"
                     : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground",
                 )}
               >
-                {point.shortLabel}
+                {getRailShortLabel(point.key, point.shortLabel)}
               </button>
             )
           })}

@@ -41,15 +41,16 @@ import {
   hayFiltrosActivos,
   SEARCH_MAX,
   type MovementQuery,
+  type MovementStatusFilter,
   type QueryCurrency,
 } from "@/lib/movement-query"
-import type { MovementStatus } from "@/lib/movement-status"
 import { cn } from "@/lib/utils"
 import type { CardSummary } from "@/server/card-queries"
 import type { Category, TagSummary } from "@/server/queries"
 
-const STATUS_LABELS: Record<MovementStatus, string> = {
+const STATUS_LABELS: Record<MovementStatusFilter, string> = {
   pending: "Pendientes",
+  unpaid: "Pendientes y vencidos",
   paid: "Pagados",
   overdue: "Vencidos",
 }

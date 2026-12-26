@@ -2,7 +2,7 @@ import { shortDate } from "@/components/cards/statement-status"
 import { KpiCard } from "@/components/kpi-card"
 import { formatPeriod } from "@/lib/cards"
 import type { CommittedFunds, NextCardDue } from "@/lib/dashboard-view"
-import { diffDaysIso, formatRelativeDue, type IsoDate } from "@/lib/dates"
+import { diffDaysIso, formatRelativeDue, monthKey, monthRange, type IsoDate } from "@/lib/dates"
 import { formatMoney } from "@/lib/money"
 import { formatOfficialRateLabel, type OfficialRateSnapshot } from "@/lib/rate"
 import { cn, pluralize } from "@/lib/utils"
@@ -33,12 +33,12 @@ export function KeyFigures({
   nextCardDue,
   paymentsThisMonth,
 }: Props) {
+  const { to: monthEnd } = monthRange(monthKey(today))
+
   return (
     <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
       <KpiCard
           title="Disponible hoy"
-          href="/movimientos"
-          linkLabel="Ver movimientos"
           value={
             consolidatedArsCents === null
               ? formatMoney(arsCents, "ARS", 0)
@@ -66,8 +66,8 @@ export function KeyFigures({
 
         <KpiCard
           title="Comprometido"
-          href="/informes?tab=flujo"
-          linkLabel="Ver flujo de fondos"
+          href="/movimientos?tipo=expense&status=unpaid"
+          linkLabel="Ver egresos pendientes y vencidos"
           value={formatMoney(committed.totalCents, "ARS", 0)}
           subtitle={
             committed.overdueCents > 0 ? (
@@ -105,8 +105,8 @@ export function KeyFigures({
 
         <KpiCard
           title="A pagar este mes"
-          href="/egresos?status=pending"
-          linkLabel="Ver egresos pendientes"
+          href={`/movimientos?tipo=expense&status=unpaid&to=${monthEnd}`}
+          linkLabel="Ver egresos pendientes hasta fin de mes"
           value={formatMoney(paymentsThisMonth.arsCents, "ARS", 0)}
           subtitle={
             paymentsThisMonth.count === 0 ? (

@@ -5,7 +5,14 @@ import type { MovementStatus } from "@/lib/movement-status"
 
 export const PAGE_SIZE = 20
 
-export const STATUS_VALUES: readonly MovementStatus[] = ["pending", "paid", "overdue"]
+export type MovementStatusFilter = MovementStatus | "unpaid"
+
+export const STATUS_VALUES = [
+  "pending",
+  "unpaid",
+  "paid",
+  "overdue",
+] as const satisfies readonly MovementStatusFilter[]
 
 export const CURRENCY_VALUES = ["ARS", "USD"] as const
 
@@ -45,7 +52,7 @@ export type MovementQuery = {
   tagIds: string[]
   cardId: string
   currency: QueryCurrency | "all"
-  status: MovementStatus | "all"
+  status: MovementStatusFilter | "all"
   from: string
   to: string
   dateField: DateField
@@ -169,7 +176,7 @@ export function parseMovementQuery(
       ? (currency as QueryCurrency)
       : FILTER_DEFAULTS.currency,
     status: (STATUS_VALUES as readonly string[]).includes(status)
-      ? (status as MovementStatus)
+      ? (status as MovementStatusFilter)
       : FILTER_DEFAULTS.status,
     from: validFrom,
     to: validTo,

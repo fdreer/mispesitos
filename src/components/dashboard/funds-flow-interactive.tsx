@@ -32,6 +32,7 @@ export function FundsFlowInteractive({
 }: FundsFlowInteractiveProps) {
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [desktopTableOpen, setDesktopTableOpen] = useState(true)
+  const [selectedKey, setSelectedKey] = useState<string | null>(rows[0]?.key ?? null)
   const detailsListId = useId()
   const desktopTableId = useId()
 
@@ -44,18 +45,91 @@ export function FundsFlowInteractive({
 
   const totalFrom = rows[0].from
   const totalTo = rows[rows.length - 1].to
+  const selectedRow = rows.find((r) => r.key === selectedKey) ?? rows[0]
+  const selectedPeriodLabel = formatCashflowPeriodLabel(selectedRow.key, selectedRow.label)
 
   return (
     <div className="space-y-3">
+      {/* Móvil (< 640px): inspector fijo del mes seleccionado */}
+      <div
+        aria-live="polite"
+        className="space-y-2 rounded-lg border border-border/60 bg-foreground/[0.02] px-3 py-2.5 sm:hidden"
+      >
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-sm font-medium text-paper">{selectedPeriodLabel}</span>
+          <span className="flex items-baseline gap-1.5 whitespace-nowrap">
+            <span className="text-[11px] text-muted-foreground">Queda</span>
+            <span
+              className={cn(
+                "text-sm font-semibold tabular-nums",
+                selectedRow.closingCents < 0 ? "text-coral-red" : "text-paper",
+              )}
+            >
+              {ars(selectedRow.closingCents)}
+            </span>
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-1.5 tabular-nums">
+          <FlowCell
+            label="Entra"
+            value={selectedRow.inflowsCents > 0 ? ars(selectedRow.inflowsCents) : null}
+            href={
+              selectedRow.inflowsCents > 0
+                ? buildCashflowMovementsHref({
+                    kind: "income",
+                    from: selectedRow.from,
+                    to: selectedRow.to,
+                  })
+                : undefined
+            }
+            tone="positive"
+          />
+          <FlowCell
+            label="Sale"
+            value={selectedRow.outflowsCents > 0 ? ars(selectedRow.outflowsCents) : null}
+            href={
+              selectedRow.outflowsCents > 0
+                ? buildCashflowMovementsHref({
+                    kind: "expense",
+                    from: selectedRow.from,
+                    to: selectedRow.to,
+                  })
+                : undefined
+            }
+            tone="negative"
+          />
+          <FlowCell
+            label="Neto"
+            value={selectedRow.netCents !== 0 ? signedArs(selectedRow.netCents) : null}
+            href={
+              selectedRow.netCents !== 0
+                ? buildCashflowMovementsHref({ from: selectedRow.from, to: selectedRow.to })
+                : undefined
+            }
+            tone={
+              selectedRow.netCents > 0
+                ? "positive"
+                : selectedRow.netCents < 0
+                  ? "negative"
+                  : "neutral"
+            }
+          />
+        </div>
+      </div>
+
       {/* Gráfico combinado: Ingresos, Egresos y Saldo acumulado */}
       <DynamicCashflowChart
         rows={rows}
         currentBalanceCents={currentBalanceCents}
         interactiveMode="tooltip"
+        activeKey={selectedRow.key}
+        pinnedKey={selectedRow.key}
+        onSelectKey={setSelectedKey}
+        showMonthRail
         height={240}
       />
 
-      {/* Móvil (< 640px): lista detallada colapsada por defecto */}
+      {/* Móvil (< 640px): lista detallada en grilla de 3 columnas por mes */}
       <div className="space-y-2 sm:hidden">
         <button
           type="button"
@@ -82,138 +156,152 @@ export function FundsFlowInteractive({
             >
               {rows.map((row) => {
                 const periodLabel = formatCashflowPeriodLabel(row.key, row.label)
+                const isSelected = row.key === selectedRow.key
                 return (
-                  <li key={row.key} className="space-y-0.5 px-1.5 py-2.5">
+                  <li
+                    key={row.key}
+                    onClick={() => setSelectedKey(row.key)}
+                    className={cn(
+                      "space-y-1.5 rounded-md px-1.5 py-2.5 transition-colors",
+                      isSelected && "bg-foreground/[0.035]",
+                    )}
+                  >
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-foreground">{periodLabel}</span>
-                      <span
-                        className={cn(
-                          "font-semibold tabular-nums",
-                          row.closingCents < 0 ? "text-coral-red" : "text-paper",
-                        )}
-                      >
-                        {ars(row.closingCents)}
+                      <span className={cn("font-medium", isSelected ? "text-paper" : "text-foreground")}>
+                        {periodLabel}
+                      </span>
+                      <span className="flex items-baseline gap-1.5 whitespace-nowrap">
+                        <span className="text-[11px] text-muted-foreground">Queda</span>
+                        <span
+                          className={cn(
+                            "font-semibold tabular-nums",
+                            row.closingCents < 0 ? "text-coral-red" : "text-paper",
+                          )}
+                        >
+                          {ars(row.closingCents)}
+                        </span>
                       </span>
                     </div>
-                    <p className="text-muted-foreground text-xs tabular-nums">
-                      {row.inflowsCents === 0 && row.outflowsCents === 0 ? (
-                        "Sin movimientos"
-                      ) : (
-                        <>
-                          {row.inflowsCents > 0 && (
-                            <Link
-                              href={buildCashflowMovementsHref({
-                                kind: "income",
-                                from: row.from,
-                                to: row.to,
-                              })}
-                              className={cn("text-pulse-green", FLOW_LINK_CLASS)}
-                            >
-                              Entra {ars(row.inflowsCents)}
-                            </Link>
-                          )}
-                          {row.inflowsCents > 0 && row.outflowsCents > 0 && " · "}
-                          {row.outflowsCents > 0 && (
-                            <Link
-                              href={buildCashflowMovementsHref({
-                                kind: "expense",
-                                from: row.from,
-                                to: row.to,
-                              })}
-                              className={cn("text-coral-red/90", FLOW_LINK_CLASS)}
-                            >
-                              Sale {ars(row.outflowsCents)}
-                            </Link>
-                          )}
-                          {" · "}
-                          {row.netCents !== 0 ? (
-                            <Link
-                              href={buildCashflowMovementsHref({ from: row.from, to: row.to })}
-                              className={cn(
-                                "font-medium",
-                                FLOW_LINK_CLASS,
-                                row.netCents > 0 ? "text-pulse-green" : "text-coral-red",
-                              )}
-                            >
-                              Neto {signedArs(row.netCents)}
-                            </Link>
-                          ) : (
-                            <span className="font-medium text-muted-foreground">
-                              Neto {signedArs(row.netCents)}
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </p>
+                    {row.inflowsCents === 0 && row.outflowsCents === 0 ? (
+                      <p className="text-xs text-muted-foreground">Sin movimientos</p>
+                    ) : (
+                      <div className="grid grid-cols-3 gap-1.5 tabular-nums">
+                        <FlowCell
+                          label="Entra"
+                          value={row.inflowsCents > 0 ? ars(row.inflowsCents) : null}
+                          href={
+                            row.inflowsCents > 0
+                              ? buildCashflowMovementsHref({
+                                  kind: "income",
+                                  from: row.from,
+                                  to: row.to,
+                                })
+                              : undefined
+                          }
+                          tone="positive"
+                        />
+                        <FlowCell
+                          label="Sale"
+                          value={row.outflowsCents > 0 ? ars(row.outflowsCents) : null}
+                          href={
+                            row.outflowsCents > 0
+                              ? buildCashflowMovementsHref({
+                                  kind: "expense",
+                                  from: row.from,
+                                  to: row.to,
+                                })
+                              : undefined
+                          }
+                          tone="negative"
+                        />
+                        <FlowCell
+                          label="Neto"
+                          value={row.netCents !== 0 ? signedArs(row.netCents) : null}
+                          href={
+                            row.netCents !== 0
+                              ? buildCashflowMovementsHref({ from: row.from, to: row.to })
+                              : undefined
+                          }
+                          tone={
+                            row.netCents > 0
+                              ? "positive"
+                              : row.netCents < 0
+                                ? "negative"
+                                : "neutral"
+                          }
+                        />
+                      </div>
+                    )}
                   </li>
                 )
               })}
-              <li className="border-t border-border/80 px-1.5 pt-2.5 pb-1">
+              <li className="space-y-1.5 border-t border-border/80 px-1.5 pt-2.5 pb-1">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-xs font-medium text-muted-foreground">
                     Total ({rows.length}m)
                   </span>
-                  <span
-                    className={cn(
-                      "font-semibold tabular-nums",
-                      projectedEndBalanceCents < 0 ? "text-coral-red" : "text-paper",
-                    )}
-                  >
-                    {ars(projectedEndBalanceCents)}
-                  </span>
-                </div>
-                <p className="text-muted-foreground text-xs tabular-nums">
-                  {series.totalInflowsCents > 0 ? (
-                    <Link
-                      href={buildCashflowMovementsHref({
-                        kind: "income",
-                        from: totalFrom,
-                        to: totalTo,
-                      })}
-                      className={cn("text-pulse-green", FLOW_LINK_CLASS)}
-                    >
-                      Entra {ars(series.totalInflowsCents)}
-                    </Link>
-                  ) : (
-                    <span>Entra {ars(series.totalInflowsCents)}</span>
-                  )}
-                  {" · "}
-                  {series.totalOutflowsCents > 0 ? (
-                    <Link
-                      href={buildCashflowMovementsHref({
-                        kind: "expense",
-                        from: totalFrom,
-                        to: totalTo,
-                      })}
-                      className={cn("text-coral-red/90", FLOW_LINK_CLASS)}
-                    >
-                      Sale {ars(series.totalOutflowsCents)}
-                    </Link>
-                  ) : (
-                    <span>Sale {ars(series.totalOutflowsCents)}</span>
-                  )}
-                  {" · "}
-                  {series.totalNetCents !== 0 ? (
-                    <Link
-                      href={buildCashflowMovementsHref({ from: totalFrom, to: totalTo })}
+                  <span className="flex items-baseline gap-1.5 whitespace-nowrap">
+                    <span className="text-[11px] text-muted-foreground">Queda</span>
+                    <span
                       className={cn(
-                        "font-medium",
-                        FLOW_LINK_CLASS,
-                        series.totalNetCents > 0 ? "text-pulse-green" : "text-coral-red",
+                        "font-semibold tabular-nums",
+                        projectedEndBalanceCents < 0 ? "text-coral-red" : "text-paper",
                       )}
                     >
-                      Neto {signedArs(series.totalNetCents)}
-                    </Link>
-                  ) : (
-                    <span className="font-medium text-muted-foreground">
-                      Neto {signedArs(series.totalNetCents)}
+                      {ars(projectedEndBalanceCents)}
                     </span>
-                  )}
-                </p>
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 tabular-nums">
+                  <FlowCell
+                    label="Entra"
+                    value={series.totalInflowsCents > 0 ? ars(series.totalInflowsCents) : null}
+                    href={
+                      series.totalInflowsCents > 0
+                        ? buildCashflowMovementsHref({
+                            kind: "income",
+                            from: totalFrom,
+                            to: totalTo,
+                          })
+                        : undefined
+                    }
+                    tone="positive"
+                  />
+                  <FlowCell
+                    label="Sale"
+                    value={series.totalOutflowsCents > 0 ? ars(series.totalOutflowsCents) : null}
+                    href={
+                      series.totalOutflowsCents > 0
+                        ? buildCashflowMovementsHref({
+                            kind: "expense",
+                            from: totalFrom,
+                            to: totalTo,
+                          })
+                        : undefined
+                    }
+                    tone="negative"
+                  />
+                  <FlowCell
+                    label="Neto"
+                    value={series.totalNetCents !== 0 ? signedArs(series.totalNetCents) : null}
+                    href={
+                      series.totalNetCents !== 0
+                        ? buildCashflowMovementsHref({ from: totalFrom, to: totalTo })
+                        : undefined
+                    }
+                    tone={
+                      series.totalNetCents > 0
+                        ? "positive"
+                        : series.totalNetCents < 0
+                          ? "negative"
+                          : "neutral"
+                    }
+                  />
+                </div>
               </li>
             </ul>
             {series.trailingZeroInflowRange && (
-              <p className="px-1.5 text-[11px] text-muted-foreground">
+              <p className="px-2 text-[11px] text-muted-foreground">
                 {series.trailingZeroInflowRange.fromLabel}–{series.trailingZeroInflowRange.toLabel}{" "}
                 sin ingresos proyectados cargados
               </p>
@@ -403,4 +491,46 @@ export function FundsFlowInteractive({
 
 function Dash() {
   return <span className="text-muted-foreground">—</span>
+}
+
+function FlowCell({
+  label,
+  value,
+  href,
+  tone,
+}: {
+  label: string
+  value: string | null
+  href?: string
+  tone: "positive" | "negative" | "neutral"
+}) {
+  const valueClass = cn(
+    "block text-[11px] font-medium leading-tight tracking-tight whitespace-nowrap sm:text-xs sm:tracking-normal",
+    tone === "positive"
+      ? "text-pulse-green"
+      : tone === "negative"
+        ? "text-coral-red/90"
+        : "text-muted-foreground",
+  )
+
+  const content = (
+    <>
+      <span className="block text-[10px] leading-tight text-muted-foreground">{label}</span>
+      <span className={valueClass}>{value ?? "—"}</span>
+    </>
+  )
+
+  if (href && value) {
+    return (
+      <Link
+        href={href}
+        onClick={(e) => e.stopPropagation()}
+        className="block min-w-0 space-y-0.5 rounded py-0.5 transition-colors hover:bg-accent/40"
+      >
+        {content}
+      </Link>
+    )
+  }
+
+  return <div className="min-w-0 space-y-0.5 py-0.5">{content}</div>
 }
