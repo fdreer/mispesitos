@@ -10,6 +10,7 @@ import {
   shortDate,
   statementState,
 } from "@/components/cards/statement-status"
+import { InfoHint } from "@/components/info-hint"
 import { LinkPending } from "@/components/link-pending"
 import {
   Table,
@@ -73,23 +74,39 @@ export function CardsTable({
             <TableHead className="h-10 min-w-[160px] px-3 text-xs font-medium text-muted-foreground/85">
               Tarjeta
             </TableHead>
-            <TableHead className="h-10 min-w-[100px] px-3 text-xs font-medium text-muted-foreground/85">
+            <TableHead className="h-10 min-w-[115px] px-3 text-xs font-medium text-muted-foreground/85">
+              Resumen
+            </TableHead>
+            <TableHead className="h-10 min-w-[95px] px-3 text-xs font-medium text-muted-foreground/85">
               Cierre
             </TableHead>
             <TableHead className="h-10 min-w-[120px] px-3 text-xs font-medium text-muted-foreground/85">
               Vencimiento
             </TableHead>
-            <TableHead className="h-10 min-w-[120px] px-3 text-xs font-medium text-muted-foreground/85">
-              Resumen
+            <TableHead className="h-10 min-w-[130px] px-3 text-right text-xs font-medium text-muted-foreground/85">
+              <span className="inline-flex items-center justify-end gap-1.5">
+                A pagar
+                <InfoHint label="Qué significa A pagar" className="align-middle">
+                  Resúmenes que ya cerraron y todavía no pagaste.
+                </InfoHint>
+              </span>
             </TableHead>
             <TableHead className="h-10 min-w-[130px] px-3 text-right text-xs font-medium text-muted-foreground/85">
-              A pagar
+              <span className="inline-flex items-center justify-end gap-1.5">
+                En curso
+                <InfoHint label="Qué significa En curso" className="align-middle">
+                  Lo que ya cargaste en el resumen abierto. Se paga cuando cierre y venza.
+                </InfoHint>
+              </span>
             </TableHead>
             <TableHead className="h-10 min-w-[130px] px-3 text-right text-xs font-medium text-muted-foreground/85">
-              En curso
-            </TableHead>
-            <TableHead className="h-10 min-w-[130px] px-3 text-right text-xs font-medium text-muted-foreground/85">
-              Disponible
+              <span className="inline-flex items-center justify-end gap-1.5">
+                Disponible
+                <InfoHint label="Qué significa Disponible" className="align-middle">
+                  Límite de la tarjeta menos las cuotas y consumos impagos (los USD se descuentan
+                  al oficial venta).
+                </InfoHint>
+              </span>
             </TableHead>
             <TableHead className="h-10 w-10 px-3">
               <span className="sr-only">Abrir</span>
@@ -99,11 +116,18 @@ export function CardsTable({
         <TableBody>
           {views.map((view) => {
             const { card, color, open, current, available } = view
-            const hasCurrent = current !== null && current.totals.count > 0
+            const currentState = current !== null ? statementState(current, today) : null
+            const hasPending = currentState === "due" || currentState === "overdue"
+            // La fila habla siempre de un solo resumen: el cerrado impago si
+            // hay deuda; si está al día, el resumen abierto actual.
+            const focus = hasPending && current !== null ? current : open
+            const isDueOverdue = hasPending && currentState === "overdue"
+            const focusLabel = isDueOverdue
+              ? "Vencido"
+              : hasPending
+                ? "Cerrado"
+                : "Abierto"
             const href = `/tarjetas/${card.id}`
-            const dueDate =
-              hasCurrent && current.paidDate === null ? current.dueDate : open.dueDate
-            const isDueOverdue = dueDate < today
 
             return (
               <TableRow
@@ -135,42 +159,45 @@ export function CardsTable({
                   </div>
                 </TableCell>
 
-                <TableCell className="px-3 py-3 align-middle text-sm tabular-nums text-foreground">
-                  {shortDate(open.closingDate)}
-                </TableCell>
-
                 <TableCell className="px-3 py-3 align-middle">
-                  <div className="space-y-0.5 tabular-nums">
-                    <p className="text-sm text-foreground">{shortDate(dueDate)}</p>
+                  <div className="space-y-0.5">
+                    <p className="text-sm text-foreground">{formatPeriod(focus.period)}</p>
                     <p
                       className={cn(
                         "text-[11px] leading-tight",
                         isDueOverdue ? "text-coral-red/90" : "text-muted-foreground",
                       )}
                     >
-                      {capitalize(relativeDay(dueDate, today))}
+                      {focusLabel}
                     </p>
                   </div>
                 </TableCell>
 
-                <TableCell className="px-3 py-3 align-middle text-sm text-foreground">
-                  {current !== null ? (
-                    <span className={cn(!hasCurrent && "text-muted-foreground")}>
-                      {formatPeriod(current.period)}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
+                <TableCell className="px-3 py-3 align-middle text-sm tabular-nums text-foreground">
+                  {shortDate(focus.closingDate)}
+                </TableCell>
+
+                <TableCell className="px-3 py-3 align-middle">
+                  <div className="space-y-0.5 tabular-nums">
+                    <p className="text-sm text-foreground">{shortDate(focus.dueDate)}</p>
+                    <p
+                      className={cn(
+                        "text-[11px] leading-tight",
+                        isDueOverdue ? "text-coral-red/90" : "text-muted-foreground",
+                      )}
+                    >
+                      {capitalize(relativeDay(focus.dueDate, today))}
+                    </p>
+                  </div>
                 </TableCell>
 
                 <TableCell className="px-3 py-3 text-right align-middle">
-                  {hasCurrent ? (
+                  {hasPending && current !== null ? (
                     <MoneyStack
                       arsCents={current.totals.arsCents}
                       usdCents={current.totals.usdCents}
                       size="md"
                       align="right"
-                      muted={current.paidDate !== null}
                     />
                   ) : (
                     <span className="text-muted-foreground text-sm">—</span>

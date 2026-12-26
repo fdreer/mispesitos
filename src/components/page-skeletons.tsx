@@ -112,9 +112,9 @@ export function TarjetasSkeleton() {
       <div className="overflow-hidden rounded-xl border border-border/80 bg-card">
         <div className="flex h-10 items-center gap-3 border-b border-border/80 bg-muted/40 px-3">
           <Skeleton className="h-3.5 w-20 rounded" />
+          <Skeleton className="h-3.5 w-16 rounded" />
           <Skeleton className="h-3.5 w-12 rounded" />
           <Skeleton className="h-3.5 w-20 rounded" />
-          <Skeleton className="h-3.5 w-16 rounded" />
           <Skeleton className="ml-auto h-3.5 w-16 rounded" />
           <Skeleton className="h-3.5 w-16 rounded" />
           <Skeleton className="h-3.5 w-20 rounded" />
@@ -127,12 +127,15 @@ export function TarjetasSkeleton() {
                 <Skeleton className="h-3.5 w-5 shrink-0 rounded-[3px]" />
                 <Skeleton className="h-4 w-28 rounded" />
               </div>
+              <div className="shrink-0 space-y-1">
+                <Skeleton className="h-4 w-16 rounded" />
+                <Skeleton className="h-3 w-12 rounded" />
+              </div>
               <Skeleton className="h-4 w-12 shrink-0 rounded" />
               <div className="shrink-0 space-y-1">
                 <Skeleton className="h-4 w-12 rounded" />
                 <Skeleton className="h-3 w-16 rounded" />
               </div>
-              <Skeleton className="h-4 w-20 shrink-0 rounded" />
               <Skeleton className="ml-auto h-4 w-20 shrink-0 rounded" />
               <Skeleton className="h-4 w-20 shrink-0 rounded" />
               <Skeleton className="h-4 w-20 shrink-0 rounded" />
