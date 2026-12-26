@@ -56,7 +56,7 @@ type Props = {
 
 export default async function TarjetaPage({ params, searchParams }: Props) {
   const [{ cardId }, rawSearch] = await Promise.all([params, searchParams])
-  if (!z.uuid().safeParse(cardId).success) notFound()
+  if (!z.string().min(1).max(128).safeParse(cardId).success) notFound()
 
   const { user, settings } = await requireSettings()
   const today = todayInAr()

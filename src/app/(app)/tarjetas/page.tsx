@@ -1,18 +1,17 @@
-import { Suspense, type ReactNode } from "react"
+import { Suspense } from "react"
 import Link from "next/link"
-import { ChevronRight, CreditCard as CreditCardIcon } from "lucide-react"
+import { CreditCard as CreditCardIcon } from "lucide-react"
 
 import { CardArchiveButton } from "@/components/cards/card-archive-button"
 import { CardDialog } from "@/components/cards/card-dialog"
-import { CardSwatch, CreditUsage, MoneyStack } from "@/components/cards/card-ui"
+import { CardSwatch } from "@/components/cards/card-ui"
 import {
-  shortDate,
-  StatementBadge,
-  statementState,
-} from "@/components/cards/statement-status"
+  CardsTable,
+  type CardStatementSummary,
+  type CardView,
+} from "@/components/cards/cards-table"
+import { shortDate, statementState } from "@/components/cards/statement-status"
 import { KpiCard } from "@/components/kpi-card"
-import { LinkPending } from "@/components/link-pending"
-import { Card } from "@/components/ui/card"
 import {
   Empty,
   EmptyContent,
@@ -22,188 +21,14 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { TarjetasSkeleton } from "@/components/page-skeletons"
-import {
-  availableCredit,
-  cardColor,
-  cardOverview,
-  effectiveStatementRate,
-  formatPeriod,
-  type AvailableCredit,
-  type StatementSummary,
-} from "@/lib/cards"
+import { availableCredit, cardColor, cardOverview, formatPeriod } from "@/lib/cards"
 import { formatIsoForDisplay, formatRelativeDue, todayInAr, type IsoDate } from "@/lib/dates"
-import { convertToArs, formatMoney } from "@/lib/money"
-import { type CreditCard, type StatementRow } from "@/server/card-queries"
+import { formatMoney } from "@/lib/money"
+import { pluralize } from "@/lib/utils"
+import { type StatementRow } from "@/server/card-queries"
 import { getCardsOverviewData } from "@/server/page-data"
 import { resolveOfficialRate } from "@/server/rate"
 import { requireSettings } from "@/server/session"
-
-type CardStatementSummary = StatementSummary & { usdPaidArsCents?: number | null }
-
-type CardView = {
-  card: CreditCard
-  color: string
-  open: CardStatementSummary
-  current: CardStatementSummary | null
-  available: AvailableCredit | null
-}
-
-import { pluralize } from "@/lib/utils"
-
-/** La línea fina debajo de un resumen con dólares: cuánto sería en pesos, o cuánto se pagó. */
-function UsdNote({
-  summary,
-  officialSellRate,
-}: {
-  summary: CardStatementSummary
-  officialSellRate: number | null
-}) {
-  const { usdCents } = summary.totals
-  if (usdCents === 0) return null
-  if (summary.paidDate === null) {
-    if (officialSellRate === null) return null
-    return (
-      <p className="text-muted-foreground text-xs tabular-nums">
-        ≈ {formatMoney(convertToArs(usdCents, officialSellRate), "ARS", 0)} si pagás los dólares en
-        pesos
-      </p>
-    )
-  }
-  if (summary.usdPaidArsCents == null) return null
-  const rate = effectiveStatementRate(summary.usdPaidArsCents, usdCents)
-  return (
-    <p className="text-muted-foreground text-xs tabular-nums">
-      Dólares pagados con {formatMoney(summary.usdPaidArsCents, "ARS", 0)}
-      {rate !== null && ` · TC ${formatMoney(Math.round(rate * 100), "ARS")}`}
-    </p>
-  )
-}
-
-/**
- * Un renglón del tile: qué es a la izquierda (con su contexto debajo) y el
- * monto a la derecha, para leer de arriba abajo sin saltar entre columnas.
- */
-function TileRow({
-  label,
-  detail,
-  note,
-  children,
-}: {
-  label: ReactNode
-  detail: ReactNode
-  note?: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <div className="space-y-2 px-4 py-3">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <p className="text-sm text-foreground">{label}</p>
-          <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            {detail}
-          </div>
-        </div>
-        <div className="shrink-0 text-right">{children}</div>
-      </div>
-      {note}
-    </div>
-  )
-}
-
-function CardTile({
-  view,
-  officialSellRate,
-  today,
-}: {
-  view: CardView
-  officialSellRate: number | null
-  today: IsoDate
-}) {
-  const { card, color, open, current, available } = view
-  const hasCurrent = current !== null && current.totals.count > 0
-
-  return (
-    <Card
-      size="sm"
-      className="relative gap-0 py-0 transition-colors hover:bg-foreground/[0.015] has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring"
-    >
-      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <CardSwatch color={color} />
-          <div className="min-w-0">
-            <Link
-              href={`/tarjetas/${card.id}`}
-              className="block truncate text-sm font-medium text-paper outline-none after:absolute after:inset-0"
-            >
-              <LinkPending className="block truncate">{card.name}</LinkPending>
-            </Link>
-            <p className="text-muted-foreground text-xs">
-              Cierra el {card.closingDay} · vence el {card.dueDay}
-            </p>
-          </div>
-        </div>
-        <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
-      </div>
-
-      <div className="divide-y divide-foreground/[0.05] border-t border-foreground/[0.05]">
-        <TileRow
-          label="A pagar"
-          detail={
-            current === null ? (
-              "Aún no cerró ningún resumen"
-            ) : hasCurrent ? (
-              <>
-                <span>Resumen {formatPeriod(current.period)}</span>
-                <StatementBadge statement={current} today={today} />
-              </>
-            ) : (
-              `Resumen ${formatPeriod(current.period)} · sin compras`
-            )
-          }
-          note={hasCurrent && <UsdNote summary={current} officialSellRate={officialSellRate} />}
-        >
-          {hasCurrent ? (
-            <MoneyStack
-              arsCents={current.totals.arsCents}
-              usdCents={current.totals.usdCents}
-              muted={current.paidDate !== null}
-            />
-          ) : (
-            <p className="text-muted-foreground text-lg">—</p>
-          )}
-        </TileRow>
-
-        <TileRow
-          label="En curso"
-          detail={
-            <span>
-              Resumen {formatPeriod(open.period)} ·{" "}
-              {open.totals.count > 0 ? `${pluralize(open.totals.count, "compra", "compras")} · ` : ""}
-              cierra {shortDate(open.closingDate)}
-            </span>
-          }
-        >
-          <MoneyStack
-            arsCents={open.totals.arsCents}
-            usdCents={open.totals.usdCents}
-            muted={open.totals.count === 0}
-          />
-        </TileRow>
-
-        {available !== null && card.creditLimitCents !== null && (
-          <div className="px-4 py-3">
-            <CreditUsage
-              limitCents={card.creditLimitCents}
-              availableCents={available.arsCents}
-              unconvertedUsdCents={available.unconvertedUsdCents}
-              color={color}
-            />
-          </div>
-        )}
-      </div>
-    </Card>
-  )
-}
 
 /**
  * Las tres cifras que se vienen a mirar: lo que hay que pagar de resúmenes
@@ -346,16 +171,7 @@ async function TarjetasBody() {
             </div>
             <Overview views={views} today={today} />
           </div>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {views.map((view) => (
-              <CardTile
-                key={view.card.id}
-                view={view}
-                officialSellRate={officialSellRate}
-                today={today}
-              />
-            ))}
-          </div>
+          <CardsTable views={views} today={today} />
         </>
       ) : (
         <div className="flex justify-end">

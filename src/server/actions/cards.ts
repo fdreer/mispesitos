@@ -27,8 +27,8 @@ import {
 import { failure, success, type ActionResult } from "@/server/actions/result"
 import { requireUser } from "@/server/session"
 
-const cardIdSchema = z.uuid("Esa tarjeta no existe.")
-const statementIdSchema = z.uuid("Ese resumen no existe.")
+const cardIdSchema = z.string().min(1, "Esa tarjeta no existe.").max(128, "Esa tarjeta no existe.")
+const statementIdSchema = z.string().min(1, "Ese resumen no existe.").max(128, "Ese resumen no existe.")
 
 const colorSchema = optionalField(z.enum(CATEGORY_COLOR_KEYS, "Ese color no existe."))
 

@@ -34,6 +34,7 @@ export function MoneyStack({
   size = "lg",
   muted = false,
   equalSize = false,
+  align = "left",
   usdAddon,
 }: {
   arsCents: number
@@ -41,6 +42,7 @@ export function MoneyStack({
   size?: "xl" | "lg" | "md"
   muted?: boolean
   equalSize?: boolean
+  align?: "left" | "right"
   usdAddon?: ReactNode
 }) {
   const onlyUsd = arsCents === 0 && usdCents > 0
@@ -48,9 +50,10 @@ export function MoneyStack({
   const extra = !onlyUsd && usdCents > 0 ? formatMoney(usdCents, "USD") : null
   const sizeClass = size === "xl" ? "text-2xl" : size === "lg" ? "text-lg" : "text-sm"
   const toneClass = muted ? "text-muted-foreground" : "text-paper"
+  const alignClass = align === "right" ? "justify-end" : undefined
   return (
     <div className="tabular-nums">
-      <p className={cn("flex items-center gap-2 whitespace-nowrap", sizeClass, toneClass)}>
+      <p className={cn("flex items-center gap-2 whitespace-nowrap", alignClass, sizeClass, toneClass)}>
         <span>{main}</span>
         {onlyUsd && usdAddon}
       </p>
@@ -58,6 +61,7 @@ export function MoneyStack({
         <p
           className={cn(
             "flex items-center gap-2 whitespace-nowrap",
+            alignClass,
             equalSize ? cn(sizeClass, toneClass) : "text-muted-foreground text-xs",
           )}
         >

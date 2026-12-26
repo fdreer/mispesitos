@@ -109,47 +109,37 @@ export function TarjetasSkeleton() {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {[0, 1].map((i) => (
-          <div
-            key={i}
-            className="overflow-hidden rounded-xl border border-border/60 bg-card"
-          >
-            <div className="flex items-center justify-between gap-3 px-4 py-3.5">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <Skeleton className="size-3 shrink-0 rounded-full" />
-                <div className="min-w-0 space-y-1.5">
-                  <Skeleton className="h-4 w-28 rounded" />
-                  <Skeleton className="h-3 w-36 rounded" />
-                </div>
+      <div className="overflow-hidden rounded-xl border border-border/80 bg-card">
+        <div className="flex h-10 items-center gap-3 border-b border-border/80 bg-muted/40 px-3">
+          <Skeleton className="h-3.5 w-20 rounded" />
+          <Skeleton className="h-3.5 w-12 rounded" />
+          <Skeleton className="h-3.5 w-20 rounded" />
+          <Skeleton className="h-3.5 w-16 rounded" />
+          <Skeleton className="ml-auto h-3.5 w-16 rounded" />
+          <Skeleton className="h-3.5 w-16 rounded" />
+          <Skeleton className="h-3.5 w-20 rounded" />
+          <Skeleton className="size-4 rounded" />
+        </div>
+        <div className="divide-y divide-border/50">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex items-center gap-3 px-3 py-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <Skeleton className="h-3.5 w-5 shrink-0 rounded-[3px]" />
+                <Skeleton className="h-4 w-28 rounded" />
               </div>
+              <Skeleton className="h-4 w-12 shrink-0 rounded" />
+              <div className="shrink-0 space-y-1">
+                <Skeleton className="h-4 w-12 rounded" />
+                <Skeleton className="h-3 w-16 rounded" />
+              </div>
+              <Skeleton className="h-4 w-20 shrink-0 rounded" />
+              <Skeleton className="ml-auto h-4 w-20 shrink-0 rounded" />
+              <Skeleton className="h-4 w-20 shrink-0 rounded" />
+              <Skeleton className="h-4 w-20 shrink-0 rounded" />
               <Skeleton className="size-4 shrink-0 rounded" />
             </div>
-            <div className="divide-y divide-foreground/[0.05] border-t border-foreground/[0.05]">
-              <div className="flex items-start justify-between gap-4 px-4 py-3">
-                <div className="space-y-1.5">
-                  <Skeleton className="h-4 w-16 rounded" />
-                  <Skeleton className="h-3 w-32 rounded" />
-                </div>
-                <Skeleton className="h-5 w-24 shrink-0 rounded" />
-              </div>
-              <div className="flex items-start justify-between gap-4 px-4 py-3">
-                <div className="space-y-1.5">
-                  <Skeleton className="h-4 w-16 rounded" />
-                  <Skeleton className="h-3 w-36 rounded" />
-                </div>
-                <Skeleton className="h-5 w-24 shrink-0 rounded" />
-              </div>
-              <div className="space-y-2 px-4 py-3">
-                <div className="flex items-center justify-between">
-                  <Skeleton className="h-3 w-20 rounded" />
-                  <Skeleton className="h-3 w-24 rounded" />
-                </div>
-                <Skeleton className="h-1.5 w-full rounded-full" />
-              </div>
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </div>
   )
