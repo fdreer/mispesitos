@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { buildCashflowReport, type CashflowInput } from "@/lib/reports-cashflow"
+import {
+  buildCashflowMovementsHref,
+  buildCashflowReport,
+  type CashflowInput,
+} from "@/lib/reports-cashflow"
 
 const OFFICIAL_RATE = {
   compra: 1100,
@@ -162,5 +166,21 @@ describe("buildCashflowReport", () => {
     expect(view.usdBalanceInArsCents).toBeNull()
     expect(view.currentBalanceCents).toBe(100_000)
     expect(view.rows[0].outflowsCents).toBe(20_000)
+  })
+})
+
+describe("buildCashflowMovementsHref", () => {
+  it("activa vista=cuotas en los enlaces de drill-down de flujo de fondos", () => {
+    expect(
+      buildCashflowMovementsHref({ kind: "expense", from: "2026-11-15", to: "2026-11-30" }),
+    ).toBe("/movimientos?tipo=expense&vista=cuotas&status=pending&from=2026-11-15&to=2026-11-30")
+
+    expect(
+      buildCashflowMovementsHref({ kind: "income", from: "2026-11-15", to: "2026-11-30" }),
+    ).toBe("/movimientos?tipo=income&vista=cuotas&status=pending&from=2026-11-15&to=2026-11-30")
+
+    expect(buildCashflowMovementsHref({ from: "2026-11-15", to: "2026-11-30" })).toBe(
+      "/movimientos?vista=cuotas&status=pending&from=2026-11-15&to=2026-11-30",
+    )
   })
 })

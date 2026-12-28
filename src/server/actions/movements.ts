@@ -15,6 +15,7 @@ import {
   CURRENCY_VALUES,
   DIR_VALUES,
   KIND_FILTER_VALUES,
+  MOVEMENT_VIEW_VALUES,
   SEARCH_MAX,
   SORT_VALUES,
   STATUS_VALUES,
@@ -646,43 +647,67 @@ const fetchMovementListPageSchema = z.object({
     sort: z.enum(SORT_VALUES),
     dir: z.enum(DIR_VALUES),
     page: z.number().int().min(1).max(10_000),
+    view: z.enum(MOVEMENT_VIEW_VALUES).default("movements"),
   }),
 })
 
+export type MovementListPageResult =
+  | {
+      view: "movements"
+      items: MovementListItem[]
+      page: number
+      totalPages: number
+      totalCount: number
+    }
+  | {
+      view: "installments"
+      items: MovementInstallmentItem[]
+      page: number
+      totalPages: number
+      totalCount: number
+    }
+
 /**
  * Trae la página siguiente para el botón "Cargar más" en móvil (§5.3),
- * manteniendo los mismos filtros, estado y orden de la URL.
+ * manteniendo los mismos filtros, estado, vista y orden de la URL.
  */
 export async function fetchMovementListPage(
   kind: MovementKindFilter,
   query: MovementQuery,
   page: number,
-): Promise<{
-  items: MovementInstallmentItem[]
-  page: number
-  totalPages: number
-  totalCount: number
-}> {
+): Promise<MovementListPageResult> {
   const user = await requireUser()
   const parsed = fetchMovementListPageSchema.safeParse({ kind, query, page })
   if (!parsed.success) {
-    return { items: [], page: 1, totalPages: 1, totalCount: 0 }
+    return query?.view === "installments"
+      ? { view: "installments", items: [], page: 1, totalPages: 1, totalCount: 0 }
+      : { view: "movements", items: [], page: 1, totalPages: 1, totalCount: 0 }
   }
 
   const today = todayInAr()
   // Sin totales: la lista móvil ya los tiene de la primera página.
-  const view = await queryMovementsView(
+  const result = await queryMovementsView(
     user.id,
     parsed.data.kind,
     { ...parsed.data.query, page: parsed.data.page },
     today,
     { includeTotals: false, includeSummaryTotals: false },
   )
+  if (result.view === "installments") {
+    return {
+      view: "installments",
+      items: result.items,
+      page: result.page,
+      totalPages: result.totalPages,
+      totalCount: result.totalCount,
+    }
+  }
   return {
-    items: view.items,
-    page: view.page,
-    totalPages: view.totalPages,
-    totalCount: view.totalCount,
+    view: "movements",
+    items: result.items,
+    page: result.page,
+    totalPages: result.totalPages,
+    totalCount: result.totalCount,
   }
 }
 

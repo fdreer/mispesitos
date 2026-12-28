@@ -66,7 +66,7 @@ export function KeyFigures({
 
         <KpiCard
           title="Comprometido"
-          href="/movimientos?tipo=expense&status=unpaid"
+          href="/movimientos?tipo=expense&vista=cuotas&status=unpaid"
           linkLabel="Ver egresos pendientes y vencidos"
           value={formatMoney(committed.totalCents, "ARS", 0)}
           subtitle={
@@ -105,7 +105,7 @@ export function KeyFigures({
 
         <KpiCard
           title="A pagar este mes"
-          href={`/movimientos?tipo=expense&status=unpaid&to=${monthEnd}`}
+          href={`/movimientos?tipo=expense&vista=cuotas&status=unpaid&to=${monthEnd}`}
           linkLabel="Ver egresos pendientes hasta fin de mes"
           value={formatMoney(paymentsThisMonth.arsCents, "ARS", 0)}
           subtitle={

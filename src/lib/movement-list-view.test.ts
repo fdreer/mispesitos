@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest"
 
 import {
   effectiveInstallmentDate,
+  effectiveMovementDate,
   formatCurrencyBucket,
   groupMovementsByDay,
   installmentStatus,
+  lastPaidInstallment,
+  nextUnpaidInstallment,
   naturalDir,
   pluralize,
   sumFilterTotals,
@@ -101,5 +104,28 @@ describe("groupMovementsByDay", () => {
     expect(installmentStatus(items[1], HOY)).toBe("overdue")
     expect(installmentStatus({ paid: false, dueDate: "2026-11-05" }, HOY)).toBe("pending")
     expect(naturalDir("effectiveDate")).toBe("desc")
+  })
+})
+
+describe("nextUnpaidInstallment / lastPaidInstallment / effectiveMovementDate", () => {
+  it("elige próxima impaga, último pago o fecha de operación según corresponda", () => {
+    const parcial = [
+      { id: "1", number: 1, paid: true, paidDate: "2026-10-05", dueDate: "2026-10-10" },
+      { id: "3", number: 3, paid: false, paidDate: null, dueDate: "2026-12-10" },
+      { id: "2", number: 2, paid: false, paidDate: null, dueDate: "2026-11-10" },
+    ]
+    expect(nextUnpaidInstallment(parcial)?.id).toBe("2")
+    expect(lastPaidInstallment(parcial)?.id).toBe("1")
+    expect(effectiveMovementDate({ date: "2026-09-20", installments: parcial })).toBe("2026-11-10")
+
+    const saldado = [
+      { id: "1", number: 1, paid: true, paidDate: "2026-10-05", dueDate: "2026-10-10" },
+      { id: "2", number: 2, paid: true, paidDate: "2026-11-02", dueDate: "2026-11-10" },
+    ]
+    expect(nextUnpaidInstallment(saldado)).toBeNull()
+    expect(lastPaidInstallment(saldado)?.id).toBe("2")
+    expect(effectiveMovementDate({ date: "2026-09-20", installments: saldado })).toBe("2026-11-02")
+
+    expect(effectiveMovementDate({ date: "2026-09-20", installments: [] })).toBe("2026-09-20")
   })
 })

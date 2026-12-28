@@ -78,7 +78,14 @@ function PaymentControl({
   )
 }
 
-const DEFAULT_TABLE_COLUMNS = ["date", "description", "category", "amount", "status"] as const
+const DEFAULT_TABLE_COLUMNS = [
+  "date",
+  "effectiveDate",
+  "description",
+  "category",
+  "amount",
+  "status",
+] as const
 
 /** Icono de estado de la cuota (pagada / vencida / pendiente). */
 function CuotaStatusIcon({ paid, overdue }: { paid: boolean; overdue: boolean }) {
@@ -91,8 +98,16 @@ function CuotaStatusIcon({ paid, overdue }: { paid: boolean; overdue: boolean })
   return <Clock className="size-3.5 shrink-0 text-ember-orange" aria-hidden />
 }
 
-/** "Cuota 3", con icono de estado y marca de vencida cuando corresponde. */
-function CuotaLabel({ row, today }: { row: Row; today: IsoDate }) {
+/** "Cuota 3", con icono de estado, marca de vencida y fecha opcional si la columna está oculta. */
+function CuotaLabel({
+  row,
+  today,
+  showDate = false,
+}: {
+  row: Row
+  today: IsoDate
+  showDate?: boolean
+}) {
   const overdue = !row.paid && isOverdue(row.dueDate, today)
   return (
     <span className="inline-flex items-center gap-2">
@@ -108,20 +123,36 @@ function CuotaLabel({ row, today }: { row: Row; today: IsoDate }) {
           </span>
         </>
       )}
+      {showDate && (
+        <span
+          className={cn(
+            "text-xs tabular-nums",
+            row.paid
+              ? "text-muted-foreground"
+              : overdue
+                ? "font-medium text-coral-red"
+                : "text-muted-foreground",
+          )}
+        >
+          ·{" "}
+          {row.paid
+            ? formatIsoForDisplay(row.paidDate ?? row.dueDate)
+            : overdue
+              ? `Venció ${formatIsoForDisplay(row.dueDate)}`
+              : formatIsoForDisplay(row.dueDate)}
+        </span>
+      )}
     </span>
   )
 }
 
 /**
  * Las cuotas de un movimiento, como filas de la MISMA tabla que las contiene:
- * el vencimiento cae en la columna Fecha, "Cuota N" en Descripción, el importe
- * en Importe y el botón en Estado.
- *
- * Antes esto era una lista suelta metida adentro de una celda con `colSpan`, y
- * eso rompía justo lo que hace legible una tabla: la fecha de la cuota quedaba
- * pegada a la izquierda bajo Descripción, el importe flotaba a la derecha sin
- * relación con la columna Importe, y había que releer cada renglón en vez de
- * bajar la vista por una columna.
+ * la fecha efectiva/vencimiento cae en la columna Pago / Vto. (`effectiveDate`),
+ * "Cuota N" en Descripción, el importe en Importe y el botón en Estado;
+ * la columna Operación (`date`) queda vacía porque pertenece al movimiento padre.
+ * Si el usuario oculta `effectiveDate`, la fecha se muestra junto a "Cuota N"
+ * para que nunca quede invisible.
  *
  * `colSpan` no se usa en ninguna celda: cada una cae en su columna sola,
  * siguiendo el orden de `columns` (el que eligió la persona en la tabla). La
@@ -200,19 +231,44 @@ export function InstallmentTableRows({
 
   if (!rendered) return null
 
+  const hasEffectiveDateCol = columns.includes("effectiveDate")
+
   function cell(col: string, row: Row) {
+    const overdue = !row.paid && isOverdue(row.dueDate, today)
     switch (col) {
       case "date":
         return (
-          <TableCell key={col} className="px-3 py-0 text-xs text-muted-foreground tabular-nums">
-            <AnimatedCell visible={visible}>{formatIsoForDisplay(row.dueDate)}</AnimatedCell>
+          <TableCell key={col} className="px-3 py-0">
+            <AnimatedCell visible={visible} />
+          </TableCell>
+        )
+      case "effectiveDate":
+        return (
+          <TableCell
+            key={col}
+            className={cn(
+              "px-3 py-0 text-xs tabular-nums",
+              row.paid
+                ? "text-foreground"
+                : overdue
+                  ? "font-medium text-coral-red"
+                  : "text-muted-foreground",
+            )}
+          >
+            <AnimatedCell visible={visible}>
+              {row.paid
+                ? formatIsoForDisplay(row.paidDate ?? row.dueDate)
+                : overdue
+                  ? `Venció ${formatIsoForDisplay(row.dueDate)}`
+                  : formatIsoForDisplay(row.dueDate)}
+            </AnimatedCell>
           </TableCell>
         )
       case "description":
         return (
           <TableCell key={col} className="py-0 pr-3 pl-6">
             <AnimatedCell visible={visible}>
-              <CuotaLabel row={row} today={today} />
+              <CuotaLabel row={row} today={today} showDate={!hasEffectiveDateCol} />
             </AnimatedCell>
           </TableCell>
         )
@@ -259,7 +315,7 @@ export function InstallmentTableRows({
           key={row.id}
           aria-hidden={!open || undefined}
           className={cn(
-            "border-b bg-muted/30 transition-colors duration-200 hover:bg-muted/50 dark:bg-foreground/[0.02] dark:hover:bg-foreground/[0.035]",
+            "border-b bg-foreground/[0.02] transition-colors duration-200 hover:bg-foreground/[0.035]",
             visible ? "border-border/40" : "border-transparent",
           )}
         >

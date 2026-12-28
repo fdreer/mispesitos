@@ -901,14 +901,17 @@ describe("listPaidInstallmentsForReport", () => {
   })
 })
 
-describe("queryMovementsView", () => {
+describe("queryMovementsView (view='installments')", () => {
   it("con includeTotals: false trae la misma página y conteos, sin totales", async () => {
-    const query = parseMovementQuery({}, "due")
+    const query = parseMovementQuery({ vista: "cuotas" }, "due")
     const completa = await queryMovementsView(USUARIO_A, "expense", query, "2026-04-20")
     const liviana = await queryMovementsView(USUARIO_A, "expense", query, "2026-04-20", {
       includeTotals: false,
     })
 
+    if (completa.view !== "installments" || liviana.view !== "installments") {
+      throw new Error("Se esperaba vista installments")
+    }
     expect(instIds(liviana.items)).toEqual(instIds(completa.items))
     expect(liviana.statusCounts).toEqual(completa.statusCounts)
     expect(liviana.totalCount).toBe(completa.totalCount)
@@ -923,9 +926,10 @@ describe("queryMovementsView", () => {
     const view = await queryMovementsView(
       USUARIO_A,
       "expense",
-      parseMovementQuery({}, "due"),
+      parseMovementQuery({ vista: "cuotas" }, "due"),
       "2026-04-20",
     )
+    if (view.view !== "installments") throw new Error("Se esperaba vista installments")
 
     expect(view.statusCounts).toEqual({
       all: 5,
@@ -952,9 +956,10 @@ describe("queryMovementsView", () => {
     const view = await queryMovementsView(
       USUARIO_A,
       "expense",
-      parseMovementQuery({ status: "overdue" }, "due"),
+      parseMovementQuery({ vista: "cuotas", status: "overdue" }, "due"),
       "2026-04-20",
     )
+    if (view.view !== "installments") throw new Error("Se esperaba vista installments")
 
     // Las pastillas mantienen el conteo de las 5 cuotas antes de filtrar por estado.
     expect(view.statusCounts).toEqual({
@@ -978,9 +983,10 @@ describe("queryMovementsView", () => {
     const porFecha = await queryMovementsView(
       USUARIO_A,
       "expense",
-      parseMovementQuery({ sort: "date" }, "due"),
+      parseMovementQuery({ vista: "cuotas", sort: "date" }, "due"),
       "2026-04-20",
     )
+    if (porFecha.view !== "installments") throw new Error("Se esperaba vista installments")
     expect(instIds(porFecha.items)).toEqual([
       INS.alquiler1,
       INS.alquiler2,
@@ -992,9 +998,10 @@ describe("queryMovementsView", () => {
     const porEfectiva = await queryMovementsView(
       USUARIO_A,
       "expense",
-      parseMovementQuery({ sort: "effectiveDate" }, "due"),
+      parseMovementQuery({ vista: "cuotas", sort: "effectiveDate" }, "due"),
       "2026-04-20",
     )
+    if (porEfectiva.view !== "installments") throw new Error("Se esperaba vista installments")
     expect(instIds(porEfectiva.items)).toEqual([
       INS.comida3,
       INS.alquiler2,
@@ -1006,9 +1013,10 @@ describe("queryMovementsView", () => {
     const porImporte = await queryMovementsView(
       USUARIO_A,
       "expense",
-      parseMovementQuery({ sort: "amount" }, "due"),
+      parseMovementQuery({ vista: "cuotas", sort: "amount" }, "due"),
       "2026-04-20",
     )
+    if (porImporte.view !== "installments") throw new Error("Se esperaba vista installments")
     expect(instIds(porImporte.items)).toEqual([
       INS.alquiler2,
       INS.alquiler1,
@@ -1026,25 +1034,28 @@ describe("queryMovementsView", () => {
     const porPago = await queryMovementsView(
       USUARIO_A,
       "expense",
-      parseMovementQuery({ from: "2026-04-01", to: "2026-04-30", por: "pago" }, "due"),
+      parseMovementQuery({ vista: "cuotas", from: "2026-04-01", to: "2026-04-30", por: "pago" }, "due"),
       "2026-04-20",
     )
+    if (porPago.view !== "installments") throw new Error("Se esperaba vista installments")
     expect(instIds(porPago.items)).toEqual([INS.alquiler1])
 
     const porFlujo = await queryMovementsView(
       USUARIO_A,
       "expense",
-      parseMovementQuery({ from: "2026-04-01", to: "2026-04-30" }, "due"),
+      parseMovementQuery({ vista: "cuotas", from: "2026-04-01", to: "2026-04-30" }, "due"),
       "2026-04-20",
     )
+    if (porFlujo.view !== "installments") throw new Error("Se esperaba vista installments")
     expect(instIds(porFlujo.items).sort()).toEqual([INS.alquiler1, INS.comida2].sort())
 
     const porOperacion = await queryMovementsView(
       USUARIO_A,
       "expense",
-      parseMovementQuery({ from: "2026-04-01", to: "2026-04-30", por: "operacion" }, "due"),
+      parseMovementQuery({ vista: "cuotas", from: "2026-04-01", to: "2026-04-30", por: "operacion" }, "due"),
       "2026-04-20",
     )
+    if (porOperacion.view !== "installments") throw new Error("Se esperaba vista installments")
     expect(instIds(porOperacion.items).sort()).toEqual([INS.alquiler1, INS.alquiler2].sort())
   })
 
@@ -1052,7 +1063,7 @@ describe("queryMovementsView", () => {
     const fueraDeRango = await queryMovementsView(
       USUARIO_A,
       "expense",
-      parseMovementQuery({ page: "99" }, "due"),
+      parseMovementQuery({ vista: "cuotas", page: "99" }, "due"),
       "2026-04-20",
     )
     expect(fueraDeRango.page).toBe(1)
@@ -1062,10 +1073,11 @@ describe("queryMovementsView", () => {
     const vacio = await queryMovementsView(
       USUARIO_A,
       "expense",
-      parseMovementQuery({ search: "inexistente-xyz", page: "3" }, "due"),
+      parseMovementQuery({ vista: "cuotas", search: "inexistente-xyz", page: "3" }, "due"),
       "2026-04-20",
     )
     expect(vacio).toEqual({
+      view: "installments",
       items: [],
       page: 1,
       totalPages: 1,
@@ -1087,14 +1099,347 @@ describe("queryMovementsView", () => {
     const view = await queryMovementsView(
       USUARIO_A,
       "all",
-      parseMovementQuery({}, "effectiveDate"),
+      parseMovementQuery({ vista: "cuotas" }, "effectiveDate"),
       "2026-04-20",
     )
+    if (view.view !== "installments") throw new Error("Se esperaba vista installments")
 
     expect(view.items.every((m) => m.kind === "income" || m.kind === "expense")).toBe(true)
     expect(view.summaryTotals.income.usdCents).toBe(280_00)
     expect(view.summaryTotals.expense.arsCents).toBe(180_00)
     expect(view.summaryTotals.expense.usdCents).toBe(300_00)
+  })
+})
+
+describe("queryMovementsView (view='movements')", () => {
+  it("devuelve 1 fila por movimiento con todas sus cuotas adjuntas, conteos y totales sobre movement.amountCents", async () => {
+    // El 2026-04-20, egresos de USUARIO_A:
+    // - MOV.comida ($180 ARS): cuota 2 vencida (2026-04-10) -> overdue
+    // - MOV.alquiler (USD 300): cuota 2 pendiente (2026-05-01) -> pending
+    // - MOV.junioTarde ($22 ARS, 0 cuotas) -> paid
+    // - MOV.junioTemprano ($11 ARS, 0 cuotas) -> paid
+    const view = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({}, "due"),
+      "2026-04-20",
+    )
+    if (view.view !== "movements") throw new Error("Se esperaba vista movements")
+
+    expect(view.statusCounts).toEqual({
+      all: 4,
+      overdue: 1,
+      pending: 1,
+      paid: 2,
+    })
+    expect(view.totals).toEqual({
+      overdue: { arsCents: 180_00, usdCents: 0 },
+      pending: { arsCents: 0, usdCents: 300_00 },
+      paid: { arsCents: 33_00, usdCents: 0 },
+    })
+    expect(ids(view.items)).toEqual([
+      MOV.comida,
+      MOV.alquiler,
+      MOV.junioTarde,
+      MOV.junioTemprano,
+    ])
+    expect(view.items[0].installments.map((i) => i.number)).toEqual([1, 2, 3])
+    expect(view.items[1].installments.map((i) => i.number)).toEqual([1, 2])
+  })
+
+  it("conserva statusCounts al filtrar por estado y soporta unpaid", async () => {
+    const overdue = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ status: "overdue" }, "due"),
+      "2026-04-20",
+    )
+    if (overdue.view !== "movements") throw new Error("Se esperaba vista movements")
+    expect(overdue.statusCounts).toEqual({ all: 4, overdue: 1, pending: 1, paid: 2 })
+    expect(ids(overdue.items)).toEqual([MOV.comida])
+    expect(overdue.totals).toEqual({
+      overdue: { arsCents: 180_00, usdCents: 0 },
+      pending: { arsCents: 0, usdCents: 0 },
+      paid: { arsCents: 0, usdCents: 0 },
+    })
+
+    const unpaid = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ status: "unpaid" }, "due"),
+      "2026-04-20",
+    )
+    if (unpaid.view !== "movements") throw new Error("Se esperaba vista movements")
+    expect(unpaid.totalCount).toBe(2)
+    expect(ids(unpaid.items)).toEqual([MOV.comida, MOV.alquiler])
+  })
+
+  it("ordena por date, effectiveDate, due, description, category y amount", async () => {
+    const porFecha = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ sort: "date" }, "due"),
+      "2026-04-20",
+    )
+    if (porFecha.view !== "movements") throw new Error("Se esperaba vista movements")
+    expect(ids(porFecha.items)).toEqual([
+      MOV.junioTarde,
+      MOV.junioTemprano,
+      MOV.alquiler,
+      MOV.comida,
+    ])
+
+    const porEfectiva = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ sort: "effectiveDate" }, "due"),
+      "2026-04-20",
+    )
+    if (porEfectiva.view !== "movements") throw new Error("Se esperaba vista movements")
+    // junio* (2026-06-01, desempate createdAt desc) > alquiler (2026-05-01) > comida (2026-04-10)
+    expect(ids(porEfectiva.items)).toEqual([
+      MOV.junioTarde,
+      MOV.junioTemprano,
+      MOV.alquiler,
+      MOV.comida,
+    ])
+
+    const porDesc = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ sort: "description" }, "due"),
+      "2026-04-20",
+    )
+    if (porDesc.view !== "movements") throw new Error("Se esperaba vista movements")
+    expect(ids(porDesc.items)).toEqual([
+      MOV.alquiler,
+      MOV.junioTemprano,
+      MOV.junioTarde,
+      MOV.comida,
+    ])
+
+    const porCat = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ sort: "category" }, "due"),
+      "2026-04-20",
+    )
+    if (porCat.view !== "movements") throw new Error("Se esperaba vista movements")
+    expect(ids(porCat.items)).toEqual([
+      MOV.alquiler,
+      MOV.junioTarde,
+      MOV.junioTemprano,
+      MOV.comida,
+    ])
+
+    const porImporte = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ sort: "amount" }, "due"),
+      "2026-04-20",
+    )
+    if (porImporte.view !== "movements") throw new Error("Se esperaba vista movements")
+    expect(ids(porImporte.items)).toEqual([
+      MOV.alquiler,
+      MOV.comida,
+      MOV.junioTarde,
+      MOV.junioTemprano,
+    ])
+  })
+
+  it("filtra por período (operacion, effective, pago) y busca por importe total o de cuota", async () => {
+    const porOperacion = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ from: "2026-04-01", to: "2026-04-30", por: "operacion" }, "due"),
+      "2026-04-20",
+    )
+    if (porOperacion.view !== "movements") throw new Error("Se esperaba vista movements")
+    expect(ids(porOperacion.items)).toEqual([MOV.alquiler])
+
+    const porPago = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ from: "2026-04-01", to: "2026-04-30", por: "pago" }, "due"),
+      "2026-04-20",
+    )
+    if (porPago.view !== "movements") throw new Error("Se esperaba vista movements")
+    expect(ids(porPago.items)).toEqual([MOV.alquiler])
+
+    const porEfectiva = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ from: "2026-04-01", to: "2026-04-30" }, "due"),
+      "2026-04-20",
+    )
+    if (porEfectiva.view !== "movements") throw new Error("Se esperaba vista movements")
+    expect(ids(porEfectiva.items).sort()).toEqual([MOV.alquiler, MOV.comida].sort())
+
+    // Búsqueda por importe de una cuota ($60) devuelve MOV.comida (total $180).
+    const porCuota = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ search: "60" }, "due"),
+      "2026-04-20",
+    )
+    if (porCuota.view !== "movements") throw new Error("Se esperaba vista movements")
+    expect(ids(porCuota.items)).toEqual([MOV.comida])
+
+    // Búsqueda por 180 coincide con total de MOV.comida ($180) y cuota 2 de MOV.alquiler (USD 180).
+    const porTotal = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ search: "180" }, "due"),
+      "2026-04-20",
+    )
+    if (porTotal.view !== "movements") throw new Error("Se esperaba vista movements")
+    expect(ids(porTotal.items).sort()).toEqual([MOV.alquiler, MOV.comida].sort())
+  })
+
+  it("con kind='all' excluye exchanges y devuelve summaryTotals por movimiento; vacío devuelve ceros", async () => {
+    const view = await queryMovementsView(
+      USUARIO_A,
+      "all",
+      parseMovementQuery({}, "date"),
+      "2026-04-20",
+    )
+    if (view.view !== "movements") throw new Error("Se esperaba vista movements")
+
+    expect(view.items.every((m) => m.kind === "income" || m.kind === "expense")).toBe(true)
+    expect(view.summaryTotals.expense).toEqual({ arsCents: 213_00, usdCents: 300_00 })
+    expect(view.summaryTotals.income.usdCents).toBe(280_00)
+
+    const vacio = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ search: "inexistente-xyz", page: "4" }, "due"),
+      "2026-04-20",
+    )
+    expect(vacio).toEqual({
+      view: "movements",
+      items: [],
+      page: 1,
+      totalPages: 1,
+      totalCount: 0,
+      statusCounts: { all: 0, overdue: 0, pending: 0, paid: 0 },
+      totals: {
+        pending: { arsCents: 0, usdCents: 0 },
+        overdue: { arsCents: 0, usdCents: 0 },
+        paid: { arsCents: 0, usdCents: 0 },
+      },
+      summaryTotals: {
+        income: { arsCents: 0, usdCents: 0 },
+        expense: { arsCents: 0, usdCents: 0 },
+      },
+    })
+  })
+
+  it("filtra por currency, min/max sobre movement.amountCents, cardId/cash y categoría padre+hijas", async () => {
+    const usdOnly = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ currency: "USD" }, "due"),
+      "2026-04-20",
+    )
+    if (usdOnly.view !== "movements") throw new Error("Se esperaba vista movements")
+    expect(ids(usdOnly.items)).toEqual([MOV.alquiler])
+
+    const rango = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ min: "20", max: "200" }, "due"),
+      "2026-04-20",
+    )
+    if (rango.view !== "movements") throw new Error("Se esperaba vista movements")
+    expect(ids(rango.items).sort()).toEqual([MOV.comida, MOV.junioTarde].sort())
+
+    const soloEfectivo = await queryMovementsView(
+      USUARIO_A,
+      "expense",
+      parseMovementQuery({ cardId: CARD_FILTER_CASH }, "due"),
+      "2026-04-20",
+    )
+    if (soloEfectivo.view !== "movements") throw new Error("Se esperaba vista movements")
+    expect(soloEfectivo.totalCount).toBe(4)
+
+    const CARD_TMP = "q-card-mv-tmp"
+    const CAT_PARENT = "q-cat-mv-parent"
+    const CAT_CHILD = "q-cat-mv-child"
+    const MOV_TMP_1 = "q-mov-mv-tmp-1"
+    const MOV_TMP_2 = "q-mov-mv-tmp-2"
+    const SAME_CREATED = new Date("2026-04-15T12:00:00Z")
+    try {
+      await withUser(USUARIO_A, async (tx) => {
+        await tx.insert(creditCard).values({
+          id: CARD_TMP,
+          userId: USUARIO_A,
+          name: "Card MV Tmp",
+          closingDay: 15,
+          dueDay: 25,
+        })
+        await tx.insert(category).values([
+          { id: CAT_PARENT, userId: USUARIO_A, name: "Padre MV", kind: "expense" },
+          {
+            id: CAT_CHILD,
+            userId: USUARIO_A,
+            name: "Hija MV",
+            kind: "expense",
+            parentId: CAT_PARENT,
+          },
+        ])
+        await tx.insert(movement).values([
+          {
+            id: MOV_TMP_1,
+            userId: USUARIO_A,
+            kind: "expense",
+            description: "Empate A",
+            categoryId: CAT_CHILD,
+            creditCardId: CARD_TMP,
+            date: "2026-04-15",
+            currency: "ARS",
+            amountCents: 50_00,
+            createdAt: SAME_CREATED,
+          },
+          {
+            id: MOV_TMP_2,
+            userId: USUARIO_A,
+            kind: "expense",
+            description: "Empate B",
+            categoryId: CAT_CHILD,
+            creditCardId: CARD_TMP,
+            date: "2026-04-15",
+            currency: "ARS",
+            amountCents: 50_00,
+            createdAt: SAME_CREATED,
+          },
+        ])
+      })
+
+      const porTarjeta = await queryMovementsView(
+        USUARIO_A,
+        "expense",
+        parseMovementQuery({ cardId: CARD_TMP, sort: "date" }, "due"),
+        "2026-04-20",
+      )
+      if (porTarjeta.view !== "movements") throw new Error("Se esperaba vista movements")
+      // Desempate determinístico por id DESC cuando (date, createdAt) coinciden.
+      expect(ids(porTarjeta.items)).toEqual([MOV_TMP_2, MOV_TMP_1])
+
+      const porPadre = await queryMovementsView(
+        USUARIO_A,
+        "expense",
+        parseMovementQuery({ categoryId: CAT_PARENT, sort: "date" }, "due"),
+        "2026-04-20",
+      )
+      if (porPadre.view !== "movements") throw new Error("Se esperaba vista movements")
+      expect(ids(porPadre.items)).toEqual([MOV_TMP_2, MOV_TMP_1])
+    } finally {
+      await withUser(USUARIO_A, async (tx) => {
+        await tx.delete(movement).where(inArray(movement.id, [MOV_TMP_1, MOV_TMP_2]))
+        await tx.delete(category).where(inArray(category.id, [CAT_CHILD, CAT_PARENT]))
+        await tx.delete(creditCard).where(eq(creditCard.id, CARD_TMP))
+      })
+    }
   })
 })
 
@@ -1797,28 +2142,41 @@ describe("etiquetas (listUserTags y filtro AND)", () => {
       const egresoUno = await queryMovementsView(
         USUARIO_A,
         "expense",
-        parseMovementQuery({ tagId: TAG_VIAJE }, "due"),
+        parseMovementQuery({ vista: "cuotas", tagId: TAG_VIAJE }, "due"),
         "2026-04-01",
       )
+      if (egresoUno.view !== "installments") throw new Error("Se esperaba vista installments")
       expect(movIds(egresoUno.items).sort()).toEqual([MOV.alquiler, MOV.comida].sort())
 
       const egresoAnd = await queryMovementsView(
         USUARIO_A,
         "expense",
-        parseMovementQuery({ tagId: `${TAG_VIAJE},${TAG_AUTO}` }, "due"),
+        parseMovementQuery({ vista: "cuotas", tagId: `${TAG_VIAJE},${TAG_AUTO}` }, "due"),
         "2026-04-01",
       )
+      if (egresoAnd.view !== "installments") throw new Error("Se esperaba vista installments")
       expect(movIds(egresoAnd.items)).toEqual([MOV.comida])
       expect(egresoAnd.items[0].tags.map((t) => t.name)).toEqual(["auto", "viaje"])
 
       const ingresoAnd = await queryMovementsView(
         USUARIO_A,
         "income",
-        parseMovementQuery({ tagId: `${TAG_VIAJE},${TAG_FREELANCE}` }, "date"),
+        parseMovementQuery({ vista: "cuotas", tagId: `${TAG_VIAJE},${TAG_FREELANCE}` }, "date"),
         "2026-04-01",
       )
+      if (ingresoAnd.view !== "installments") throw new Error("Se esperaba vista installments")
       expect(movIds(ingresoAnd.items)).toEqual([MOV.sueldo])
       expect(ingresoAnd.items[0].tags.map((t) => t.name)).toEqual(["freelance", "viaje"])
+
+      const egresoMovAnd = await queryMovementsView(
+        USUARIO_A,
+        "expense",
+        parseMovementQuery({ tagId: `${TAG_VIAJE},${TAG_AUTO}` }, "due"),
+        "2026-04-01",
+      )
+      if (egresoMovAnd.view !== "movements") throw new Error("Se esperaba vista movements")
+      expect(ids(egresoMovAnd.items)).toEqual([MOV.comida])
+      expect(egresoMovAnd.items[0].tags.map((t) => t.name)).toEqual(["auto", "viaje"])
     } finally {
       await withUser(USUARIO_A, async (tx) => {
         await tx.delete(movementTag)

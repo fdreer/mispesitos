@@ -128,7 +128,7 @@ describe("buildPnlCellHref", () => {
         effectiveTo: "2026-11-30",
         filters: FILTER_DEFAULTS,
       }),
-    ).toBe("/egresos?categoryId=hogar&from=2026-10-10&to=2026-10-31&por=pago")
+    ).toBe("/egresos?vista=cuotas&categoryId=hogar&from=2026-10-10&to=2026-10-31&por=pago")
 
     expect(
       buildPnlCellHref({
@@ -140,6 +140,8 @@ describe("buildPnlCellHref", () => {
         currency: "USD",
         filters: { ...FILTER_DEFAULTS, cardId: "visa", search: "bono" },
       }),
-    ).toBe("/ingresos?search=bono&categoryId=sueldo&currency=USD&from=2026-10-01&to=2026-11-30&por=pago")
+    ).toBe(
+      "/ingresos?vista=cuotas&search=bono&categoryId=sueldo&currency=USD&from=2026-10-01&to=2026-11-30&por=pago",
+    )
   })
 })

@@ -22,6 +22,10 @@ export const KIND_FILTER_VALUES = ["all", "income", "expense"] as const
 
 export type MovementKindFilter = (typeof KIND_FILTER_VALUES)[number]
 
+export const MOVEMENT_VIEW_VALUES = ["movements", "installments"] as const
+
+export type MovementViewMode = (typeof MOVEMENT_VIEW_VALUES)[number]
+
 export const SORT_VALUES = [
   "effectiveDate",
   "due",
@@ -62,6 +66,8 @@ export type MovementQuery = {
   /** Sentido del orden. Si coincide con `naturalDir(sort)` no va a la URL. */
   dir: SortDir
   page: number
+  /** Vista de la pantalla: operación agrupada (default) o una fila por cuota (`vista=cuotas`). */
+  view: MovementViewMode
 }
 
 export const FILTER_DEFAULTS = {
@@ -105,8 +111,16 @@ export function formatAmountParam(cents: number): string {
   return Number.isInteger(pesos) ? String(pesos) : String(roundCents(pesos * 100) / 100)
 }
 
-export function defaultSortForKind(kind?: MovementKindFilter): MovementSort {
-  return kind === "expense" ? "due" : "effectiveDate"
+export function parseMovementView(raw: RawParams): MovementViewMode {
+  return one(raw.vista) === "cuotas" ? "installments" : "movements"
+}
+
+export function defaultSortForKind(
+  kind?: MovementKindFilter,
+  view: MovementViewMode = "movements",
+): MovementSort {
+  if (kind === "expense") return "due"
+  return view === "installments" ? "effectiveDate" : "date"
 }
 
 export function parseMovementKind(raw: RawParams): MovementKindFilter {
@@ -193,6 +207,7 @@ export function parseMovementQuery(
     sort,
     dir: (DIR_VALUES as readonly string[]).includes(dirRaw) ? (dirRaw as SortDir) : naturalDir(sort),
     page: Number.isInteger(page) && page > 0 ? page : 1,
+    view: parseMovementView(raw),
   }
 }
 
@@ -285,6 +300,7 @@ export function buildMovementHref(
       if (v) params.set(k, v)
     }
   }
+  if (next.view === "installments") params.set("vista", "cuotas")
   if (next.search !== FILTER_DEFAULTS.search) params.set("search", next.search)
   if (next.categoryIds.length > 0) params.set("categoryId", next.categoryIds.join(","))
   if (next.tagIds.length > 0) params.set("tagId", next.tagIds.join(","))

@@ -76,16 +76,18 @@ export function MovimientosSkeleton() {
     <div className="space-y-4" aria-busy="true" aria-live="polite">
       <MovementFiltersSkeleton layout="toolbar" />
 
-      <Skeleton className="h-9 w-full rounded-full md:max-w-sm" />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Skeleton className="h-11 w-full rounded-full md:max-w-sm lg:h-9" />
+        <Skeleton className="h-11 w-48 rounded-full lg:h-9" />
+      </div>
 
-      <div className="hidden items-center justify-between gap-4 lg:flex">
+      <div className="hidden items-center lg:flex">
         <div className="flex items-center gap-2">
           <Skeleton className="h-7 w-20 rounded-full" />
           <Skeleton className="h-7 w-24 rounded-full" />
           <Skeleton className="h-7 w-24 rounded-full" />
           <Skeleton className="h-7 w-20 rounded-full" />
         </div>
-        <Skeleton className="h-5 w-44 rounded" />
       </div>
 
       <Skeleton className="h-[74px] w-full rounded-2xl lg:hidden" />

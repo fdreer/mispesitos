@@ -481,7 +481,7 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
               <div className="flex flex-wrap gap-3 pt-1">
                 {overdue.expenseCount > 0 && (
                   <Link
-                    href="/egresos?status=overdue"
+                    href="/egresos?vista=cuotas&status=overdue"
                     className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
                   >
                     Ver egresos vencidos
@@ -489,7 +489,7 @@ export function CashflowReport({ view }: { view: CashflowReportView }) {
                 )}
                 {overdue.incomeCount > 0 && (
                   <Link
-                    href="/ingresos?status=overdue"
+                    href="/ingresos?vista=cuotas&status=overdue"
                     className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
                   >
                     Ver cobros vencidos

@@ -177,7 +177,11 @@ export function QuickPay({
       )}
 
       <Link
-        href={tab === "pagos" ? "/egresos?status=pending" : "/ingresos?status=pending"}
+        href={
+          tab === "pagos"
+            ? "/egresos?vista=cuotas&status=pending"
+            : "/ingresos?vista=cuotas&status=pending"
+        }
         className="text-muted-foreground self-start text-xs underline underline-offset-2 hover:text-foreground"
       >
         Ver todos los {tab === "pagos" ? "egresos" : "ingresos"} pendientes

@@ -12,23 +12,22 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import type { MovementInstallmentItem } from "@/server/queries"
 
 type Kind = "income" | "expense"
 
 export function MovementRowActions({
-  item,
+  description,
   kind,
   onSelect,
   onEdit,
   onDelete,
   deleting = false,
 }: {
-  item: MovementInstallmentItem
+  description: string
   kind: Kind
-  onSelect: (item: MovementInstallmentItem) => void
-  onEdit: (item: MovementInstallmentItem, kind: Kind) => void
-  onDelete: (item: MovementInstallmentItem) => void
+  onSelect: () => void
+  onEdit: (kind: Kind) => void
+  onDelete: () => void
   deleting?: boolean
 }) {
   return (
@@ -40,23 +39,23 @@ export function MovementRowActions({
             variant="ghost"
             size="icon-sm"
             disabled={deleting}
-            aria-label={`Acciones de ${item.description}`}
+            aria-label={`Acciones de ${description}`}
           />
         }
       >
         <MoreHorizontal />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => onSelect(item)}>
+        <DropdownMenuItem onClick={onSelect}>
           <Eye />
           Ver detalle
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onEdit(item, kind)}>
+        <DropdownMenuItem onClick={() => onEdit(kind)}>
           <Pencil />
           Editar operación
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={() => onDelete(item)}>
+        <DropdownMenuItem variant="destructive" onClick={onDelete}>
           <Trash2 />
           Eliminar operación
         </DropdownMenuItem>
@@ -119,6 +118,7 @@ export function PayInstallmentButton({
         variant={optimisticPaid ? "secondary" : "outline"}
         disabled={pending}
         aria-label={`${verb}${which} de ${description}`}
+        title={which ? `${verb}${which}` : undefined}
         onClick={handleClick}
         onKeyDown={(e) => e.stopPropagation()}
         className={

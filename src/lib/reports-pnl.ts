@@ -482,7 +482,7 @@ export function buildPnlCellHref(params: {
       : mRange.from
     : effectiveFrom
   const to = mRange ? (mRange.to > effectiveTo ? effectiveTo : mRange.to) : effectiveTo
-  const defaultSort = defaultSortForKind(kind)
+  const defaultSort = defaultSortForKind(kind, "installments")
 
   const base: MovementQuery = {
     ...FILTER_DEFAULTS,
@@ -499,6 +499,7 @@ export function buildPnlCellHref(params: {
     sort: defaultSort,
     dir: naturalDir(defaultSort),
     page: 1,
+    view: "installments",
   }
 
   return buildMovementHref(BASE_PATHS[kind], base, {}, defaultSort)

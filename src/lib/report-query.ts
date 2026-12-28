@@ -58,6 +58,7 @@ export function parseReportQuery(raw: RawParams): ReportQuery {
           sort: "date",
           dir: "desc",
           page: 1,
+          view: "movements",
         }
       : {
           ...baseFilters,
@@ -67,6 +68,7 @@ export function parseReportQuery(raw: RawParams): ReportQuery {
           sort: "date",
           dir: "desc",
           page: 1,
+          view: "movements",
         }
 
   return { tab, currency, granularity, filters }
@@ -95,7 +97,7 @@ export function buildReportHref(
   const nextGranularity =
     nextTab === "flujo" ? (patch.granularity ?? query.granularity) : "mensual"
 
-  const baseFilters =
+  const baseFilters: MovementQuery =
     nextTab === "flujo"
       ? {
           ...FILTER_DEFAULTS,
@@ -104,6 +106,7 @@ export function buildReportHref(
           sort: "date" as const,
           dir: "desc" as const,
           page: 1,
+          view: "movements" as const,
         }
       : query.filters
 

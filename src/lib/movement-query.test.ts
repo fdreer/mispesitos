@@ -29,13 +29,27 @@ describe("parseMovementQuery", () => {
       sort: "date",
       dir: "desc",
       page: 1,
+      view: "movements",
     })
   })
 
-  it("usa vencimiento por defecto en egresos y pago/vencimiento en ingresos y todos", () => {
+  it("usa vencimiento en egresos y fecha en ingresos/todos en vista movimientos; efectiva en vista cuotas", () => {
     expect(parseMovementQuery({}, defaultSortForKind("expense")).sort).toBe("due")
-    expect(parseMovementQuery({}, defaultSortForKind("income")).sort).toBe("effectiveDate")
-    expect(parseMovementQuery({}, defaultSortForKind("all")).sort).toBe("effectiveDate")
+    expect(parseMovementQuery({}, defaultSortForKind("income")).sort).toBe("date")
+    expect(parseMovementQuery({}, defaultSortForKind("all")).sort).toBe("date")
+    expect(parseMovementQuery({}, defaultSortForKind("expense", "installments")).sort).toBe("due")
+    expect(parseMovementQuery({}, defaultSortForKind("income", "installments")).sort).toBe(
+      "effectiveDate",
+    )
+    expect(parseMovementQuery({}, defaultSortForKind("all", "installments")).sort).toBe(
+      "effectiveDate",
+    )
+  })
+
+  it("lee vista=cuotas y cae en movements ante valores ausentes o desconocidos", () => {
+    expect(parseMovementQuery({ vista: "cuotas" }).view).toBe("installments")
+    expect(parseMovementQuery({ vista: "movimientos" }).view).toBe("movements")
+    expect(parseMovementQuery({ vista: "otra" }).view).toBe("movements")
   })
 
   it("lee los filtros que vienen bien, incluyendo múltiples categorías, tarjeta, importes y orden", () => {
@@ -68,6 +82,7 @@ describe("parseMovementQuery", () => {
       sort: "amount",
       dir: "desc",
       page: 3,
+      view: "movements",
     })
   })
 
@@ -146,8 +161,11 @@ describe("hayFiltrosActivos / activeFilterCount", () => {
     ).toBe(4)
   })
 
-  it("la página y el orden solos no cuentan como filtros activos", () => {
-    expect(hayFiltrosActivos(parseMovementQuery({ page: "3", sort: "amount" }))).toBe(false)
+  it("la página, el orden y la vista solos no cuentan como filtros activos", () => {
+    expect(hayFiltrosActivos(parseMovementQuery({ page: "3", sort: "amount", vista: "cuotas" }))).toBe(
+      false,
+    )
+    expect(activeFilterCount(parseMovementQuery({ vista: "cuotas" }))).toBe(0)
   })
 })
 
@@ -278,6 +296,28 @@ describe("buildMovementHref", () => {
         { tab: "flujo", moneda: "USD" },
       ),
     ).toBe("/informes?tab=flujo&moneda=USD&from=2026-11-01&to=2026-11-30")
+  })
+
+  it("emite vista=cuotas sólo en vista installments y la omite en movements", () => {
+    expect(buildMovementHref("/movimientos", vacia, { view: "installments" }, "due")).toBe(
+      "/movimientos?vista=cuotas",
+    )
+    expect(
+      buildMovementHref(
+        "/movimientos",
+        parseMovementQuery({ vista: "cuotas", status: "overdue" }, "due"),
+        { view: "movements" },
+        "due",
+      ),
+    ).toBe("/movimientos?status=overdue")
+    expect(
+      buildMovementHref(
+        "/movimientos",
+        parseMovementQuery({ vista: "cuotas", status: "pending", page: "3" }, "due"),
+        { view: "movements" },
+        "due",
+      ),
+    ).toBe("/movimientos?status=pending")
   })
 })
 

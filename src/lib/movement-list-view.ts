@@ -70,6 +70,73 @@ export function effectiveInstallmentDate(item: {
   return item.paid && item.paidDate ? item.paidDate : item.dueDate
 }
 
+type MovementInstallmentSummaryInput = {
+  number?: number
+  paid: boolean
+  paidDate: IsoDate | null
+  dueDate: IsoDate
+}
+
+/**
+ * Próxima cuota impaga de un movimiento (menor `dueDate`, desempatando por
+ * `number`). Devuelve `null` si todas están pagadas.
+ */
+export function nextUnpaidInstallment<T extends MovementInstallmentSummaryInput>(
+  installments: readonly T[],
+): T | null {
+  let best: T | null = null
+  for (const inst of installments) {
+    if (inst.paid) continue
+    if (
+      best === null ||
+      inst.dueDate < best.dueDate ||
+      (inst.dueDate === best.dueDate && (inst.number ?? 0) < (best.number ?? 0))
+    ) {
+      best = inst
+    }
+  }
+  return best
+}
+
+/**
+ * Última cuota pagada de un movimiento (mayor `paidDate ?? dueDate`,
+ * desempatando por `number`). Devuelve `null` si ninguna está pagada.
+ */
+export function lastPaidInstallment<T extends MovementInstallmentSummaryInput>(
+  installments: readonly T[],
+): T | null {
+  let best: T | null = null
+  let bestDate = ""
+  for (const inst of installments) {
+    if (!inst.paid) continue
+    const d = inst.paidDate ?? inst.dueDate
+    if (
+      best === null ||
+      d > bestDate ||
+      (d === bestDate && (inst.number ?? 0) > (best.number ?? 0))
+    ) {
+      best = inst
+      bestDate = d
+    }
+  }
+  return best
+}
+
+/**
+ * Fecha efectiva de un movimiento agrupado: próxima cuota impaga si queda
+ * alguna, si no el último pago, y si no la fecha de operación.
+ */
+export function effectiveMovementDate(item: {
+  date: IsoDate
+  installments: readonly MovementInstallmentSummaryInput[]
+}): IsoDate {
+  const nextUnpaid = nextUnpaidInstallment(item.installments)
+  if (nextUnpaid) return nextUnpaid.dueDate
+  const lastPaid = lastPaidInstallment(item.installments)
+  if (lastPaid) return lastPaid.paidDate ?? lastPaid.dueDate
+  return item.date
+}
+
 /** Estado puntual de una cuota individual respecto a `today`. */
 export function installmentStatus(
   item: { paid: boolean; dueDate: IsoDate },

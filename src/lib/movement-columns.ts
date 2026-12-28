@@ -38,6 +38,8 @@ export const MOVEMENT_COLUMNS: readonly ColumnDef[] = [
   { id: "status", label: "Estado", defaultWidth: 108, minWidth: 92, sortKey: "due", align: "left", kinds: ALL_KINDS, defaultVisible: true },
 ]
 
+/** Ancho fijo de la columna del chevron expandible en vista Movimientos. */
+export const EXPAND_COL_WIDTH = 36
 /** Ancho mínimo de la columna de acciones. */
 export const ACTIONS_MIN_WIDTH = 100
 export const MAX_COLUMN_WIDTH = 640

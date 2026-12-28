@@ -32,7 +32,7 @@ type Props = {
  */
 export function MovementKindTabs({ kind, query, categories, className }: Props) {
   const usingCurrentDefaultSort =
-    query.sort === defaultSortForKind(kind) && query.dir === naturalDir(query.sort)
+    query.sort === defaultSortForKind(kind, query.view) && query.dir === naturalDir(query.sort)
 
   return (
     <PillLinkTabs
@@ -44,7 +44,7 @@ export function MovementKindTabs({ kind, query, categories, className }: Props) 
       className={cn("h-11 md:max-w-sm lg:h-9", className)}
       items={TABS.map((tab) => {
         const sanitized = sanitizeQueryForKind(query, tab.value, categories)
-        const targetDefaultSort = defaultSortForKind(tab.value)
+        const targetDefaultSort = defaultSortForKind(tab.value, sanitized.view)
         const targetSort = usingCurrentDefaultSort ? targetDefaultSort : sanitized.sort
         const targetDir = usingCurrentDefaultSort
           ? naturalDir(targetDefaultSort)

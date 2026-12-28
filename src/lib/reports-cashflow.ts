@@ -398,7 +398,7 @@ export function buildCashflowMovementsHref(params: {
   to: IsoDate
 }): string {
   const { kind, from, to } = params
-  const defaultSort = defaultSortForKind(kind)
+  const defaultSort = defaultSortForKind(kind, "installments")
   const base: MovementQuery = {
     ...FILTER_DEFAULTS,
     status: "pending",
@@ -408,6 +408,7 @@ export function buildCashflowMovementsHref(params: {
     sort: defaultSort,
     dir: naturalDir(defaultSort),
     page: 1,
+    view: "installments",
   }
   return buildMovementHref(
     MOVEMENTS_PATH,

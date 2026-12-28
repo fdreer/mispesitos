@@ -34,7 +34,8 @@ import type {
 } from "@/server/queries"
 
 type Props = {
-  item: MovementInstallmentItem | null
+  item?: MovementInstallmentItem | null
+  movement?: MovementListItem | null
   detail: MovementListItem | null
   detailLoading?: boolean
   open: boolean
@@ -43,13 +44,14 @@ type Props = {
   categoryById: Map<string, Category>
   cardNameById: Map<string, string>
   today: IsoDate
-  onEdit: (item: MovementInstallmentItem, kind: "income" | "expense") => void
-  onDelete: (item: MovementInstallmentItem) => void
+  onEdit: (kind: "income" | "expense") => void
+  onDelete: () => void
   deleting?: boolean
 }
 
 export function MovementDetailSheet({
-  item,
+  item = null,
+  movement = null,
   detail,
   detailLoading = false,
   open,
@@ -62,43 +64,55 @@ export function MovementDetailSheet({
   onDelete,
   deleting = false,
 }: Props) {
-  if (!item) return null
+  const resolvedMovement = movement ?? detail
+  if (!item && !resolvedMovement) return null
 
-  const kind = assertInstallmentMovementKind(item.kind)
-  const currency = assertCurrency(item.currency)
-  const catLabel = item.categoryId ? categoryLabel.get(item.categoryId) : undefined
-  const cat = item.categoryId ? categoryById.get(item.categoryId) : undefined
+  const description = item ? item.description : resolvedMovement!.description
+  const kind = assertInstallmentMovementKind(item ? item.kind : resolvedMovement!.kind)
+  const currency = assertCurrency(item ? item.currency : resolvedMovement!.currency)
+  const categoryId = item ? item.categoryId : resolvedMovement!.categoryId
+  const creditCardId = item ? item.creditCardId : resolvedMovement!.creditCardId
+  const date = item ? item.date : resolvedMovement!.date
+  const tags = item ? item.tags : resolvedMovement!.tags
+  const movementAmountCents = item ? item.movementAmountCents : resolvedMovement!.amountCents
+
+  const catLabel = categoryId ? categoryLabel.get(categoryId) : undefined
+  const cat = categoryId ? categoryById.get(categoryId) : undefined
   const parentCat = cat?.parentId ? categoryById.get(cat.parentId) : undefined
-  const cardName = item.creditCardId ? cardNameById.get(item.creditCardId) : undefined
+  const cardName = creditCardId ? cardNameById.get(creditCardId) : undefined
   const categoryText = catLabel
     ? catLabel.parentName
       ? `${catLabel.parentName} › ${catLabel.name}`
       : catLabel.name
     : "Sin categoría"
 
-  const installments = detail?.installments ?? null
-  const activeInstallment =
-    installments?.find((i) => i.id === item.installmentId) ?? {
-      id: item.installmentId,
-      movementId: item.movementId,
-      number: item.number,
-      amountCents: item.amountCents,
-      dueDate: item.dueDate,
-      paid: item.paid,
-      paidDate: item.paidDate,
-      statementId: item.statementId,
-      statementPeriod: item.statementPeriod,
-    }
+  const installments = resolvedMovement?.installments ?? null
+  const activeInstallment = item
+    ? (installments?.find((i) => i.id === item.installmentId) ?? {
+        id: item.installmentId,
+        movementId: item.movementId,
+        number: item.number,
+        amountCents: item.amountCents,
+        dueDate: item.dueDate,
+        paid: item.paid,
+        paidDate: item.paidDate,
+        statementId: item.statementId,
+        statementPeriod: item.statementPeriod,
+      })
+    : installments?.length === 1
+      ? installments[0]
+      : null
 
-  const totalInstallments = installments?.length ?? item.totalInstallments
+  const totalInstallments = installments?.length ?? item?.totalInstallments ?? 1
   const paidCount = installments
     ? installments.filter((i) => i.paid).length
-    : item.paidInstallmentsCount
+    : (item?.paidInstallmentsCount ?? 0)
   const progressPct = totalInstallments > 0 ? Math.round((paidCount / totalInstallments) * 100) : 0
-  const selectedStatus = installmentStatus(activeInstallment, today)
+  const selectedStatus = activeInstallment ? installmentStatus(activeInstallment, today) : null
   const movementSummary = installments
     ? summarizeMovementStatus(installments, today)
     : null
+  const showSelectedInstallmentBox = item !== null && totalInstallments > 1 && activeInstallment !== null
 
   const paidWordPlural = kind === "income" ? "cobradas" : "pagadas"
   const paidWordSingular = kind === "income" ? "Cobrada" : "Pagada"
@@ -123,7 +137,7 @@ export function MovementDetailSheet({
                   />
                   <div className="min-w-0 flex-1">
                     <DialogTitle className="truncate text-[15px] leading-snug font-semibold text-paper">
-                      {item.description}
+                      {description}
                     </DialogTitle>
                     <DialogDescription className="truncate text-xs">
                       {categoryText}
@@ -155,16 +169,16 @@ export function MovementDetailSheet({
                 )}
               >
                 {formatSignedMoney(
-                  item.movementAmountCents,
+                  movementAmountCents,
                   currency,
                   kind === "income" ? "+" : "-",
                 )}
               </p>
               {movementSummary ? (
-                <MovementStatusBadge {...movementSummary} />
-              ) : (
+                <MovementStatusBadge {...movementSummary} kind={kind} />
+              ) : selectedStatus ? (
                 <InstallmentStatusBadge status={selectedStatus} kind={kind} />
-              )}
+              ) : null}
             </div>
           </div>
 
@@ -178,7 +192,7 @@ export function MovementDetailSheet({
                     Fecha de operación
                   </dt>
                   <dd className="text-sm font-medium text-foreground tabular-nums">
-                    {formatIsoForDisplay(item.date)}
+                    {formatIsoForDisplay(date)}
                   </dd>
                 </div>
                 {(kind === "expense" || cardName) && (
@@ -199,18 +213,18 @@ export function MovementDetailSheet({
                   </div>
                 )}
               </dl>
-              {item.tags.length > 0 && (
+              {tags.length > 0 && (
                 <div className="mt-3 space-y-1.5 border-t border-foreground/[0.06] pt-2.5">
                   <span className="block text-[11px] font-medium text-muted-foreground">
                     Etiquetas
                   </span>
-                  <TagBadges tags={item.tags} />
+                  <TagBadges tags={tags} />
                 </div>
               )}
             </div>
 
-            {/* Cuota seleccionada (solo si tiene más de 1 cuota) */}
-            {totalInstallments > 1 ? (
+            {/* Cuota seleccionada (solo al abrir desde una cuota con más de 1 cuota) */}
+            {showSelectedInstallmentBox && selectedStatus ? (
               <section
                 aria-label={`Cuota ${activeInstallment.number} de ${totalInstallments}`}
                 className="space-y-2 rounded-xl border border-primary/25 bg-primary/[0.05] px-4 py-3"
@@ -246,10 +260,10 @@ export function MovementDetailSheet({
                     )}
                   </div>
 
-                  {item.creditCardId ? (
+                  {creditCardId ? (
                     activeInstallment.statementPeriod && (
                       <Link
-                        href={`/tarjetas/${item.creditCardId}?periodo=${activeInstallment.statementPeriod}`}
+                        href={`/tarjetas/${creditCardId}?periodo=${activeInstallment.statementPeriod}`}
                         onClick={() => onOpenChange(false)}
                         className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground underline underline-offset-2 hover:text-primary"
                       >
@@ -263,8 +277,8 @@ export function MovementDetailSheet({
                       number={activeInstallment.number}
                       totalInstallments={totalInstallments}
                       paid={activeInstallment.paid}
-                      creditCardId={item.creditCardId}
-                      description={item.description}
+                      creditCardId={creditCardId}
+                      description={description}
                       kind={kind}
                     />
                   ) : (
@@ -274,60 +288,62 @@ export function MovementDetailSheet({
                       paidDate={activeInstallment.paidDate}
                       today={today}
                       number={activeInstallment.number}
-                      description={item.description}
+                      description={description}
                       kind={kind}
                     />
                   )}
                 </div>
               </section>
-            ) : !item.creditCardId ? (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-foreground/[0.07] bg-foreground/[0.02] px-4 py-3">
-                <span
-                  className={cn(
-                    "text-sm tabular-nums",
-                    selectedStatus === "overdue" ? "font-medium text-coral-red" : "text-muted-foreground",
-                  )}
-                >
-                  {activeInstallment.paid
-                    ? `${paidWordSingular}${activeInstallment.paidDate ? ` el ${formatIsoForDisplay(activeInstallment.paidDate)}` : ""}`
-                    : `${selectedStatus === "overdue" ? "Venció" : "Vence"} ${formatIsoForDisplay(activeInstallment.dueDate)}`}
-                </span>
-                {!activeInstallment.paid ? (
-                  <PayInstallmentButton
-                    installmentId={activeInstallment.id}
-                    number={activeInstallment.number}
-                    totalInstallments={1}
-                    paid={activeInstallment.paid}
-                    creditCardId={item.creditCardId}
-                    description={item.description}
-                    kind={kind}
-                  />
-                ) : (
-                  <InstallmentPaidButton
-                    id={activeInstallment.id}
-                    paid={activeInstallment.paid}
-                    paidDate={activeInstallment.paidDate}
-                    today={today}
-                    number={activeInstallment.number}
-                    description={item.description}
-                    kind={kind}
-                  />
-                )}
-              </div>
-            ) : (
-              activeInstallment.statementPeriod && (
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-foreground/[0.07] bg-foreground/[0.02] px-4 py-3 text-sm">
-                  <span className="text-muted-foreground">Se paga con el resumen</span>
-                  <Link
-                    href={`/tarjetas/${item.creditCardId}?periodo=${activeInstallment.statementPeriod}`}
-                    onClick={() => onOpenChange(false)}
-                    className="font-medium underline underline-offset-2 hover:text-foreground"
+            ) : totalInstallments === 1 && activeInstallment && selectedStatus ? (
+              !creditCardId ? (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-foreground/[0.07] bg-foreground/[0.02] px-4 py-3">
+                  <span
+                    className={cn(
+                      "text-sm tabular-nums",
+                      selectedStatus === "overdue" ? "font-medium text-coral-red" : "text-muted-foreground",
+                    )}
                   >
-                    Resumen {formatPeriod(activeInstallment.statementPeriod)}
-                  </Link>
+                    {activeInstallment.paid
+                      ? `${paidWordSingular}${activeInstallment.paidDate ? ` el ${formatIsoForDisplay(activeInstallment.paidDate)}` : ""}`
+                      : `${selectedStatus === "overdue" ? "Venció" : "Vence"} ${formatIsoForDisplay(activeInstallment.dueDate)}`}
+                  </span>
+                  {!activeInstallment.paid ? (
+                    <PayInstallmentButton
+                      installmentId={activeInstallment.id}
+                      number={activeInstallment.number}
+                      totalInstallments={1}
+                      paid={activeInstallment.paid}
+                      creditCardId={creditCardId}
+                      description={description}
+                      kind={kind}
+                    />
+                  ) : (
+                    <InstallmentPaidButton
+                      id={activeInstallment.id}
+                      paid={activeInstallment.paid}
+                      paidDate={activeInstallment.paidDate}
+                      today={today}
+                      number={activeInstallment.number}
+                      description={description}
+                      kind={kind}
+                    />
+                  )}
                 </div>
+              ) : (
+                activeInstallment.statementPeriod && (
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-foreground/[0.07] bg-foreground/[0.02] px-4 py-3 text-sm">
+                    <span className="text-muted-foreground">Se paga con el resumen</span>
+                    <Link
+                      href={`/tarjetas/${creditCardId}?periodo=${activeInstallment.statementPeriod}`}
+                      onClick={() => onOpenChange(false)}
+                      className="font-medium underline underline-offset-2 hover:text-foreground"
+                    >
+                      Resumen {formatPeriod(activeInstallment.statementPeriod)}
+                    </Link>
+                  </div>
+                )
               )
-            )}
+            ) : null}
 
             {/* Plan de cuotas completo */}
             {totalInstallments > 1 && (
@@ -370,10 +386,10 @@ export function MovementDetailSheet({
                     rows={installments}
                     currency={currency}
                     today={today}
-                    description={item.description}
+                    description={description}
                     kind={kind}
-                    cardId={item.creditCardId}
-                    selectedInstallmentId={item.installmentId}
+                    cardId={creditCardId}
+                    selectedInstallmentId={item?.installmentId}
                   />
                 )}
               </div>
@@ -388,7 +404,7 @@ export function MovementDetailSheet({
               className="h-10 flex-1 gap-1.5"
               onClick={() => {
                 onOpenChange(false)
-                onEdit(item, kind)
+                onEdit(kind)
               }}
             >
               <Pencil className="size-4" />
@@ -401,7 +417,7 @@ export function MovementDetailSheet({
               disabled={deleting}
               onClick={() => {
                 onOpenChange(false)
-                onDelete(item)
+                onDelete()
               }}
             >
               <Trash2 className="size-4" />

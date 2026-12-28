@@ -13,7 +13,9 @@ function OverdueStrip({ overdue }: { overdue: CashflowOverdue }) {
   const hasIncomes = overdue.incomeCount > 0
   if (!hasExpenses && !hasIncomes) return null
 
-  const href = hasExpenses ? "/egresos?status=overdue" : "/ingresos?status=overdue"
+  const href = hasExpenses
+    ? "/egresos?vista=cuotas&status=overdue"
+    : "/ingresos?vista=cuotas&status=overdue"
 
   const expenseLabel =
     overdue.expenseCents > 0

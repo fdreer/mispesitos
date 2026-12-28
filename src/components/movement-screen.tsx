@@ -5,10 +5,8 @@ import { MovementFilters } from "@/components/movement-filters"
 import { MovementKindTabs } from "@/components/movement-kind-tabs"
 import { MovementList } from "@/components/movement-list"
 import { MovementPagination } from "@/components/movement-pagination"
-import {
-  MovementStatusPills,
-  MovementTotalsBar,
-} from "@/components/movement-status-pills"
+import { MovementViewToggle } from "@/components/movement-view-toggle"
+import { MovementStatusPills } from "@/components/movement-status-pills"
 import {
   NewMovementButton,
   NewMovementProvider,
@@ -21,6 +19,7 @@ import {
   hayFiltrosActivos,
   parseMovementKind,
   parseMovementQuery,
+  parseMovementView,
   type MovementKindFilter,
   type MovementQuery,
 } from "@/lib/movement-query"
@@ -43,13 +42,13 @@ async function MovementScreenBody({
   today: IsoDate
 }) {
   const { user } = await requireSettings()
-  const defaultSort = defaultSortForKind(kind)
+  const defaultSort = defaultSortForKind(kind, query.view)
   const extraParams = kind === "all" ? undefined : { tipo: kind }
 
   const { categories, tags, cards, cardOptions, vista, suggestions } =
     await getMovementScreenData(user.id, kind, query, today)
 
-  const { items, page, totalPages, totalCount, statusCounts, totals, summaryTotals } = vista
+  const { page, totalPages, totalCount, statusCounts, totals, summaryTotals } = vista
   const filtered = hayFiltrosActivos(query)
   const emptyMessage = filtered
     ? "Ningún movimiento entra en el filtro."
@@ -92,10 +91,15 @@ async function MovementScreenBody({
         searchPlaceholder="Buscar almuerzo, transporte, sueldo..."
         mobileAction={mobileAction}
         trailing={trailingDesktop}
-        middleSlot={<MovementKindTabs kind={kind} query={query} categories={categories} />}
+        middleSlot={
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <MovementKindTabs kind={kind} query={query} categories={categories} />
+            <MovementViewToggle kind={kind} query={query} />
+          </div>
+        }
       />
 
-      <div className="hidden flex-wrap items-center justify-between gap-x-4 gap-y-2 lg:flex">
+      <div className="hidden items-center lg:flex">
         <div className="shrink-0">
           <MovementStatusPills
             basePath={MOVEMENTS_PATH}
@@ -105,28 +109,51 @@ async function MovementScreenBody({
             extraParams={extraParams}
           />
         </div>
-        {kind !== "all" && <MovementTotalsBar totals={totals} />}
       </div>
 
-      <MovementList
-        movements={items}
-        categories={categories}
-        cards={cards}
-        tags={tags}
-        today={today}
-        emptyMessage={emptyMessage}
-        hasActiveFilters={filtered}
-        basePath={MOVEMENTS_PATH}
-        kind={kind}
-        extraParams={extraParams}
-        query={query}
-        defaultSort={defaultSort}
-        page={page}
-        totalPages={totalPages}
-        totalCount={totalCount}
-        totals={kind === "all" ? undefined : totals}
-        summaryTotals={kind === "all" ? summaryTotals : undefined}
-      />
+      {vista.view === "movements" ? (
+        <MovementList
+          view="movements"
+          movements={vista.items}
+          categories={categories}
+          cards={cards}
+          tags={tags}
+          today={today}
+          emptyMessage={emptyMessage}
+          hasActiveFilters={filtered}
+          basePath={MOVEMENTS_PATH}
+          kind={kind}
+          extraParams={extraParams}
+          query={query}
+          defaultSort={defaultSort}
+          page={page}
+          totalPages={totalPages}
+          totalCount={totalCount}
+          totals={kind === "all" ? undefined : totals}
+          summaryTotals={kind === "all" ? summaryTotals : undefined}
+        />
+      ) : (
+        <MovementList
+          view="installments"
+          movements={vista.items}
+          categories={categories}
+          cards={cards}
+          tags={tags}
+          today={today}
+          emptyMessage={emptyMessage}
+          hasActiveFilters={filtered}
+          basePath={MOVEMENTS_PATH}
+          kind={kind}
+          extraParams={extraParams}
+          query={query}
+          defaultSort={defaultSort}
+          page={page}
+          totalPages={totalPages}
+          totalCount={totalCount}
+          totals={kind === "all" ? undefined : totals}
+          summaryTotals={kind === "all" ? summaryTotals : undefined}
+        />
+      )}
 
       <MovementPagination
         basePath={MOVEMENTS_PATH}
@@ -156,7 +183,8 @@ async function MovementScreenBody({
 
 export function MovementScreen({ kind, searchParams }: Props) {
   const activeKind = kind ?? parseMovementKind(searchParams)
-  const defaultSort = defaultSortForKind(activeKind)
+  const activeView = parseMovementView(searchParams)
+  const defaultSort = defaultSortForKind(activeKind, activeView)
   const query = parseMovementQuery(searchParams, defaultSort)
   const today = todayInAr()
 

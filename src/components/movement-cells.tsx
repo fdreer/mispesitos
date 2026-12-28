@@ -23,7 +23,10 @@ import { assertCurrency } from "@/lib/movement-asserts"
 import type { ColumnId } from "@/lib/movement-columns"
 import {
   effectiveInstallmentDate,
+  effectiveMovementDate,
   installmentStatus,
+  lastPaidInstallment,
+  nextUnpaidInstallment,
   pluralize,
 } from "@/lib/movement-list-view"
 import { summarizeMovementStatus, type MovementStatus } from "@/lib/movement-status"
@@ -34,7 +37,12 @@ import {
   setInstallmentPaid,
   type MovementPatch,
 } from "@/server/actions/movements"
-import type { Category, MovementInstallmentItem, TagSummary } from "@/server/queries"
+import type {
+  Category,
+  MovementInstallmentItem,
+  MovementListItem,
+  TagSummary,
+} from "@/server/queries"
 
 const VARIAS_CUOTAS_HINT = "Editá desde el detalle para recalcular cuotas"
 
@@ -45,7 +53,8 @@ export function MovementStatusBadge({
   status,
   pendingCount,
   overdueCount,
-}: ReturnType<typeof summarizeMovementStatus>) {
+  kind,
+}: ReturnType<typeof summarizeMovementStatus> & { kind?: "income" | "expense" }) {
   if (status === "overdue") {
     return (
       <StatusBadge status="overdue">
@@ -60,7 +69,7 @@ export function MovementStatusBadge({
       </StatusBadge>
     )
   }
-  return <StatusBadge status="paid">Pagado</StatusBadge>
+  return <StatusBadge status="paid">{kind === "income" ? "Cobrado" : "Pagado"}</StatusBadge>
 }
 
 export function InstallmentStatusBadge({
@@ -102,23 +111,23 @@ function StopRowClick({ children }: { children: ReactNode }) {
 }
 
 async function savePatch(
-  item: MovementInstallmentItem,
+  target: { movementId: string; description: string },
   patch: MovementPatch,
   undo: MovementPatch,
   label: string,
   descriptionOverride?: string,
 ): Promise<boolean> {
-  const result = await patchMovement(item.movementId, patch)
+  const result = await patchMovement(target.movementId, patch)
   if (!result.ok) {
     toast.error(result.message)
     return false
   }
   toast.success(label, {
-    description: descriptionOverride ?? item.description,
+    description: descriptionOverride ?? target.description,
     action: {
       label: "Deshacer",
       onClick: () =>
-        void patchMovement(item.movementId, undo).then((r) => {
+        void patchMovement(target.movementId, undo).then((r) => {
           if (r.ok) {
             playSound("cancel")
             toast("Cambio deshecho")
@@ -222,33 +231,41 @@ function CategoryPopoverBody({
 }
 
 function CategoryCell({
-  item,
+  movementId,
+  description,
+  kind,
+  categoryId: initialCategoryId,
+  totalInstallments,
   categories,
   categoryLabel,
 }: {
-  item: MovementInstallmentItem
+  movementId: string
+  description: string
+  kind: string
+  categoryId: string | null
+  totalInstallments: number
   categories: Category[]
   categoryLabel: Map<string, CategoryLabel>
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [pending, startTransition] = useTransition()
-  const [categoryId, setOptimistic] = useOptimistic(item.categoryId)
+  const [categoryId, setOptimistic] = useOptimistic(initialCategoryId)
   const label = categoryId ? categoryLabel.get(categoryId) : undefined
 
   function choose(id: string) {
     setOpen(false)
     setQuery("")
-    if (id === item.categoryId) return
-    const previous = item.categoryId
+    if (id === initialCategoryId) return
+    const previous = initialCategoryId
     const toastDesc =
-      item.totalInstallments > 1
-        ? `${item.description} · Aplicado a las ${item.totalInstallments} cuotas`
-        : item.description
+      totalInstallments > 1
+        ? `${description} · Aplicado a las ${totalInstallments} cuotas`
+        : description
     startTransition(async () => {
       setOptimistic(id)
       await savePatch(
-        item,
+        { movementId, description },
         { categoryId: id },
         previous ? { categoryId: previous } : { categoryId: id },
         "Categoría cambiada",
@@ -271,7 +288,7 @@ function CategoryCell({
             <button
               type="button"
               disabled={pending}
-              aria-label={`Cambiar categoría de ${item.description}`}
+              aria-label={`Cambiar categoría de ${description}`}
               className={EDITABLE_TRIGGER}
             />
           }
@@ -286,10 +303,10 @@ function CategoryCell({
           {open && (
             <CategoryPopoverBody
               categories={categories}
-              kind={item.kind}
+              kind={kind}
               categoryLabel={categoryLabel}
               currentCategoryId={categoryId}
-              keepId={item.categoryId}
+              keepId={initialCategoryId}
               query={query}
               onQueryChange={setQuery}
               onChoose={choose}
@@ -303,17 +320,31 @@ function CategoryCell({
 
 // --- Fecha de operación ------------------------------------------------------
 
-function DateCell({ item }: { item: MovementInstallmentItem }) {
+function DateCell({
+  movementId,
+  description,
+  date: initialDate,
+  totalInstallments,
+  sameAsEffective,
+}: {
+  movementId: string
+  description: string
+  date: IsoDate
+  totalInstallments: number
+  sameAsEffective: boolean
+}) {
   const [open, setOpen] = useState(false)
   const [pending, startTransition] = useTransition()
-  const [date, setOptimistic] = useOptimistic(item.date)
-  const editable = item.totalInstallments === 1
-  const sameAsEffective = date === effectiveInstallmentDate(item)
+  const [date, setOptimistic] = useOptimistic(initialDate)
+  const editable = totalInstallments === 1
   const toneClass = sameAsEffective ? "text-muted-foreground/55" : "text-muted-foreground"
 
   if (!editable) {
     return (
-      <span title={VARIAS_CUOTAS_HINT} className={cn("tabular-nums", toneClass)}>
+      <span
+        title={totalInstallments > 1 ? VARIAS_CUOTAS_HINT : undefined}
+        className={cn("tabular-nums", toneClass)}
+      >
         {formatIsoForDisplay(date)}
       </span>
     )
@@ -323,11 +354,11 @@ function DateCell({ item }: { item: MovementInstallmentItem }) {
     if (!d) return
     setOpen(false)
     const next = dateToIso(d)
-    if (next === item.date) return
-    const previous = item.date
+    if (next === initialDate) return
+    const previous = initialDate
     startTransition(async () => {
       setOptimistic(next)
-      await savePatch(item, { date: next }, { date: previous }, "Fecha cambiada")
+      await savePatch({ movementId, description }, { date: next }, { date: previous }, "Fecha cambiada")
     })
   }
 
@@ -339,7 +370,7 @@ function DateCell({ item }: { item: MovementInstallmentItem }) {
             <button
               type="button"
               disabled={pending}
-              aria-label={`Cambiar fecha de ${item.description}`}
+              aria-label={`Cambiar fecha de ${description}`}
               className={cn(EDITABLE_TRIGGER, "tabular-nums", toneClass)}
             />
           }
@@ -393,6 +424,36 @@ function EffectiveDateCell({
   )
 }
 
+function GroupedEffectiveDateCell({
+  item,
+  today,
+}: {
+  item: MovementListItem
+  today: IsoDate
+}) {
+  const nextUnpaid = nextUnpaidInstallment(item.installments)
+  if (nextUnpaid) {
+    if (nextUnpaid.dueDate < today) {
+      return (
+        <span className="text-xs font-medium text-coral-red tabular-nums">
+          Venció {formatIsoForDisplay(nextUnpaid.dueDate)}
+        </span>
+      )
+    }
+    return (
+      <span className="text-xs text-muted-foreground tabular-nums">
+        Vence {formatIsoForDisplay(nextUnpaid.dueDate)}
+      </span>
+    )
+  }
+  const lastPaid = lastPaidInstallment(item.installments)
+  return (
+    <span className="text-xs text-foreground tabular-nums">
+      {formatIsoForDisplay(lastPaid?.paidDate ?? lastPaid?.dueDate ?? item.date)}
+    </span>
+  )
+}
+
 // --- Importe -----------------------------------------------------------------
 
 function centsToInput(cents: number): string {
@@ -400,22 +461,30 @@ function centsToInput(cents: number): string {
 }
 
 function AmountCell({
-  item,
+  movementId,
+  description,
+  amountCents: initialAmount,
+  currency: rawCurrency,
+  totalInstallments,
   kind,
   showSign = false,
 }: {
-  item: MovementInstallmentItem
+  movementId: string
+  description: string
+  amountCents: number
+  currency: string
+  totalInstallments: number
   kind: "income" | "expense"
   showSign?: boolean
 }) {
-  const currency = assertCurrency(item.currency)
+  const currency = assertCurrency(rawCurrency)
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState("")
   const [error, setError] = useState(false)
   const [pending, startTransition] = useTransition()
-  const [amount, setOptimistic] = useOptimistic(item.amountCents)
+  const [amount, setOptimistic] = useOptimistic(initialAmount)
   const done = useRef(false)
-  const editable = item.totalInstallments === 1
+  const editable = totalInstallments === 1
   const formatted = showSign
     ? formatSignedMoney(amount, currency, kind === "income" ? "+" : "-", 2)
     : formatMoney(amount, currency)
@@ -423,7 +492,10 @@ function AmountCell({
 
   if (!editable) {
     return (
-      <span title={VARIAS_CUOTAS_HINT} className={amountClass}>
+      <span
+        title={totalInstallments > 1 ? VARIAS_CUOTAS_HINT : undefined}
+        className={amountClass}
+      >
         {formatted}
       </span>
     )
@@ -431,7 +503,7 @@ function AmountCell({
 
   function start() {
     done.current = false
-    setText(centsToInput(item.amountCents))
+    setText(centsToInput(initialAmount))
     setError(false)
     setEditing(true)
   }
@@ -445,11 +517,16 @@ function AmountCell({
     }
     done.current = true
     setEditing(false)
-    if (cents === item.amountCents) return
-    const previous = item.amountCents
+    if (cents === initialAmount) return
+    const previous = initialAmount
     startTransition(async () => {
       setOptimistic(cents)
-      await savePatch(item, { amountCents: cents }, { amountCents: previous }, "Importe cambiado")
+      await savePatch(
+        { movementId, description },
+        { amountCents: cents },
+        { amountCents: previous },
+        "Importe cambiado",
+      )
     })
   }
 
@@ -464,7 +541,7 @@ function AmountCell({
         <Input
           autoFocus
           inputMode="decimal"
-          aria-label={`Importe de ${item.description}`}
+          aria-label={`Importe de ${description}`}
           aria-invalid={error || undefined}
           value={text}
           onFocus={(e) => e.currentTarget.select()}
@@ -501,7 +578,7 @@ function AmountCell({
         type="button"
         disabled={pending}
         onClick={start}
-        aria-label={`Cambiar importe de ${item.description}`}
+        aria-label={`Cambiar importe de ${description}`}
         className={cn(EDITABLE_TRIGGER, "tabular-nums", amountClass)}
       >
         {formatted}
@@ -871,32 +948,39 @@ function TagPopoverBody({
 }
 
 function DescriptionCell({
-  item,
+  movementId,
+  description,
   kind,
+  tags: initialTags,
   cardName,
+  badgeLabel,
+  badgeTitle,
   availableTags = [],
   activeTagIds,
   onTagClick,
 }: {
-  item: MovementInstallmentItem
+  movementId: string
+  description: string
   kind: "income" | "expense"
+  tags: TagSummary[]
   cardName?: string
+  badgeLabel?: string
+  badgeTitle?: string
   availableTags?: TagSummary[]
   activeTagIds?: string[]
   onTagClick?: (tagId: string) => void
 }) {
-  const currency = assertCurrency(item.currency)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [pending, startTransition] = useTransition()
-  const [tags, setOptimisticTags] = useOptimistic(item.tags)
+  const [tags, setOptimisticTags] = useOptimistic(initialTags)
 
   function commitTags(nextNames: string[], optimisticNext: TagSummary[]) {
-    const previousNames = item.tags.map((t) => t.name)
+    const previousNames = initialTags.map((t) => t.name)
     startTransition(async () => {
       setOptimisticTags(optimisticNext)
       await savePatch(
-        item,
+        { movementId, description },
         { tags: nextNames },
         { tags: previousNames },
         "Etiquetas actualizadas",
@@ -908,14 +992,14 @@ function DescriptionCell({
     <div className="flex min-w-0 flex-col gap-0.5">
       <div className="group/desc flex min-w-0 items-center gap-2">
         <span className="min-w-0 truncate leading-snug font-medium text-paper">
-          {item.description}
+          {description}
         </span>
-        {item.totalInstallments > 1 && (
+        {badgeLabel && (
           <span
-            title={`Cuota ${item.number} de ${item.totalInstallments} · Total de la operación: ${formatMoney(item.movementAmountCents, currency)}`}
+            title={badgeTitle}
             className="inline-flex h-5 shrink-0 items-center rounded-md bg-foreground/[0.06] px-1.5 text-[11px] font-medium text-muted-foreground tabular-nums"
           >
-            {item.number}/{item.totalInstallments}
+            {badgeLabel}
           </span>
         )}
         {tags.length > 0 && (
@@ -939,7 +1023,7 @@ function DescriptionCell({
                 <button
                   type="button"
                   disabled={pending}
-                  aria-label={`Editar etiquetas de ${item.description}`}
+                  aria-label={`Editar etiquetas de ${description}`}
                   className={cn(
                     "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
                     open && "bg-foreground/[0.06] text-foreground",
@@ -989,10 +1073,19 @@ export type MovementCellContext = {
 
 export function MovementCell({ column, ...ctx }: { column: ColumnId } & MovementCellContext) {
   const item = ctx.item
+  const currency = assertCurrency(item.currency)
 
   switch (column) {
     case "date":
-      return <DateCell item={item} />
+      return (
+        <DateCell
+          movementId={item.movementId}
+          description={item.description}
+          date={item.date}
+          totalInstallments={item.totalInstallments}
+          sameAsEffective={item.date === effectiveInstallmentDate(item)}
+        />
+      )
 
     case "effectiveDate":
       return <EffectiveDateCell item={item} today={ctx.today} />
@@ -1000,9 +1093,19 @@ export function MovementCell({ column, ...ctx }: { column: ColumnId } & Movement
     case "description":
       return (
         <DescriptionCell
-          item={item}
+          movementId={item.movementId}
+          description={item.description}
           kind={ctx.kind}
+          tags={item.tags}
           cardName={ctx.cardName}
+          badgeLabel={
+            item.totalInstallments > 1 ? `${item.number}/${item.totalInstallments}` : undefined
+          }
+          badgeTitle={
+            item.totalInstallments > 1
+              ? `Cuota ${item.number} de ${item.totalInstallments} · Total de la operación: ${formatMoney(item.movementAmountCents, currency)}`
+              : undefined
+          }
           availableTags={ctx.availableTags}
           activeTagIds={ctx.activeTagIds}
           onTagClick={ctx.onTagClick}
@@ -1011,13 +1114,124 @@ export function MovementCell({ column, ...ctx }: { column: ColumnId } & Movement
 
     case "category":
       return (
-        <CategoryCell item={item} categories={ctx.categories} categoryLabel={ctx.categoryLabel} />
+        <CategoryCell
+          movementId={item.movementId}
+          description={item.description}
+          kind={item.kind}
+          categoryId={item.categoryId}
+          totalInstallments={item.totalInstallments}
+          categories={ctx.categories}
+          categoryLabel={ctx.categoryLabel}
+        />
       )
 
     case "amount":
-      return <AmountCell item={item} kind={ctx.kind} showSign={ctx.showSign} />
+      return (
+        <AmountCell
+          movementId={item.movementId}
+          description={item.description}
+          amountCents={item.amountCents}
+          currency={item.currency}
+          totalInstallments={item.totalInstallments}
+          kind={ctx.kind}
+          showSign={ctx.showSign}
+        />
+      )
 
     case "status":
       return <StatusCell item={item} kind={ctx.kind} today={ctx.today} />
+  }
+}
+
+export type GroupedMovementCellContext = {
+  item: MovementListItem
+  kind: "income" | "expense"
+  showSign?: boolean
+  today: IsoDate
+  categories: Category[]
+  categoryLabel: Map<string, CategoryLabel>
+  cardName?: string
+  availableTags?: TagSummary[]
+  activeTagIds?: string[]
+  onTagClick?: (tagId: string) => void
+}
+
+export function GroupedMovementCell({
+  column,
+  ...ctx
+}: { column: ColumnId } & GroupedMovementCellContext) {
+  const item = ctx.item
+  const totalInstallments = item.installments.length
+  const paidCount = item.installments.filter((i) => i.paid).length
+  const paidPlural = ctx.kind === "income" ? "cobradas" : "pagadas"
+
+  switch (column) {
+    case "date":
+      return (
+        <DateCell
+          movementId={item.id}
+          description={item.description}
+          date={item.date}
+          totalInstallments={totalInstallments}
+          sameAsEffective={item.date === effectiveMovementDate(item)}
+        />
+      )
+
+    case "effectiveDate":
+      return <GroupedEffectiveDateCell item={item} today={ctx.today} />
+
+    case "description":
+      return (
+        <DescriptionCell
+          movementId={item.id}
+          description={item.description}
+          kind={ctx.kind}
+          tags={item.tags}
+          cardName={ctx.cardName}
+          badgeLabel={totalInstallments > 1 ? `${paidCount}/${totalInstallments}` : undefined}
+          badgeTitle={
+            totalInstallments > 1
+              ? `${paidCount}/${totalInstallments} ${paidPlural}`
+              : undefined
+          }
+          availableTags={ctx.availableTags}
+          activeTagIds={ctx.activeTagIds}
+          onTagClick={ctx.onTagClick}
+        />
+      )
+
+    case "category":
+      return (
+        <CategoryCell
+          movementId={item.id}
+          description={item.description}
+          kind={item.kind}
+          categoryId={item.categoryId}
+          totalInstallments={totalInstallments}
+          categories={ctx.categories}
+          categoryLabel={ctx.categoryLabel}
+        />
+      )
+
+    case "amount":
+      return (
+        <AmountCell
+          movementId={item.id}
+          description={item.description}
+          amountCents={item.amountCents}
+          currency={item.currency}
+          totalInstallments={totalInstallments}
+          kind={ctx.kind}
+          showSign={ctx.showSign}
+        />
+      )
+
+    case "status":
+      return (
+        <MovementStatusBadge
+          {...summarizeMovementStatus(item.installments, ctx.today)}
+          kind={ctx.kind}
+        />
+      )
   }
 }
