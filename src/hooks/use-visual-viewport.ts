@@ -1,6 +1,6 @@
 "use client"
 
-import { useSyncExternalStore } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 
 export type VisualViewportMetrics = {
   height: number
@@ -93,4 +93,91 @@ export function isNarrowViewport(breakpoint = MOBILE_BREAKPOINT): boolean {
     return window.matchMedia(`(max-width: ${breakpoint - 1}px)`).matches
   }
   return window.innerWidth < breakpoint
+}
+
+function attachKeyboardSheetAdjust(sheetEl: HTMLElement): () => void {
+  const vv = window.visualViewport
+  if (!vv) return () => {}
+
+  let rafId: number | null = null
+  let lastInset = -1
+  let lastMaxHeight = -1
+  let lastOpen = false
+
+  function clearStyles() {
+    if (!lastOpen && lastInset === -1 && lastMaxHeight === -1) return
+    sheetEl.style.translate = ""
+    sheetEl.style.maxHeight = ""
+    sheetEl.removeAttribute("data-keyboard-open")
+    lastInset = -1
+    lastMaxHeight = -1
+    lastOpen = false
+  }
+
+  function apply() {
+    rafId = null
+    if (!isNarrowViewport()) {
+      clearStyles()
+      return
+    }
+    const metrics = readVisualViewport()
+    if (!metrics) {
+      clearStyles()
+      return
+    }
+    const maxHeight = Math.max(220, metrics.height - 12)
+    if (!lastOpen) {
+      sheetEl.setAttribute("data-keyboard-open", "")
+      lastOpen = true
+    }
+    if (metrics.keyboardInset !== lastInset) {
+      sheetEl.style.translate = `0 -${metrics.keyboardInset}px`
+      lastInset = metrics.keyboardInset
+    }
+    if (maxHeight !== lastMaxHeight) {
+      sheetEl.style.maxHeight = `${maxHeight}px`
+      lastMaxHeight = maxHeight
+    }
+  }
+
+  function schedule() {
+    if (rafId !== null) return
+    rafId = window.requestAnimationFrame(apply)
+  }
+
+  apply()
+  vv.addEventListener("resize", schedule, { passive: true })
+  vv.addEventListener("scroll", schedule, { passive: true })
+  window.addEventListener("resize", schedule, { passive: true })
+
+  return () => {
+    if (rafId !== null) {
+      window.cancelAnimationFrame(rafId)
+      rafId = null
+    }
+    vv.removeEventListener("resize", schedule)
+    vv.removeEventListener("scroll", schedule)
+    window.removeEventListener("resize", schedule)
+    clearStyles()
+  }
+}
+
+/**
+ * Ajusta una hoja inferior (`bottom sheet`) al teclado virtual en móvil
+ * escribiendo `translate` y `maxHeight` directamente sobre el DOM dentro de
+ * `requestAnimationFrame`. Evita re-renders de React y recálculos de `bottom`
+ * en cada frame mientras el teclado se desplaza.
+ *
+ * Usa la propiedad CSS individual `translate` para no pisar el `transform`
+ * que maneja `useSheetSwipeDismiss`.
+ */
+export function useKeyboardSheetAdjust(enabled = true): (node: HTMLElement | null) => void {
+  const [element, setElement] = useState<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (!enabled || !element || typeof window === "undefined") return
+    return attachKeyboardSheetAdjust(element)
+  }, [element, enabled])
+
+  return setElement
 }

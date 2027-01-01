@@ -59,7 +59,7 @@ function DialogOverlay({
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/50 duration-100 supports-backdrop-filter:backdrop-blur-[2px] data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 isolate z-50 bg-black/60 duration-100 sm:bg-black/50 sm:supports-backdrop-filter:backdrop-blur-[2px] data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
       )}
       {...props}
@@ -71,15 +71,17 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  disableKeyboardAdjust = false,
   style,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
+  disableKeyboardAdjust?: boolean
   ref?: React.Ref<HTMLDivElement>
 }) {
-  const vv = useVisualViewport()
+  const vv = useVisualViewport(!disableKeyboardAdjust)
   const centeredKeyboardStyle =
-    !style && vv !== null && isNarrowViewport()
+    !disableKeyboardAdjust && !style && vv !== null && isNarrowViewport()
       ? {
           top: vv.offsetTop + vv.height / 2,
           maxHeight: Math.max(200, vv.height - 24),

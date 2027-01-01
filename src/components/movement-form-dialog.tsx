@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog"
 import { MovementForm } from "@/components/movement-form"
 import { useSheetSwipeDismiss } from "@/hooks/use-sheet-swipe-dismiss"
-import { isNarrowViewport, useVisualViewport } from "@/hooks/use-visual-viewport"
+import { isNarrowViewport, useKeyboardSheetAdjust } from "@/hooks/use-visual-viewport"
 import type { IsoDate } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import type { CardOption, DescriptionSuggestion } from "@/server/card-queries"
@@ -30,7 +30,7 @@ import type { Category, MovementListItem, TagSummary } from "@/server/queries"
  * scrollea es el cuerpo del formulario, no esta caja.
  */
 export const MOVEMENT_SHEET_CLASS =
-  "group/sheet top-auto bottom-0 left-0 flex max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-t-2xl rounded-b-none border-t border-foreground/[0.09] bg-card p-0 shadow-2xl shadow-black/50 ring-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-h-[calc(100dvh-2rem)] sm:max-w-[540px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-foreground/[0.09]"
+  "group/sheet top-auto bottom-0 left-0 flex max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-t-2xl rounded-b-none border-t border-foreground/[0.09] bg-card p-0 shadow-2xl shadow-black/50 ring-0 max-sm:will-change-[transform,translate] max-sm:data-open:zoom-in-100 max-sm:data-closed:zoom-out-100 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-h-[calc(100dvh-2rem)] sm:max-w-[540px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-foreground/[0.09]"
 
 /**
  * Hoja de formulario adaptable al teclado virtual en móvil (`visualViewport`),
@@ -44,8 +44,7 @@ export function MovementSheetContent({
 }: ComponentProps<typeof DialogContent>) {
   const localRef = useRef<HTMLDivElement>(null)
   const dismiss = useDialogDismiss()
-  const vv = useVisualViewport()
-  const mobileKeyboard = vv !== null && isNarrowViewport()
+  const keyboardRef = useKeyboardSheetAdjust(true)
 
   const swipeRef = useSheetSwipeDismiss({
     enabled: isNarrowViewport,
@@ -61,27 +60,20 @@ export function MovementSheetContent({
   const setRef = useCallback(
     (node: HTMLDivElement | null) => {
       localRef.current = node
+      keyboardRef(node)
       swipeRef(node)
       if (typeof ref === "function") ref(node)
       else if (ref) ref.current = node
     },
-    [ref, swipeRef],
+    [keyboardRef, ref, swipeRef],
   )
 
   return (
     <DialogContent
       ref={setRef}
       data-sheet-root=""
-      data-keyboard-open={mobileKeyboard ? "" : undefined}
-      style={
-        mobileKeyboard
-          ? {
-              bottom: vv.keyboardInset,
-              maxHeight: Math.max(220, vv.height - 12),
-              ...style,
-            }
-          : style
-      }
+      disableKeyboardAdjust
+      style={style}
       className={cn(MOVEMENT_SHEET_CLASS, className)}
       {...props}
     />
